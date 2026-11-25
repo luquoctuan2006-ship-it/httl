@@ -46,6 +46,10 @@ interface InvoiceEditorModalProps {
   onDayIndexChange: (nextDay: number) => void;
   linkedActivityId?: string;
   onLinkedActivityChange: (activityId: string) => void;
+  paidByMemberId?: string;
+  setPaidByMemberId?: React.Dispatch<React.SetStateAction<string | undefined>>;
+  splitBetweenMemberIds?: string[];
+  setSplitBetweenMemberIds?: React.Dispatch<React.SetStateAction<string[] | undefined>>;
   note: string;
   setNote: React.Dispatch<React.SetStateAction<string>>;
   receiptImage?: string;
@@ -88,6 +92,10 @@ export function InvoiceEditorModal(props: InvoiceEditorModalProps) {
     onDayIndexChange,
     linkedActivityId,
     onLinkedActivityChange,
+    paidByMemberId,
+    setPaidByMemberId,
+    splitBetweenMemberIds,
+    setSplitBetweenMemberIds,
     note,
     setNote,
     receiptImage,
@@ -332,6 +340,73 @@ export function InvoiceEditorModal(props: InvoiceEditorModalProps) {
           <p className="text-[11px] text-neutral-500 -mt-2">
             Ngày lập hóa đơn nằm ngoài khoảng ngày tour — hóa đơn vẫn được hạch toán vào <strong>Ngày {dayIndex}</strong>.
           </p>
+        )}
+
+        {trip.members && trip.members.length > 0 && setPaidByMemberId && setSplitBetweenMemberIds && (
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Người ứng tiền thanh toán">
+                <SelectInput
+                  value={paidByMemberId || ''}
+                  onChange={(e) => setPaidByMemberId(e.target.value || undefined)}
+                >
+                  <option value="">Mặc định (Trưởng đoàn / Quỹ chung)</option>
+                  {trip.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name} ({m.role})
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+
+              <Field label="Phạm vi chia chi phí">
+                <SelectInput
+                  value={
+                    splitBetweenMemberIds && splitBetweenMemberIds.length > 0 ? 'custom' : 'all'
+                  }
+                  onChange={(e) => {
+                    if (e.target.value === 'all') {
+                      setSplitBetweenMemberIds(undefined);
+                    } else {
+                      setSplitBetweenMemberIds(trip.members.map((m) => m.id));
+                    }
+                  }}
+                >
+                  <option value="all">Chia đều toàn đoàn ({trip.members.length} người)</option>
+                  <option value="custom">Chọn thành viên tham gia chia</option>
+                </SelectInput>
+              </Field>
+            </div>
+
+            {splitBetweenMemberIds && splitBetweenMemberIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {trip.members.map((m) => {
+                  const checked = splitBetweenMemberIds.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        if (checked) {
+                          const next = splitBetweenMemberIds.filter((id) => id !== m.id);
+                          setSplitBetweenMemberIds(next.length > 0 ? next : [m.id]);
+                        } else {
+                          setSplitBetweenMemberIds([...splitBetweenMemberIds, m.id]);
+                        }
+                      }}
+                      className={`px-2 py-1 rounded-md border text-[11px] font-semibold transition cursor-pointer ${
+                        checked
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-neutral-600 border-neutral-200 hover:bg-neutral-100'
+                      }`}
+                    >
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
         <Field label="Ghi chú thêm">

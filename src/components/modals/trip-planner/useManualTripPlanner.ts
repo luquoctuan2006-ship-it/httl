@@ -1,9 +1,10 @@
 import React, { useState, type Dispatch, type SetStateAction } from 'react';
 import type { Activity, DaySchedule, TripData } from '../../../types/travel';
 import { autoArrangeDayActivities } from '../../../utils/schedule/scheduleAutoArranger';
+import { parseRules } from '../../../utils/schedule/scheduleValidator';
 import { countDayActivities } from '../../../utils/trip/tripHelpers';
 import { syncDaysWithStartDate } from '../../../utils/route/tripRouteSync';
-import { lookupCoordinates } from '../../../utils/route/vietnamGeo';
+import { buildAIPlanWaypoints, lookupCoordinates } from '../../../utils/route/vietnamGeo';
 import type { PlaceCoordinates } from '../../common/PlaceAutocompleteInput';
 import { buildDayCalendarMetadata, getTodayISODate, resolveActivityCoordinatesWithFallback, type TripCreatorOwner } from './helpers';
 import { buildManualTrip } from './buildManualTrip';
@@ -252,7 +253,7 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
     );
   };
 
-  // Tự động xếp lịch nhanh cho ngày hiện tại (Auto-Arrange Day)
+  // Tự động xếp lịch nhanh cho ngày hiện tại (Auto-Arrange Day) theo cùng validator & ma trận di chuyển thống nhất
   const handleAutoArrangeCurrentDay = () => {
     if (!currentDay.activities || currentDay.activities.length < 2) {
       setSuccessMsg('Ngày này chưa có đủ 2 hoạt động để cần xếp lại.');
@@ -260,24 +261,49 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
       return;
     }
 
-    const arrangeRes = autoArrangeDayActivities(currentDay.activities, { defaultBufferMinutes: 20 });
+    const dayWaypoints = buildAIPlanWaypoints(
+      origin.trim() || 'Điểm khởi hành',
+      destination.trim() || 'Điểm đến',
+      currentDay.activities,
+      {
+        origin: originCoordinates ?? null,
+        destination: destinationCoordinates ?? null,
+      },
+    );
+    const rules = parseRules(null);
+    const arrangeRes = autoArrangeDayActivities(currentDay.activities, {
+      defaultBufferMinutes: 20,
+      waypoints: dayWaypoints,
+      rules,
+    });
+
     setManualDays((prevDays) =>
       prevDays.map((day) => {
         if (day.dayIndex !== activeDayIndex) return day;
         return {
           ...day,
           activities: arrangeRes.reorderedActivities,
+          hasWarning: !arrangeRes.validation.valid,
           ...countDayActivities(arrangeRes.reorderedActivities),
         };
-      })
+      }),
     );
 
-    setSuccessMsg(
-      arrangeRes.adjustments.length > 0
-        ? `Đã tự động điều chỉnh ${arrangeRes.adjustments.length} mốc giờ và chèn đệm di chuyển an toàn!`
-        : 'Lịch trình ngày này đã hoàn toàn hợp lý, không có xung đột thời gian.'
-    );
-    setTimeout(() => setSuccessMsg(null), 4000);
+    if (arrangeRes.validation.errorCount > 0) {
+      const firstErr = arrangeRes.validation.errors[0]?.message || 'Vui lòng kiểm tra lại giờ đóng cửa/kết thúc ngày.';
+      setSuccessMsg(
+        arrangeRes.adjustments.length > 0
+          ? `Đã điều chỉnh ${arrangeRes.adjustments.length} mốc giờ, còn ${arrangeRes.validation.errorCount} lưu ý: ${firstErr}`
+          : `Phát hiện ${arrangeRes.validation.errorCount} vi phạm ràng buộc: ${firstErr}`,
+      );
+    } else {
+      setSuccessMsg(
+        arrangeRes.adjustments.length > 0
+          ? `Đã tự động điều chỉnh ${arrangeRes.adjustments.length} mốc giờ hợp lệ (0 vi phạm giờ mở cửa & di chuyển)!`
+          : 'Lịch trình ngày này đã hoàn toàn hợp lý, không có xung đột thời gian.',
+      );
+    }
+    setTimeout(() => setSuccessMsg(null), 4500);
   };
 
   // Thêm ngày mới

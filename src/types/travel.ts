@@ -75,6 +75,8 @@ export interface ExpenseInvoice {
   amount: number;
   date: string;
   linkedActivityId?: string;
+  paidByMemberId?: string;
+  splitBetweenMemberIds?: string[];
   vendor?: string;
   invoiceNumber?: string;
   dayIndex?: number;

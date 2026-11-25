@@ -1,7 +1,70 @@
 import type { RouteStopWeather } from '../../../types/travel';
-import type { RouteStopItem } from '../../../utils/route/routeProgress';
+import { estimateRoadDistanceKm, type RouteStopItem } from '../../../utils/route/routeProgress';
 
 export { getWeatherDescription } from '../../../utils/route/weatherParser';
+
+export type MapColorMode = 'status' | 'day_cluster';
+
+export const DAY_CLUSTER_PALETTE = [
+  '#2563EB', // Ngày 1 - Blue
+  '#059669', // Ngày 2 - Emerald
+  '#D97706', // Ngày 3 - Amber
+  '#7C3AED', // Ngày 4 - Violet
+  '#DC2626', // Ngày 5 - Red
+  '#0891B2', // Ngày 6 - Cyan
+  '#4F46E5', // Ngày 7 - Indigo
+] as const;
+
+export function getDayClusterColor(dayIndex?: number): string {
+  const idx = typeof dayIndex === 'number' && dayIndex >= 1 ? dayIndex - 1 : 0;
+  return DAY_CLUSTER_PALETTE[idx % DAY_CLUSTER_PALETTE.length];
+}
+
+export interface DayClusterSummary {
+  dayIndex: number;
+  color: string;
+  stopCount: number;
+  intraClusterSpreadKm: number;
+  centroid: { lat: number; lng: number };
+}
+
+/**
+ * Tóm tắt các cụm điểm tham quan theo ngày: tâm cụm địa lý và bán kính phân tán nội cụm (km)
+ * để trực quan hóa mức độ gom cụm theo từng ngày trên bản đồ.
+ */
+export function summarizeDaySpatialClusters(
+  stops: readonly RouteStopItem[],
+): DayClusterSummary[] {
+  const byDay = new Map<number, Array<RouteStopItem & { lat: number; lng: number }>>();
+  for (const s of stops) {
+    if (!s.hasCoordinates || s.lat === null || s.lng === null) continue;
+    const d = s.dayIndex && s.dayIndex > 0 ? s.dayIndex : 1;
+    const list = byDay.get(d) || [];
+    list.push(s as RouteStopItem & { lat: number; lng: number });
+    byDay.set(d, list);
+  }
+
+  return Array.from(byDay.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([dayIndex, items]) => {
+      const centroid = {
+        lat: items.reduce((sum, x) => sum + x.lat, 0) / items.length,
+        lng: items.reduce((sum, x) => sum + x.lng, 0) / items.length,
+      };
+      let maxSpread = 0;
+      for (const item of items) {
+        const d = estimateRoadDistanceKm(centroid, { lat: item.lat, lng: item.lng });
+        if (d > maxSpread) maxSpread = d;
+      }
+      return {
+        dayIndex,
+        color: getDayClusterColor(dayIndex),
+        stopCount: items.length,
+        intraClusterSpreadKm: Number(maxSpread.toFixed(1)),
+        centroid,
+      };
+    });
+}
 
 export const escapeHtml = (value: unknown): string =>
   String(value ?? '').replace(/[&<>"']/g, (character) =>

@@ -544,6 +544,18 @@ export function normalizeTripData(value: unknown): TripData {
       if (typeof inv.linkedActivityId === 'string' && inv.linkedActivityId.trim()) {
         item.linkedActivityId = inv.linkedActivityId.trim().slice(0, 128);
       }
+      if (typeof inv.paidByMemberId === 'string' && inv.paidByMemberId.trim()) {
+        item.paidByMemberId = inv.paidByMemberId.trim().slice(0, 128);
+      }
+      if (Array.isArray(inv.splitBetweenMemberIds)) {
+        const cleanSplits = inv.splitBetweenMemberIds
+          .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+          .map((id) => id.trim().slice(0, 128))
+          .slice(0, 100);
+        if (cleanSplits.length > 0) {
+          item.splitBetweenMemberIds = Array.from(new Set(cleanSplits));
+        }
+      }
       if (typeof inv.vendor === 'string' && inv.vendor.trim()) item.vendor = inv.vendor.trim().slice(0, 150);
       if (typeof inv.invoiceNumber === 'string' && inv.invoiceNumber.trim()) item.invoiceNumber = inv.invoiceNumber.trim().slice(0, 80);
       if (typeof inv.dayIndex === 'number' && Number.isFinite(inv.dayIndex) && inv.dayIndex > 0) item.dayIndex = inv.dayIndex;

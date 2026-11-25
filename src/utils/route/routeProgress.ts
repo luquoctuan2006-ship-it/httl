@@ -68,9 +68,9 @@ export interface RouteProgressSummary {
   totalActivitiesCount: number;
 }
 
-const ROAD_FACTOR = 1.25;
-const CITY_SPEED_KMH = 38;
-const HIGHWAY_SPEED_KMH = 55;
+export const ROAD_FACTOR = 1.3;
+const CITY_SPEED_KMH = 40;
+const HIGHWAY_SPEED_KMH = 60;
 
 export function haversineDistanceKm(
   a: { lat: number; lng: number },

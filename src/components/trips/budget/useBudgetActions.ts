@@ -47,6 +47,8 @@ export function useBudgetActions(options: UseBudgetActionsOptions) {
   const [invDate, setInvDate] = useState(() => getIsoDateForTripDay(trip, defaultDayIndex));
   const [invDayIndex, setInvDayIndex] = useState<number>(defaultDayIndex);
   const [invLinkedActivityId, setInvLinkedActivityId] = useState<string | undefined>(undefined);
+  const [invPaidByMemberId, setInvPaidByMemberId] = useState<string | undefined>(undefined);
+  const [invSplitBetweenMemberIds, setInvSplitBetweenMemberIds] = useState<string[] | undefined>(undefined);
   const [invNote, setInvNote] = useState('');
   const [invReceiptImage, setInvReceiptImage] = useState<string | undefined>(undefined);
   const [invReceiptId, setInvReceiptId] = useState<string | undefined>(undefined);
@@ -72,6 +74,8 @@ export function useBudgetActions(options: UseBudgetActionsOptions) {
     setInvDate(getIsoDateForTripDay(trip, startDay));
     setInvDayIndex(startDay);
     setInvLinkedActivityId(undefined);
+    setInvPaidByMemberId(undefined);
+    setInvSplitBetweenMemberIds(undefined);
     setInvNote('');
     setInvReceiptImage(undefined);
     setInvReceiptId(undefined);
@@ -152,6 +156,12 @@ export function useBudgetActions(options: UseBudgetActionsOptions) {
     setInvDate(inv.date || getIsoDateForTripDay(trip, resolvedDay));
     setInvDayIndex(resolvedDay);
     setInvLinkedActivityId(inv.linkedActivityId || undefined);
+    setInvPaidByMemberId(inv.paidByMemberId || undefined);
+    setInvSplitBetweenMemberIds(
+      Array.isArray(inv.splitBetweenMemberIds) && inv.splitBetweenMemberIds.length > 0
+        ? inv.splitBetweenMemberIds
+        : undefined,
+    );
     setInvNote(inv.note || '');
     setInvReceiptImage(inv.receiptImage);
     setInvReceiptId(inv.receiptId);
@@ -279,6 +289,11 @@ export function useBudgetActions(options: UseBudgetActionsOptions) {
         invoiceNumber: invNumber.trim() || undefined,
         dayIndex: invDayIndex,
         linkedActivityId: invLinkedActivityId || undefined,
+        paidByMemberId: invPaidByMemberId || undefined,
+        splitBetweenMemberIds:
+          invSplitBetweenMemberIds && invSplitBetweenMemberIds.length > 0
+            ? invSplitBetweenMemberIds
+            : undefined,
         note: invNote.trim() || undefined,
         receiptId: finalReceiptId,
         receiptImage: finalReceiptId ? undefined : finalReceiptImage,
@@ -387,6 +402,10 @@ export function useBudgetActions(options: UseBudgetActionsOptions) {
     handleDayIndexChange,
     invLinkedActivityId,
     handleLinkedActivityChange,
+    invPaidByMemberId,
+    setInvPaidByMemberId,
+    invSplitBetweenMemberIds,
+    setInvSplitBetweenMemberIds,
     invNote,
     setInvNote,
     invReceiptImage,

@@ -40,7 +40,20 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
       });
     }
   
-    const { destination, days, budget, travelStyle, groupType, preferences, startLocation } = req.body;
+    const {
+      destination,
+      origin,
+      days,
+      budget,
+      budgetAmountVnd,
+      planningMethod,
+      transportMode,
+      selectedStops,
+      travelStyle,
+      groupType,
+      preferences,
+      startLocation,
+    } = req.body;
     const normalizedDays = Number.parseInt(days, 10);
     if (!Number.isInteger(normalizedDays) || normalizedDays < 2 || normalizedDays > 7) {
       return res.status(400).json({
@@ -50,10 +63,15 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
     }
   
     const cacheKey = createGeminiCacheKey('generate-itinerary', {
-      promptVersion: 2,
+      promptVersion: 4,
+      origin: origin || startLocation,
       destination,
       days: normalizedDays,
       budget,
+      budgetAmountVnd: Number(budgetAmountVnd) || 0,
+      planningMethod: planningMethod || 'balanced',
+      transportMode: transportMode || 'auto',
+      selectedStops: Array.isArray(selectedStops) ? selectedStops.slice(0, 10) : [],
       travelStyle,
       groupType,
       preferences,

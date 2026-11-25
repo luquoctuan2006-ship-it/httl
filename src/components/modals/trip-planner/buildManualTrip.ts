@@ -5,7 +5,7 @@ import {
   resolveInitialTripCategoryAllocations,
 } from '../../../utils/trip/budgetAlerts';
 import { countPassengerMembers } from '../../../utils/trip/tripJoinHelpers';
-import { buildDynamicWaypoints } from '../../../utils/route/vietnamGeo';
+import { buildAIPlanWaypoints } from '../../../utils/route/vietnamGeo';
 import {
   buildDayCalendarMetadata,
   buildMembers,
@@ -88,16 +88,8 @@ export function buildManualTrip({
     };
   });
 
-  const allActivityStops = enrichedDays
-    .flatMap((day) =>
-      day.activities
-        .filter((activity) => Boolean(activity.location?.trim()))
-        .map((activity) => ({
-          location: activity.location,
-          ...(activity.coordinates ? { coordinates: activity.coordinates } : {}),
-        })),
-    );
-  const dynamicWaypoints = buildDynamicWaypoints(cleanOrigin, cleanDestination, allActivityStops, {
+  const allActivityStops = enrichedDays.flatMap((day) => day.activities);
+  const dynamicWaypoints = buildAIPlanWaypoints(cleanOrigin, cleanDestination, allActivityStops, {
     origin: originCoordinates || null,
     destination: destinationCoordinates || null,
   });

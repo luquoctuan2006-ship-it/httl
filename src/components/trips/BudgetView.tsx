@@ -9,6 +9,7 @@ import { ExpenseLedger } from './budget/ExpenseLedger';
 import { InvoiceEditorModal } from './budget/InvoiceEditorModal';
 import { ExpenseReportModal } from './budget/ExpenseReportModal';
 import { BudgetEditModals } from './budget/BudgetEditModals';
+import { BudgetOptimizationPanel } from './budget/BudgetOptimizationPanel';
 
 interface BudgetViewProps {
   trip: TripData;
@@ -81,6 +82,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     handleDayIndexChange,
     invLinkedActivityId,
     handleLinkedActivityChange,
+    invPaidByMemberId,
+    setInvPaidByMemberId,
+    invSplitBetweenMemberIds,
+    setInvSplitBetweenMemberIds,
     invNote,
     setInvNote,
     invReceiptImage,
@@ -166,6 +171,12 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         isAdmin={isAdmin}
       />
 
+      <BudgetOptimizationPanel
+        trip={trip}
+        onApplyTripUpdate={onUpdateTripBudget}
+        isAdmin={isAdmin}
+      />
+
       <ExpenseLedger
         trip={trip}
         activeTab={activeTab}
@@ -214,6 +225,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         date={invDate} onDateChange={handleDateChange}
         dayIndex={invDayIndex} onDayIndexChange={handleDayIndexChange}
         linkedActivityId={invLinkedActivityId} onLinkedActivityChange={handleLinkedActivityChange}
+        paidByMemberId={invPaidByMemberId} setPaidByMemberId={setInvPaidByMemberId}
+        splitBetweenMemberIds={invSplitBetweenMemberIds} setSplitBetweenMemberIds={setInvSplitBetweenMemberIds}
         note={invNote} setNote={setInvNote}
         receiptImage={invReceiptImage} setReceiptImage={setInvReceiptImage}
         receiptId={invReceiptId} setReceiptId={setInvReceiptId}

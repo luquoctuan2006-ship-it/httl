@@ -2,12 +2,21 @@ import React from 'react';
 import { Clock, CloudSun, Droplets, Maximize2, Minus, Plus, Route, Wind } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import { formatTravelDuration, type RouteProgressSummary } from '../../../utils/route/routeProgress';
-import { findStopWeather } from './mapHelpers';
+import { findStopWeather, type DayClusterSummary, type MapColorMode } from './mapHelpers';
 
 interface LiveMapCanvasProps {
   weather: TripData['weather'];
   isRefreshingWeather: boolean;
   progress: RouteProgressSummary;
+  colorMode: MapColorMode;
+  dayClusters: DayClusterSummary[];
+  compareOverlaySummary?: {
+    active: boolean;
+    originalKm: number;
+    optimizedKm: number;
+    savedKm: number;
+    savedMinutes: number;
+  };
   mapContainerRef: React.RefObject<HTMLDivElement | null>;
   weatherNotice: string | null;
   setWeatherNotice: React.Dispatch<React.SetStateAction<string | null>>;
@@ -21,6 +30,9 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
     weather,
     isRefreshingWeather,
     progress,
+    colorMode,
+    dayClusters,
+    compareOverlaySummary,
     mapContainerRef,
     weatherNotice,
     setWeatherNotice,
@@ -85,6 +97,46 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
             <p className="px-4 py-2 rounded-xl bg-white border border-neutral-200 text-xs font-semibold text-neutral-600 shadow-sm">
               Chưa có địa điểm tham quan có tọa độ trong phạm vi đang chọn.
             </p>
+          </div>
+        )}
+
+        {/* Top-Left Compact Legend for Before/After Overlay or Day Spatial Clusters */}
+        {(compareOverlaySummary?.active || (colorMode === 'day_cluster' && dayClusters.length > 0)) && (
+          <div className="absolute top-4 left-4 z-10 bg-white/95 border border-neutral-200 rounded-xl px-3 py-2 text-[11px] shadow-md max-w-[260px] space-y-1.5">
+            {compareOverlaySummary?.active && (
+              <div className="space-y-1">
+                <div className="font-bold text-neutral-950">Đối chiếu tuyến Trước / Sau</div>
+                <div className="flex items-center gap-2 text-neutral-700 tabular-nums">
+                  <span className="inline-block w-4 border-t-2 border-dashed border-red-600" />
+                  <span>Gốc: {compareOverlaySummary.originalKm} km</span>
+                </div>
+                <div className="flex items-center gap-2 text-blue-700 font-semibold tabular-nums">
+                  <span className="inline-block w-4 border-t-2 border-blue-600" />
+                  <span>
+                    Tối ưu: {compareOverlaySummary.optimizedKm} km (-{compareOverlaySummary.savedKm} km
+                    {compareOverlaySummary.savedMinutes > 0 ? ` · -${compareOverlaySummary.savedMinutes}p` : ''})
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {colorMode === 'day_cluster' && dayClusters.length > 0 && (
+              <div className={compareOverlaySummary?.active ? 'pt-1.5 border-t border-neutral-100 space-y-1' : 'space-y-1'}>
+                <div className="font-bold text-neutral-950">Cụm địa lý theo ngày</div>
+                <div className="space-y-0.5">
+                  {dayClusters.map((c) => (
+                    <div key={c.dayIndex} className="flex items-center justify-between gap-2 text-neutral-700 tabular-nums">
+                      <span className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                        <span className="font-semibold">Ngày {c.dayIndex}</span>
+                        <span className="text-neutral-400">({c.stopCount})</span>
+                      </span>
+                      <span className="font-mono text-[10px] text-neutral-500">R {c.intraClusterSpreadKm} km</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

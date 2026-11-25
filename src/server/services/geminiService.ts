@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
 import { ActiveGeminiJobLimitError } from '../errors/activeGeminiJobLimitError';
@@ -77,6 +77,9 @@ export function createGeminiService({
         httpOptions: {
           timeout: geminiRequestTimeoutMs,
           retryOptions: { attempts: 1 },
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
         },
       })
     : null;
@@ -154,17 +157,20 @@ export function createGeminiService({
 
     const { dynamicGeminiModel, dynamicGeminiSystemPrompt, dynamicGeminiMaxTokens, dynamicGeminiTemperature } =
       getGeminiConfig();
-    const selectedModel = dynamicGeminiModel || 'gemini-3.5-flash';
-    const models = [selectedModel, geminiFallbackModel].filter((model, index, values) => model && values.indexOf(model) === index);
+    const selectedModel = dynamicGeminiModel || 'gemini-4-hydrogen';
+    const models = [selectedModel, 'gemini-4-hydrogen', geminiFallbackModel].filter(
+      (model, index, values) => model && values.indexOf(model) === index,
+    );
     const startTime = Date.now();
 
     for (let index = 0; index < models.length; index += 1) {
       try {
         const modelId = models[index];
+        const isGemini4 = /^gemini-4/.test(modelId);
         const isGemini3 = /^gemini-3/.test(modelId);
         const isGemini25Flash = /^gemini-2\.5-flash/.test(modelId);
-        const thinkingConfig = isGemini3
-          ? { thinkingLevel: 'LOW' as any }
+        const thinkingConfig = isGemini4 || isGemini3
+          ? { thinkingLevel: ThinkingLevel.LOW }
           : isGemini25Flash
             ? { thinkingBudget: 0 }
             : undefined;
@@ -176,7 +182,7 @@ export function createGeminiService({
             responseMimeType: 'application/json',
             systemInstruction: dynamicGeminiSystemPrompt,
             maxOutputTokens: dynamicGeminiMaxTokens,
-            temperature: dynamicGeminiTemperature,
+            ...(!isGemini4 ? { temperature: dynamicGeminiTemperature } : {}),
             ...(thinkingConfig ? { thinkingConfig } : {}),
           },
         });
@@ -197,7 +203,7 @@ export function createGeminiService({
         const errObj = error as { status?: unknown; response?: { status?: unknown }; message?: unknown };
         const status = Number(errObj?.status ?? errObj?.response?.status ?? 0);
         const message = String(errObj?.message || errObj?.status || error || '');
-        const retryable = status === 400 || status === 503 || status === 504 || status === 500;
+        const retryable = status === 400 || status === 404 || status === 503 || status === 504 || status === 500;
         const isRateLimit = status === 429 || /RATE_LIMIT|RESOURCE_EXHAUSTED/i.test(message);
         console.error('[Gemini]', models[index], status || '', message.slice(0, 500));
 
@@ -285,30 +291,95 @@ export function createGeminiService({
   async function executeGeminiOperation(operation: string, payload: unknown, userActor = 'Hệ thống'): Promise<unknown> {
     if (operation === 'generate-itinerary') {
       const raw = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
-      const destination = typeof raw.destination === 'string' ? raw.destination.trim().slice(0, 100) : 'Đà Nẵng - Huế - Hội An';
+      const destination = typeof raw.destination === 'string' && raw.destination.trim()
+        ? raw.destination.trim().slice(0, 100)
+        : 'Đà Lạt';
+      const startLocation = typeof raw.origin === 'string' && raw.origin.trim()
+        ? raw.origin.trim().slice(0, 80)
+        : typeof raw.startLocation === 'string' && raw.startLocation.trim()
+          ? raw.startLocation.trim().slice(0, 80)
+          : 'TP. Hồ Chí Minh';
       const normalizedDays = Math.min(Math.max(Number.parseInt(String(raw.days), 10) || 3, 2), 7);
-      const budget = typeof raw.budget === 'string' ? raw.budget.trim().slice(0, 50) : 'Tiêu chuẩn';
-      const travelStyle = typeof raw.travelStyle === 'string' ? raw.travelStyle.trim().slice(0, 50) : 'Khám phá văn hóa & ẩm thực';
-      const groupType = typeof raw.groupType === 'string' ? raw.groupType.trim().slice(0, 50) : 'Nhóm du khách';
-      const startLocation = typeof raw.startLocation === 'string' ? raw.startLocation.trim().slice(0, 50) : 'Đà Nẵng';
-      const preferences = typeof raw.preferences === 'string' ? raw.preferences.trim().slice(0, 150) : 'Tránh nắng gắt buổi trưa';
+      const budget = typeof raw.budget === 'string' ? raw.budget.trim().slice(0, 60) : 'Tiêu chuẩn';
+      const budgetAmountVnd = Number.isFinite(Number(raw.budgetAmountVnd)) && Number(raw.budgetAmountVnd) > 0
+        ? Math.round(Number(raw.budgetAmountVnd))
+        : 0;
+      const planningMethod = typeof raw.planningMethod === 'string' ? raw.planningMethod.trim().slice(0, 50) : 'balanced';
+      const transportMode = typeof raw.transportMode === 'string' ? raw.transportMode.trim().slice(0, 50) : 'auto';
+      const selectedStops = Array.isArray(raw.selectedStops)
+        ? raw.selectedStops
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim().slice(0, 60))
+            .slice(0, 10)
+        : [];
+      const travelStyle = typeof raw.travelStyle === 'string' ? raw.travelStyle.trim().slice(0, 60) : 'Khám phá văn hóa & ẩm thực';
+      const groupType = typeof raw.groupType === 'string' ? raw.groupType.trim().slice(0, 60) : 'Nhóm du khách';
+      const preferences = typeof raw.preferences === 'string' ? raw.preferences.trim().slice(0, 180) : 'Tránh nắng gắt buổi trưa';
+
+      const methodInstructionMap: Record<string, string> = {
+        balanced: 'Cân bằng tổng thể: hài hòa giữa tham quan, ẩm thực, nghỉ ngơi và ngân sách.',
+        cost_saving: 'Tiết kiệm chi phí tối đa: ưu tiên điểm tham quan miễn phí hoặc giá vé thấp, quán ăn địa phương hợp lý.',
+        shortest_route: 'Tối ưu quãng đường ngắn nhất (TSP): gom các điểm gần nhau trong cùng buổi/ngày để giảm km di chuyển.',
+        relaxed_pacing: 'Nhịp độ thư giãn: giãn cách nghỉ ngơi thoải mái, tránh hoạt động ngoài trời khung 11:30–13:30.',
+        highlight_intensive: 'Khám phá tối đa: ưu tiên nhiều điểm check-in nổi bật, trải nghiệm đặc sắc trên tuyến.',
+      };
+      const methodRule = methodInstructionMap[planningMethod] || methodInstructionMap.balanced;
+
+      const transportInstructionMap: Record<string, string> = {
+        auto: 'Tự chọn phương tiện phù hợp quy mô đoàn.',
+        tourist_bus: 'Xe du lịch đoàn (16-45 chỗ).',
+        private_car: 'Ô tô gia đình / tự lái (4-7 chỗ).',
+        flight_shuttle: 'Máy bay kết hợp xe trung chuyển địa phương.',
+        train_shuttle: 'Tàu hỏa du lịch kết hợp xe địa phương.',
+        motorbike: 'Xe máy / phượt linh hoạt.',
+      };
+      const transportRule = transportInstructionMap[transportMode] || transportInstructionMap.auto;
+
+      const budgetLine = budgetAmountVnd > 0
+        ? `${budget} (Hạn mức tối đa: ${budgetAmountVnd.toLocaleString('vi-VN')} VND cho cả đoàn)`
+        : budget;
+      const stopsLine = selectedStops.length > 0
+        ? `Các điểm dừng ưu tiên trên tuyến cần ghé qua: ${selectedStops.join(', ')}.`
+        : 'Chủ động chọn các điểm dừng hợp lý dọc tuyến và tại điểm đến.';
 
       const prompt = `Lập kế hoạch du lịch Việt Nam dưới đây. Chỉ trả về một JSON hợp lệ, không markdown hoặc văn bản ngoài JSON.
-Điểm đến: ${destination}
+Xuất phát: ${startLocation}
+Điểm đến chính: ${destination}
 Số ngày: ${normalizedDays}
-Ngân sách: ${budget}
+Ngân sách ban đầu mục tiêu: ${budgetLine}
+Phương pháp lập lịch: ${methodRule}
+Phương thức di chuyển: ${transportRule}
+${stopsLine}
 Phong cách: ${travelStyle}
 Đối tượng: ${groupType}
-Xuất phát: ${startLocation}
-Sở thích: ${preferences}
-Lộ trình phải bắt đầu từ điểm xuất phát, đi đúng các điểm đến người dùng yêu cầu và không tự thay bằng địa điểm khác.
-Trả về chính xác ${normalizedDays} ngày liên tiếp; mỗi ngày phải có từ 1 đến 3 hoạt động, không được để days hoặc activities rỗng.
-Mỗi hoạt động phải có giờ HH:mm, title, location, status, type, details, cost và coordinates {lat,lng}. Tọa độ phải là số thập phân WGS84 thực tế tại đúng địa điểm ở Việt Nam; không dùng chuỗi, null, tọa độ mặc định hoặc tự bịa. Nếu không xác định được tọa độ điểm cụ thể, dùng tọa độ trung tâm đã biết của địa danh gần nhất.
-Mỗi chuỗi mô tả tối đa 15 từ. status chỉ nhận "Đã xác nhận"; type chỉ nhận "transport", "meal", "sightseeing", "hotel", "checkin" hoặc "briefing".
-Chỉ nêu rủi ro có căn cứ trong potentialRisks; level chỉ nhận "error", "warning" hoặc "info", advice nêu cách xử lý ngắn gọn; nếu không có rủi ro rõ ràng thì trả mảng rỗng.
-Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown},days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
+Yêu cầu riêng: ${preferences}
+Lộ trình bắt đầu từ "${startLocation}", đi qua các điểm ưu tiên (nếu có) tới "${destination}".
+Trả về chính xác ${normalizedDays} ngày liên tiếp trong mảng "days"; mỗi ngày từ 2 đến 4 hoạt động chuẩn mực (tham quan, ăn uống, nhận phòng/lưu trú, di chuyển), không để days hoặc activities rỗng.
+Mọi số tiền (cost, total, used, breakdown, estimatedCost) PHẢI là số nguyên VNĐ thực tế cho cả đoàn (ví dụ 350000, 12000000), KHÔNG dùng đơn vị rút gọn kiểu "12 triệu"; budget.unit = "VND".
+Trong budget.assessment hãy đối chiếu và cảnh báo xem phương án đề xuất có vừa ngân sách ban đầu hay không: status chỉ nhận "sufficient" (vừa ngân sách), "tight" (sát ngân sách) hoặc "exceeded" (vượt ngân sách), kèm summary và advice ngắn gọn.
+ĐẶC BIỆT QUAN TRỌNG: Trong mảng "candidatePlaces", hãy gợi ý từ 10 đến 14 địa điểm cụ thể để người dùng xem qua và tự tick chọn/bỏ chọn các option, PHẢI bao gồm đầy đủ 3 nhóm:
+- 2–3 lựa chọn Khách sạn / Lưu trú (category: "hotel") ở các mức giá khác nhau (VD: Tiết kiệm, Tiêu chuẩn, Cao cấp) ghi rõ estimatedCost cho số đêm của đoàn.
+- 3–4 lựa chọn Quán ăn / Nhà hàng đặc sản (category: "meal") từ bình dân đến nhà hàng cao cấp (VD: quán địa phương, nhà hàng đặc sản) kèm món nổi bật trong description.
+- 4–6 lựa chọn Điểm tham quan / Vui chơi / Trải nghiệm (category: "sightseeing") gồm cả điểm nằm dọc tuyến đi (onRoute: true) và tại "${destination}" (onRoute: false), cả miễn phí và có vé.
+Các địa điểm đã có trong "days" nên dùng cùng tên/địa điểm với các option chính trong "candidatePlaces", đồng thời "candidatePlaces" cần có thêm các option thay thế (rẻ hơn hoặc cao cấp hơn) để người dùng cân đối ngân sách ban đầu.
+Mỗi hoạt động trong days cần có: id, timeStart (HH:mm), timeEnd (HH:mm), title, location, status ("Đã xác nhận"), type ("transport" | "meal" | "sightseeing" | "hotel" | "checkin" | "briefing"), openHours (VD "07:30 - 17:30"), details (tối đa 18 từ), cost (số nguyên VND), coordinates {lat, lng}. Tọa độ phải là số thập phân WGS84 thực tế tại Việt Nam.
+Chỉ nêu rủi ro có căn cứ trong potentialRisks (level: "error" | "warning" | "info").
+Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
 
-      const sanitizedKey = { promptVersion: 2, destination, days: normalizedDays, budget, travelStyle, groupType, preferences, startLocation };
+      const sanitizedKey = {
+        promptVersion: 4,
+        startLocation,
+        destination,
+        days: normalizedDays,
+        budget,
+        budgetAmountVnd,
+        planningMethod,
+        transportMode,
+        selectedStops,
+        travelStyle,
+        groupType,
+        preferences,
+      };
       const response = await getOrCreateGeminiRequest(`generate-itinerary:${JSON.stringify(sanitizedKey)}`, () => generateWithGemini(prompt, userActor));
       const parsed = parseGeminiJson(extractJsonText(response));
       const parsedPlan = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;

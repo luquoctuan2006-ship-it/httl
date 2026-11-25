@@ -3,15 +3,20 @@ import { Map, RefreshCw, Maximize2 } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import { formatTravelDuration, type RouteProgressSummary } from '../../../utils/route/routeProgress';
 
+import type { MapColorMode } from './mapHelpers';
+
 interface LiveMapHeaderProps {
   trip: TripData;
   stopCount: number;
   totalRouteKm: number;
   totalTravelMinutes: number;
   routingSource: RouteProgressSummary['routingSource'];
+  matrixSource?: 'osrm-table' | 'road-estimate';
   isRoutingLoading: boolean;
   dayFilter: number | 'all';
   setDayFilter: React.Dispatch<React.SetStateAction<number | 'all'>>;
+  colorMode: MapColorMode;
+  setColorMode: React.Dispatch<React.SetStateAction<MapColorMode>>;
   isRefreshingWeather: boolean;
   handleFetchLiveWeather: () => Promise<void>;
   handleFitRoute: () => void;
@@ -24,9 +29,12 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
     totalRouteKm,
     totalTravelMinutes,
     routingSource,
+    matrixSource,
     isRoutingLoading,
     dayFilter,
     setDayFilter,
+    colorMode,
+    setColorMode,
     isRefreshingWeather,
     handleFetchLiveWeather,
     handleFitRoute,
@@ -34,8 +42,8 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
 
   const routeSourceLabel = isRoutingLoading
     ? 'Đang tính đường bộ OSRM...'
-    : routingSource === 'osrm'
-      ? 'Đường bộ OSRM'
+    : routingSource === 'osrm' || matrixSource === 'osrm-table'
+      ? 'Ma trận & đường bộ OSRM'
       : routingSource === 'mixed'
         ? 'OSRM + ước tính'
         : 'Ước tính tọa độ';
@@ -82,36 +90,65 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
         </div>
       </div>
 
-      {/* Day Filter Strip */}
-      {trip.days && trip.days.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          <button
-            type="button"
-            onClick={() => setDayFilter('all')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer ${
-              dayFilter === 'all'
-                ? 'bg-neutral-950 text-white shadow-2xs'
-                : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-            }`}
-          >
-            Toàn hành trình
-          </button>
-          {trip.days.map((day) => (
+      {/* Day Filter & Color Mode Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {trip.days && trip.days.length > 0 ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
             <button
-              key={day.dayIndex}
               type="button"
-              onClick={() => setDayFilter(day.dayIndex)}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer ${
-                dayFilter === day.dayIndex
-                  ? 'bg-blue-600 text-white shadow-2xs'
+              onClick={() => setDayFilter('all')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer whitespace-nowrap ${
+                dayFilter === 'all'
+                  ? 'bg-neutral-950 text-white shadow-2xs'
                   : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
               }`}
             >
-              Ngày {day.dayIndex}
+              Toàn hành trình
             </button>
-          ))}
+            {trip.days.map((day) => (
+              <button
+                key={day.dayIndex}
+                type="button"
+                onClick={() => setDayFilter(day.dayIndex)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition shrink-0 cursor-pointer whitespace-nowrap ${
+                  dayFilter === day.dayIndex
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                }`}
+              >
+                Ngày {day.dayIndex}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setColorMode('status')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+              colorMode === 'status'
+                ? 'bg-neutral-950 text-white'
+                : 'text-neutral-600 hover:text-neutral-950'
+            }`}
+          >
+            Màu tiến độ
+          </button>
+          <button
+            type="button"
+            onClick={() => setColorMode('day_cluster')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+              colorMode === 'day_cluster'
+                ? 'bg-blue-600 text-white'
+                : 'text-neutral-600 hover:text-neutral-950'
+            }`}
+          >
+            Màu theo ngày &amp; cụm
+          </button>
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { authenticatedFetch, safeJsonResponse } from '../../../api';
 import { makeRoadLegKey, type RoadLegData, type RouteStopItem } from '../../../utils/route/routeProgress';
+import {
+  buildFallbackTravelMatrix,
+  buildTravelMatrixFromArrays,
+  type TravelMatrix,
+} from '../../../utils/route/travelMatrix';
+import type { ScheduleRules } from '../../../utils/schedule/scheduleValidator';
 
 interface RoutingApiResponse {
   success?: boolean;
@@ -131,4 +137,39 @@ export async function fetchRealOsrmRouteSummary(
   }
   return null;
 }
+
+export async function fetchTravelMatrixClient(
+  points: readonly { lat: number; lng: number }[],
+  rules?: ScheduleRules,
+): Promise<TravelMatrix> {
+  if (points.length < 2) {
+    return buildFallbackTravelMatrix(points, rules);
+  }
+  try {
+    const res = await authenticatedFetch('/api/routing/matrix', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points }),
+    });
+    if (res.ok) {
+      const data = await safeJsonResponse<{
+        source?: 'osrm-table' | 'fallback';
+        distancesKm?: number[][];
+        durationsMin?: number[][];
+      }>(res);
+      if (
+        data?.source === 'osrm-table' &&
+        Array.isArray(data.distancesKm) &&
+        Array.isArray(data.durationsMin) &&
+        data.distancesKm.length === points.length
+      ) {
+        return buildTravelMatrixFromArrays(points, data.distancesKm, data.durationsMin, 'osrm-table', rules);
+      }
+    }
+  } catch {
+    // Graceful fallback to unified ROAD_FACTOR = 1.3 matrix
+  }
+  return buildFallbackTravelMatrix(points, rules);
+}
+
 

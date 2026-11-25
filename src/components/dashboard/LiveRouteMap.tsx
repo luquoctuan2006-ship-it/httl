@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type { Waypoint, TripData } from '../../types/travel';
 import {
@@ -11,6 +11,8 @@ import {
   optimizeDayActivitiesByRoute,
   optimizeTripByRouteTSP,
 } from '../../utils/route/routeTspOptimizer';
+import type { TravelMatrix } from '../../utils/route/travelMatrix';
+import { solveDayScheduleOptimal } from '../../utils/route/ttdpSolver';
 import { syncTripRouteMetadata } from '../../utils/route/tripRouteSync';
 import { isLegacyHashedCoordinate } from '../../utils/route/vietnamGeo';
 import { LiveMapHeader } from './live-route-map/LiveMapHeader';
@@ -18,8 +20,16 @@ import { LiveMapCanvas } from './live-route-map/LiveMapCanvas';
 import { RouteStopsPanel } from './live-route-map/RouteStopsPanel';
 import { getStopKey, useLiveRouteMap } from './live-route-map/useLiveRouteMap';
 import { useLiveRouteControls } from './live-route-map/useLiveRouteControls';
-import { fetchRealOsrmRouteSummary, useRoadRouting } from './live-route-map/useRoadRouting';
-import { STATUS_LABEL } from './live-route-map/mapHelpers';
+import {
+  fetchRealOsrmRouteSummary,
+  fetchTravelMatrixClient,
+  useRoadRouting,
+} from './live-route-map/useRoadRouting';
+import {
+  STATUS_LABEL,
+  summarizeDaySpatialClusters,
+  type MapColorMode,
+} from './live-route-map/mapHelpers';
 
 interface LiveRouteMapProps {
   trip: TripData;
@@ -40,13 +50,49 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
   guestJoinCode,
 }) => {
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all');
+  const [colorMode, setColorMode] = useState<MapColorMode>('status');
+  const [showBeforeAfterCompare, setShowBeforeAfterCompare] = useState<boolean>(true);
   const [selectedStopKey, setSelectedStopKey] = useState<string | null>(null);
   const [isApplyingTsp, setIsApplyingTsp] = useState(false);
+  const [osrmMatrix, setOsrmMatrix] = useState<TravelMatrix | null>(null);
 
   const baseProgress = useMemo(
     () => buildRouteProgress(trip, dayFilter),
     [trip, dayFilter],
   );
+
+  const matrixPointsSignature = useMemo(
+    () =>
+      baseProgress.stops
+        .filter((s) => s.hasCoordinates && s.lat !== null && s.lng !== null)
+        .map((s) => `${s.lat!.toFixed(5)},${s.lng!.toFixed(5)}`)
+        .join('|'),
+    [baseProgress.stops],
+  );
+
+  useEffect(() => {
+    if (readOnly || guestJoinCode) {
+      setOsrmMatrix(null);
+      return;
+    }
+    const pts = baseProgress.stops
+      .filter(
+        (s): s is RouteStopItem & { lat: number; lng: number } =>
+          s.hasCoordinates && typeof s.lat === 'number' && typeof s.lng === 'number',
+      )
+      .map((s) => ({ lat: s.lat, lng: s.lng }));
+    if (pts.length < 2) {
+      setOsrmMatrix(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchTravelMatrixClient(pts).then((matrix) => {
+      if (!cancelled) setOsrmMatrix(matrix);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [matrixPointsSignature, readOnly, guestJoinCode]);
 
   const { roadLegsMap, isRoutingLoading } = useRoadRouting(baseProgress.stops, guestJoinCode);
 
@@ -55,13 +101,27 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
     [trip, dayFilter, roadLegsMap],
   );
 
+  const dayClusters = useMemo(
+    () => summarizeDaySpatialClusters(progress.stops),
+    [progress.stops],
+  );
+
   const tspPreview = useMemo(() => {
     if (readOnly || !onUpdateTrip || !trip.days?.length) return null;
     if (typeof dayFilter === 'number') {
       const targetDay = trip.days.find((d) => d.dayIndex === dayFilter);
       if (!targetDay) return null;
-      const res = optimizeDayActivitiesByRoute(targetDay);
+      const origRes = solveDayScheduleOptimal(targetDay, {
+        algorithm: 'original',
+        matrix: osrmMatrix,
+        waypoints: trip.waypoints,
+      });
+      const res = optimizeDayActivitiesByRoute(targetDay, {
+        matrix: osrmMatrix,
+        waypoints: trip.waypoints,
+      });
       if (!res.changedOrder || res.savedKm < 0.5) return null;
+      const savedMinutes = Math.max(0, origRes.travelMinutes - res.travelMinutes);
       return {
         scope: 'day' as const,
         dayIndex: dayFilter,
@@ -69,21 +129,63 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
         optimizedKm: res.optimizedKm,
         savedKm: res.savedKm,
         savedPercent: res.savedPercent,
+        savedMinutes,
         orderedStopNames: res.orderedStopNames,
         dayResult: res,
       };
     }
-    const tripRes = optimizeTripByRouteTSP(trip);
+    const tripRes = optimizeTripByRouteTSP(trip, { matrix: osrmMatrix });
     if (tripRes.changedDaysCount === 0 || tripRes.savedKm < 0.5) return null;
+    const origMinutes = trip.days.reduce(
+      (sum, d) =>
+        sum +
+        solveDayScheduleOptimal(d, {
+          algorithm: 'original',
+          matrix: osrmMatrix,
+          waypoints: trip.waypoints,
+        }).travelMinutes,
+      0,
+    );
+    const optMinutes = tripRes.dayResults.reduce(
+      (sum, r) =>
+        sum +
+        (tripRes.updatedTrip.days.find((d) => d.dayIndex === r.dayIndex)
+          ? solveDayScheduleOptimal(
+              tripRes.updatedTrip.days.find((d) => d.dayIndex === r.dayIndex)!,
+              {
+                algorithm: 'original',
+                matrix: osrmMatrix,
+                waypoints: tripRes.updatedTrip.waypoints,
+              },
+            ).travelMinutes
+          : 0),
+      0,
+    );
+    const savedMinutes = Math.max(0, origMinutes - optMinutes);
     return {
       scope: 'trip' as const,
       originalKm: tripRes.originalKm,
       optimizedKm: tripRes.optimizedKm,
       savedKm: tripRes.savedKm,
       savedPercent: tripRes.savedPercent,
+      savedMinutes,
       tripResult: tripRes,
     };
-  }, [trip, dayFilter, readOnly, onUpdateTrip]);
+  }, [trip, dayFilter, readOnly, onUpdateTrip, osrmMatrix]);
+
+  const comparisonOptimizedStops = useMemo(() => {
+    if (!tspPreview || !showBeforeAfterCompare) return undefined;
+    const optimizedTrip =
+      tspPreview.scope === 'day'
+        ? syncTripRouteMetadata({
+            ...trip,
+            days: trip.days.map((d) =>
+              d.dayIndex === tspPreview.dayIndex ? tspPreview.dayResult.updatedDay : d,
+            ),
+          })
+        : tspPreview.tripResult.updatedTrip;
+    return buildRouteProgress(optimizedTrip, dayFilter, roadLegsMap).stops;
+  }, [tspPreview, showBeforeAfterCompare, trip, dayFilter, roadLegsMap]);
 
   const handleApplyTspRoute = useCallback(async () => {
     if (!onUpdateTrip || !tspPreview || isApplyingTsp) return;
@@ -156,6 +258,9 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
     tripId: trip.id,
     dayFilter,
     stops: progress.stops,
+    colorMode,
+    optimizedOverlayStops: comparisonOptimizedStops,
+    showBeforeAfterCompare: Boolean(tspPreview && showBeforeAfterCompare),
     stopForecasts: controls.weather?.stopForecasts,
     selectedStopKey,
     onSelectStop: handleSelectStopOnMap,
@@ -210,9 +315,12 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
         totalRouteKm={progress.totalRouteKm}
         totalTravelMinutes={progress.totalTravelMinutes}
         routingSource={progress.routingSource}
+        matrixSource={osrmMatrix?.source}
         isRoutingLoading={isRoutingLoading}
         dayFilter={dayFilter}
         setDayFilter={setDayFilter}
+        colorMode={colorMode}
+        setColorMode={setColorMode}
         isRefreshingWeather={controls.isRefreshingWeather}
         handleFetchLiveWeather={controls.handleFetchLiveWeather}
         handleFitRoute={map.handleFitRoute}
@@ -221,6 +329,19 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
         weather={controls.weather}
         isRefreshingWeather={controls.isRefreshingWeather}
         progress={progress}
+        colorMode={colorMode}
+        dayClusters={dayClusters}
+        compareOverlaySummary={
+          tspPreview && showBeforeAfterCompare
+            ? {
+                active: true,
+                originalKm: tspPreview.originalKm,
+                optimizedKm: tspPreview.optimizedKm,
+                savedKm: tspPreview.savedKm,
+                savedMinutes: tspPreview.savedMinutes,
+              }
+            : undefined
+        }
         mapContainerRef={map.mapContainerRef}
         weatherNotice={controls.weatherNotice}
         setWeatherNotice={controls.setWeatherNotice}
@@ -230,6 +351,7 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
       />
       <RouteStopsPanel
         progress={progress}
+        colorMode={colorMode}
         stopForecasts={controls.weather?.stopForecasts}
         selectedStopKey={selectedStopKey}
         onFocusStop={handleFocusStop}
@@ -242,6 +364,10 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
                 optimizedKm: tspPreview.optimizedKm,
                 savedKm: tspPreview.savedKm,
                 savedPercent: tspPreview.savedPercent,
+                savedMinutes: tspPreview.savedMinutes,
+                matrixSource: osrmMatrix?.source,
+                showBeforeAfterCompare,
+                onToggleBeforeAfterCompare: () => setShowBeforeAfterCompare((v) => !v),
                 isApplying: isApplyingTsp,
                 onApply: handleApplyTspRoute,
               }

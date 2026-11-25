@@ -54,7 +54,7 @@ export const TripPlannerModal: React.FC<TripPlannerModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-white text-neutral-900 rounded-3xl max-w-4xl w-full border border-neutral-200 shadow-2xl overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[94vh]">
+      <div className="bg-white text-neutral-900 rounded-3xl max-w-5xl w-full border border-neutral-200 shadow-2xl overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[94vh]">
         {/* Top Header */}
         <div className="px-6 py-4.5 bg-neutral-950 text-white border-b-2 border-blue-600 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">

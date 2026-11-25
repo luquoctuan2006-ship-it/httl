@@ -3,12 +3,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Activity, DaySchedule, TripData } from '../../types/travel';
-import { formatClock, parseClock } from './scheduleValidator';
+import { Activity, DaySchedule, TripData, Waypoint } from '../../types/travel';
+import {
+  formatClock,
+  isCheckinActivity,
+  parseClock,
+  parseRules,
+  validateDayScheduleLayout,
+  type DayValidationReport,
+  type ScheduleRules,
+} from './scheduleValidator';
 import {
   optimizeDayActivitiesByRoute,
   optimizeTripByRouteTSP,
 } from '../route/routeTspOptimizer';
+import { createMatrixLookup, type TravelMatrix } from '../route/travelMatrix';
+import { scheduleOrderedActivities, type RoutingAlgorithmId } from '../route/ttdpSolver';
 
 export interface ScheduleConflict {
   type: 'overlap' | 'zero_buffer' | 'inverted' | 'out_of_bounds';
@@ -35,6 +45,9 @@ export interface RouteOptimizationMetrics {
   changedOrder: boolean;
   originalStopNames?: string[];
   orderedStopNames?: string[];
+  algorithmUsed?: RoutingAlgorithmId;
+  runtimeMs?: number;
+  travelMinutes?: number;
 }
 
 export interface AutoArrangeResult {
@@ -44,6 +57,7 @@ export interface AutoArrangeResult {
   adjustments: ActivityTimeAdjustment[];
   summaryMessage: string;
   routeOptimization?: RouteOptimizationMetrics;
+  validation?: DayValidationReport;
 }
 
 const parseMinutes = (timeStr?: string): number => parseClock(timeStr) ?? 0;
@@ -51,7 +65,11 @@ const parseMinutes = (timeStr?: string): number => parseClock(timeStr) ?? 0;
 /**
  * Phát hiện các xung đột thời gian trong một ngày lịch trình
  */
-export function detectDayScheduleConflicts(activities: Activity[], minBufferMinutes = 15): ScheduleConflict[] {
+export function detectDayScheduleConflicts(
+  activities: Activity[],
+  minBufferMinutes = 15,
+  rules?: ScheduleRules,
+): ScheduleConflict[] {
   const conflicts: ScheduleConflict[] = [];
   const sorted = [...activities].sort((a, b) => parseMinutes(a.timeStart) - parseMinutes(b.timeStart));
 
@@ -65,6 +83,12 @@ export function detectDayScheduleConflicts(activities: Activity[], minBufferMinu
         type: 'inverted',
         activityA: curr,
         message: `Hoạt động "${curr.title}" có giờ kết thúc (${curr.timeEnd}) nhỏ hơn hoặc bằng giờ bắt đầu (${curr.timeStart}).`,
+      });
+    } else if (rules && (currStart < rules.dayStartMinutes || currEnd > rules.dayEndMinutes)) {
+      conflicts.push({
+        type: 'out_of_bounds',
+        activityA: curr,
+        message: `Hoạt động "${curr.title}" (${curr.timeStart}–${curr.timeEnd}) nằm ngoài khung giờ hoạt động ${formatClock(rules.dayStartMinutes)}–${formatClock(rules.dayEndMinutes)}.`,
       });
     }
 
@@ -97,128 +121,102 @@ export function detectDayScheduleConflicts(activities: Activity[], minBufferMinu
 }
 
 /**
- * Thuật toán Tự động Lập lịch & Sắp xếp lại lịch trình thông minh (Auto-Reschedule & Buffer Arrange)
+ * Thuật toán Tự động Lập lịch & Sắp xếp lại lịch trình thông minh (Auto-Reschedule & Unified Constraints)
+ * Sử dụng `isCheckinActivity` (tránh nhầm "gửi hành lý" buổi sáng thành check-in >= 14:00),
+ * tôn trọng thời gian di chuyển thực tế giữa các điểm và khung giờ ngày (`dayStartMinutes..dayEndMinutes`).
  */
 export function autoArrangeDayActivities(
   activities: Activity[],
   options: {
-    dayStartClock?: string; // Mặc định 08:00
-    defaultBufferMinutes?: number; // Mặc định 20 phút giữa các địa điểm khác nhau
-    keepCompletedAnchored?: boolean; // Giữ nguyên hoạt động đã hoàn tất
-  } = {}
+    dayStartClock?: string;
+    defaultBufferMinutes?: number;
+    keepCompletedAnchored?: boolean;
+    waypoints?: readonly Partial<Waypoint>[];
+    rules?: ScheduleRules;
+    matrix?: TravelMatrix | null;
+  } = {},
 ): {
   reorderedActivities: Activity[];
   adjustments: ActivityTimeAdjustment[];
   conflicts: ScheduleConflict[];
+  validation: DayValidationReport;
 } {
+  const rules = options.rules ?? parseRules(null);
+  const effectiveRules: ScheduleRules = {
+    ...rules,
+    bufferMinutes: options.defaultBufferMinutes ?? rules.bufferMinutes,
+    ...(options.dayStartClock
+      ? { dayStartMinutes: parseClock(options.dayStartClock) ?? rules.dayStartMinutes }
+      : {}),
+  };
+  const waypoints = options.waypoints ?? [];
+  const matrixLookup = createMatrixLookup(options.matrix, effectiveRules);
+
   if (!activities || activities.length === 0) {
-    return { reorderedActivities: [], adjustments: [], conflicts: [] };
+    return {
+      reorderedActivities: [],
+      adjustments: [],
+      conflicts: [],
+      validation: validateDayScheduleLayout([], [...waypoints], effectiveRules, matrixLookup),
+    };
   }
 
   const {
-    dayStartClock = '08:00',
     defaultBufferMinutes = 20,
     keepCompletedAnchored = true,
   } = options;
 
-  const conflicts = detectDayScheduleConflicts(activities, defaultBufferMinutes);
+  const conflicts = detectDayScheduleConflicts(activities, defaultBufferMinutes, options.rules);
 
-  // Sắp xếp các hoạt động theo thứ tự hợp lý:
-  // Giữ thứ tự thời gian bắt đầu ban đầu, ưu tiên theo khung buổi tự nhiên
-  const sorted = [...activities].sort((a, b) => {
-    const aMins = parseMinutes(a.timeStart);
-    const bMins = parseMinutes(b.timeStart);
-    return aMins - bMins;
+  const sorted = [...activities].sort((a, b) => parseMinutes(a.timeStart) - parseMinutes(b.timeStart));
+
+  // Nếu có waypoints/matrix hoặc rules được truyền vào, dùng bộ lập lịch thống nhất tôn trọng thời gian di chuyển thực tế, openHours & dayEndMinutes
+  const scheduledOutcome = scheduleOrderedActivities(sorted, waypoints, effectiveRules, options.matrix, {
+    keepCompletedAnchored,
+    respectOriginalStartWhenLater: true,
+    dayStartOverride: options.dayStartClock ? parseMinutes(options.dayStartClock) : undefined,
   });
 
   const adjustments: ActivityTimeAdjustment[] = [];
-  const reorderedActivities: Activity[] = [];
+  const reorderedActivities = scheduledOutcome.activities;
 
-  let currentPointer = parseMinutes(dayStartClock);
-  if (sorted.length > 0 && parseMinutes(sorted[0].timeStart) > currentPointer) {
-    // Nếu hoạt động đầu tiên bắt đầu muộn hơn 08:00 (ví dụ 09:30), tôn trọng giờ bắt đầu của nó
-    currentPointer = parseMinutes(sorted[0].timeStart);
-  }
+  for (let i = 0; i < sorted.length; i += 1) {
+    const orig = sorted[i];
+    const next = reorderedActivities[i];
+    if (!next) continue;
 
-  for (let i = 0; i < sorted.length; i++) {
-    const act = sorted[i];
-    const origStart = parseMinutes(act.timeStart);
-    const origEnd = parseMinutes(act.timeEnd);
-    let duration = origEnd > origStart ? origEnd - origStart : 60; // Tối thiểu 60 phút nếu giờ bị lỗi
-
-    if (duration < 30) duration = 30; // Giới hạn tối thiểu 30 phút
-
-    // Nếu là hoạt động đã hoàn tất và cấu hình giữ nguyên vị trí
-    if (keepCompletedAnchored && (act.status === 'Hoàn tất' || act.status === 'Đang diễn ra')) {
-      currentPointer = Math.max(currentPointer, origEnd);
-      reorderedActivities.push(act);
-      continue;
-    }
-
-    // Tính thời gian nghỉ/di chuyển đệm giữa hoạt động trước và hoạt động này
-    let buffer = 0;
-    if (i > 0) {
-      const prev = reorderedActivities[reorderedActivities.length - 1];
-      if (prev) {
-        const isDiffLocation =
-          prev.location && act.location && prev.location.trim().toLowerCase() !== act.location.trim().toLowerCase();
-        buffer = isDiffLocation ? defaultBufferMinutes : 10;
-      }
-    }
-
-    // Thời điểm bắt đầu mới
-    let targetStart = Math.max(origStart, currentPointer + buffer);
-
-    // Ưu tiên đặc biệt: Bữa trưa không nên bắt đầu quá muộn (ưu tiên 11:30 - 12:30)
-    if (act.type === 'meal' && (act.title.toLowerCase().includes('trưa') || act.details?.toLowerCase().includes('trưa'))) {
-      if (targetStart < 11 * 60 + 30) {
-        // Nếu các hoạt động sáng kết thúc sớm, có thể để giờ trưa lúc 11:30 hoặc giữ nguyên
-        targetStart = Math.max(targetStart, 11 * 60 + 30);
-      }
-    }
-
-    // Ưu tiên check-in khách sạn thường từ 14:00
-    if (act.type === 'hotel' || act.title.toLowerCase().includes('nhận phòng') || act.title.toLowerCase().includes('check-in')) {
-      if (targetStart < 14 * 60) {
-        targetStart = Math.max(targetStart, 14 * 60);
-      }
-    }
-
-    const newStartStr = formatClock(targetStart);
-    const newEndStr = formatClock(targetStart + duration);
-
-    // Kiểm tra xem có sự thay đổi giờ so với ban đầu không
-    if (newStartStr !== act.timeStart || newEndStr !== act.timeEnd) {
-      let reason = 'Tự động phân bổ lại khung giờ liền mạch';
+    if (next.timeStart !== orig.timeStart || next.timeEnd !== orig.timeEnd) {
+      const origStart = parseMinutes(orig.timeStart);
+      const origEnd = parseMinutes(orig.timeEnd);
+      let reason = 'Tự động phân bổ lại khung giờ hợp lệ theo quy tắc vận hành';
       if (origEnd <= origStart) {
         reason = 'Sửa lỗi giờ kết thúc sớm hơn giờ bắt đầu';
-      } else if (origStart < currentPointer) {
-        reason = 'Loại bỏ xung đột chồng chéo thời gian với hoạt động trước';
-      } else if (buffer > 0) {
-        reason = `Chèn thêm ${buffer} phút di chuyển an toàn giữa các điểm đến`;
+      } else if (isCheckinActivity(orig) && origStart < 14 * 60) {
+        reason = 'Cân chỉnh giờ nhận phòng khách sạn từ 14:00';
+      } else if (i > 0 && origStart < parseMinutes(reorderedActivities[i - 1].timeEnd)) {
+        reason = 'Loại bỏ chồng chéo & chèn đủ thời gian di chuyển giữa 2 điểm';
+      } else {
+        reason = 'Điều chỉnh thời gian di chuyển & khung giờ mở cửa hợp lệ';
       }
 
       adjustments.push({
-        activityId: act.id,
-        activityTitle: act.title,
-        originalTimeStart: act.timeStart,
-        originalTimeEnd: act.timeEnd,
-        newTimeStart: newStartStr,
-        newTimeEnd: newEndStr,
+        activityId: orig.id,
+        activityTitle: orig.title,
+        originalTimeStart: orig.timeStart,
+        originalTimeEnd: orig.timeEnd,
+        newTimeStart: next.timeStart,
+        newTimeEnd: next.timeEnd,
         reason,
       });
     }
-
-    reorderedActivities.push({
-      ...act,
-      timeStart: newStartStr,
-      timeEnd: newEndStr,
-    });
-
-    currentPointer = targetStart + duration;
   }
 
-  return { reorderedActivities, adjustments, conflicts };
+  return {
+    reorderedActivities,
+    adjustments,
+    conflicts,
+    validation: scheduledOutcome.validation,
+  };
 }
 
 /**
@@ -227,11 +225,31 @@ export function autoArrangeDayActivities(
 export function autoArrangeDay(
   day: DaySchedule,
   defaultBuffer = 20,
-  options: { optimizeRouteOrder?: boolean } = {},
+  options: {
+    optimizeRouteOrder?: boolean;
+    algorithm?: RoutingAlgorithmId;
+    rules?: ScheduleRules;
+    matrix?: TravelMatrix | null;
+    waypoints?: readonly Partial<Waypoint>[];
+  } = {},
 ): AutoArrangeResult {
-  if (options.optimizeRouteOrder) {
-    const conflicts = detectDayScheduleConflicts(day.activities, defaultBuffer);
-    const tspRes = optimizeDayActivitiesByRoute(day, { defaultBufferMinutes: defaultBuffer });
+  const {
+    optimizeRouteOrder = false,
+    algorithm = 'exact_dp',
+    rules = parseRules(null),
+    matrix = null,
+    waypoints = [],
+  } = options;
+
+  if (optimizeRouteOrder) {
+    const conflicts = detectDayScheduleConflicts(day.activities, defaultBuffer, options.rules);
+    const tspRes = optimizeDayActivitiesByRoute(day, {
+      defaultBufferMinutes: defaultBuffer,
+      waypoints,
+      rules,
+      matrix,
+      algorithm,
+    });
     const origById = new Map(day.activities.map((a) => [a.id, a]));
     const adjustments: ActivityTimeAdjustment[] = [];
 
@@ -253,15 +271,22 @@ export function autoArrangeDay(
           newTimeEnd: act.timeEnd,
           reason:
             tspRes.changedOrder && origIdx !== newIdx
-              ? `Sắp xếp thứ tự #${origIdx + 1} → #${newIdx + 1} theo lộ trình TSP ngắn nhất`
-              : `Điều chỉnh khung giờ đệm ${defaultBuffer} phút theo thứ tự tối ưu`,
+              ? `Tối ưu thứ tự #${origIdx + 1} → #${newIdx + 1} (${tspRes.algorithmUsed === 'exact_dp' ? 'Exact DP' : tspRes.algorithmUsed.toUpperCase()})`
+              : `Cân chỉnh khung giờ di chuyển & đệm ≥ ${defaultBuffer} phút`,
         });
       }
     });
 
+    const algoTag =
+      tspRes.algorithmUsed === 'exact_dp'
+        ? 'Exact DP (TSPTW)'
+        : tspRes.algorithmUsed === 'ils'
+          ? 'ILS + Or-opt'
+          : 'NN + 2-opt';
+
     const summaryMessage = tspRes.changedOrder
-      ? `Đã tối ưu lộ trình TSP (tiết kiệm ${tspRes.savedKm} km / ${tspRes.savedPercent}%) và cập nhật khung giờ ${adjustments.length} hoạt động.`
-      : 'Thứ tự điểm dừng đã ngắn nhất; các khung giờ đã được cân chỉnh liền mạch.';
+      ? `Đã tối ưu lộ trình bằng ${algoTag} (tiết kiệm ${tspRes.savedKm} km / ${tspRes.savedPercent}%), kiểm tra ${tspRes.validation.errorCount} vi phạm.`
+      : `Thứ tự điểm dừng đã ngắn nhất theo ${algoTag}; các khung giờ đã được cân chỉnh hợp lệ.`;
 
     return {
       updatedDay: tspRes.updatedDay,
@@ -269,6 +294,7 @@ export function autoArrangeDay(
       conflicts,
       adjustments,
       summaryMessage,
+      validation: tspRes.validation,
       routeOptimization: {
         originalKm: tspRes.originalKm,
         optimizedKm: tspRes.optimizedKm,
@@ -277,26 +303,30 @@ export function autoArrangeDay(
         changedOrder: tspRes.changedOrder,
         originalStopNames: tspRes.originalStopNames,
         orderedStopNames: tspRes.orderedStopNames,
+        algorithmUsed: tspRes.algorithmUsed,
+        runtimeMs: tspRes.runtimeMs,
+        travelMinutes: tspRes.travelMinutes,
       },
     };
   }
 
-  const { reorderedActivities, adjustments, conflicts } = autoArrangeDayActivities(day.activities, {
+  const { reorderedActivities, adjustments, conflicts, validation } = autoArrangeDayActivities(day.activities, {
     defaultBufferMinutes: defaultBuffer,
+    waypoints,
+    rules: { ...rules, bufferMinutes: defaultBuffer },
+    matrix,
   });
 
   const updatedDay: DaySchedule = {
     ...day,
     activities: reorderedActivities,
-    hasWarning: false, // Sau khi tự động xếp lịch, các xung đột chồng chéo đã được giải quyết
+    hasWarning: !validation.valid,
   };
 
-  let summaryMessage = '';
-  if (adjustments.length === 0) {
-    summaryMessage = 'Lịch trình ngày này đã rất tối ưu và không có xung đột thời gian nào.';
-  } else {
-    summaryMessage = `Đã tự động điều chỉnh và tối ưu ${adjustments.length} hoạt động: loại bỏ hoàn toàn chồng chéo giờ và chèn thời gian di chuyển an toàn.`;
-  }
+  const summaryMessage =
+    adjustments.length === 0
+      ? 'Lịch trình ngày này đã cân đối và tuân thủ các quy tắc khung giờ.'
+      : `Đã tự động điều chỉnh ${adjustments.length} hoạt động: loại bỏ chồng chéo, chèn đủ thời gian di chuyển & kiểm tra khung giờ.`;
 
   return {
     updatedDay,
@@ -304,6 +334,7 @@ export function autoArrangeDay(
     conflicts,
     adjustments,
     summaryMessage,
+    validation,
   };
 }
 
@@ -312,23 +343,42 @@ export function autoArrangeDay(
  */
 export function autoArrangeEntireTrip(
   trip: TripData,
-  options: { defaultBuffer?: number; optimizeRouteOrder?: boolean } = {},
+  options: {
+    defaultBuffer?: number;
+    optimizeRouteOrder?: boolean;
+    algorithm?: RoutingAlgorithmId;
+    rules?: ScheduleRules;
+    matrix?: TravelMatrix | null;
+  } = {},
 ): {
   updatedTrip: TripData;
   totalAdjustmentsCount: number;
-  dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[] }[];
+  totalViolationsCount: number;
+  dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[]; validation: DayValidationReport }[];
   routeOptimization?: RouteOptimizationMetrics;
 } {
-  const { defaultBuffer = 20, optimizeRouteOrder = false } = options;
+  const {
+    defaultBuffer = 20,
+    optimizeRouteOrder = false,
+    algorithm = 'exact_dp',
+    rules = parseRules(null),
+    matrix = null,
+  } = options;
 
   if (optimizeRouteOrder) {
-    const tspTripRes = optimizeTripByRouteTSP(trip, { defaultBufferMinutes: defaultBuffer });
+    const tspTripRes = optimizeTripByRouteTSP(trip, {
+      defaultBufferMinutes: defaultBuffer,
+      rules,
+      matrix,
+      algorithm,
+    });
     let totalAdjustmentsCount = 0;
-    const dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[] }[] = [];
+    const dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[]; validation: DayValidationReport }[] = [];
 
     trip.days.forEach((origDay, dIdx) => {
       const nextDay = tspTripRes.updatedTrip.days[dIdx];
-      if (!nextDay) return;
+      const dayStat = tspTripRes.dayResults[dIdx];
+      if (!nextDay || !dayStat) return;
       const origById = new Map(origDay.activities.map((a) => [a.id, a]));
       const adjs: ActivityTimeAdjustment[] = [];
       nextDay.activities.forEach((act, newIdx) => {
@@ -345,20 +395,25 @@ export function autoArrangeEntireTrip(
             newTimeEnd: act.timeEnd,
             reason:
               origIdx !== newIdx
-                ? `Thứ tự TSP #${origIdx + 1} → #${newIdx + 1}`
-                : 'Cân chỉnh giờ di chuyển',
+                ? `Tối ưu thứ tự #${origIdx + 1} → #${newIdx + 1}`
+                : 'Cân chỉnh giờ di chuyển & đệm',
           });
         }
       });
       if (adjs.length > 0) {
         totalAdjustmentsCount += adjs.length;
-        dayAdjustments.push({ dayIndex: origDay.dayIndex, adjustments: adjs });
+        dayAdjustments.push({
+          dayIndex: origDay.dayIndex,
+          adjustments: adjs,
+          validation: dayStat.validation,
+        });
       }
     });
 
     return {
       updatedTrip: tspTripRes.updatedTrip,
       totalAdjustmentsCount,
+      totalViolationsCount: tspTripRes.totalViolationsCount,
       dayAdjustments,
       routeOptimization: {
         originalKm: tspTripRes.originalKm,
@@ -366,18 +421,30 @@ export function autoArrangeEntireTrip(
         savedKm: tspTripRes.savedKm,
         savedPercent: tspTripRes.savedPercent,
         changedOrder: tspTripRes.changedDaysCount > 0,
+        algorithmUsed: algorithm,
       },
     };
   }
 
   let totalAdjustmentsCount = 0;
-  const dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[] }[] = [];
+  let totalViolationsCount = 0;
+  const dayAdjustments: { dayIndex: number; adjustments: ActivityTimeAdjustment[]; validation: DayValidationReport }[] = [];
 
   const updatedDays = trip.days.map((day) => {
-    const res = autoArrangeDay(day, defaultBuffer);
+    const res = autoArrangeDay(day, defaultBuffer, {
+      optimizeRouteOrder: false,
+      rules,
+      matrix,
+      waypoints: trip.waypoints,
+    });
+    totalViolationsCount += res.validation?.errorCount ?? 0;
     if (res.adjustments.length > 0) {
       totalAdjustmentsCount += res.adjustments.length;
-      dayAdjustments.push({ dayIndex: day.dayIndex, adjustments: res.adjustments });
+      dayAdjustments.push({
+        dayIndex: day.dayIndex,
+        adjustments: res.adjustments,
+        validation: res.validation!,
+      });
     }
     return res.updatedDay;
   });
@@ -387,5 +454,5 @@ export function autoArrangeEntireTrip(
     days: updatedDays,
   };
 
-  return { updatedTrip, totalAdjustmentsCount, dayAdjustments };
+  return { updatedTrip, totalAdjustmentsCount, totalViolationsCount, dayAdjustments };
 }

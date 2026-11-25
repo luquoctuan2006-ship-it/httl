@@ -28,6 +28,12 @@ interface CacheEntry {
   legs: RoadRouteLegResult[];
 }
 
+interface MatrixCacheEntry {
+  expiresAt: number;
+  distancesKm: number[][];
+  durationsMin: number[][];
+}
+
 interface GeocodeCacheEntry {
   expiresAt: number;
   source: 'osm' | 'local';
@@ -42,6 +48,7 @@ const NOMINATIM_MIN_INTERVAL_MS = 1050;
 const MAX_POINTS_PER_BATCH = 25;
 
 const routeCache = new Map<string, CacheEntry>();
+const matrixCache = new Map<string, MatrixCacheEntry>();
 const geocodeCache = new Map<string, GeocodeCacheEntry>();
 let nextAllowedNominatimAt = 0;
 
@@ -219,6 +226,111 @@ export async function computeRoadRouteLegs(
   routeCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, legs: allLegs });
 
   return { status: 200, source: 'osrm', cached: false, legs: allLegs };
+}
+
+export async function computeOsrmTableMatrix(
+  rawPoints: unknown,
+  fetchImpl: typeof fetch = fetch,
+): Promise<
+  | {
+      status: 200;
+      source: 'osrm-table' | 'fallback';
+      cached: boolean;
+      distancesKm: number[][];
+      durationsMin: number[][];
+    }
+  | { status: 400; error: string }
+> {
+  if (!Array.isArray(rawPoints) || rawPoints.length < 2 || rawPoints.length > MAX_POINTS_PER_BATCH) {
+    return {
+      status: 400,
+      error: `Ma trận khoảng cách OSRM hỗ trợ từ 2 đến ${MAX_POINTS_PER_BATCH} điểm tọa độ hợp lệ.`,
+    };
+  }
+
+  const points = rawPoints.filter(isValidPoint);
+  if (points.length !== rawPoints.length) {
+    return {
+      status: 400,
+      error: 'Danh sách tọa độ có phần tử không hợp lệ.',
+    };
+  }
+
+  const cacheKey = points.map(formatCoordKey).join('|');
+  const now = Date.now();
+  const cached = matrixCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return {
+      status: 200,
+      source: 'osrm-table',
+      cached: true,
+      distancesKm: cached.distancesKm,
+      durationsMin: cached.durationsMin,
+    };
+  }
+
+  const coordList = points.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(';');
+  const url = `https://router.project-osrm.org/table/v1/driving/${coordList}?annotations=distance,duration`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), OSRM_TIMEOUT_MS);
+
+  try {
+    const response = await fetchImpl(url, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'VoyagerTravelOps/1.0',
+      },
+    });
+    if (!response.ok) {
+      return { status: 200, source: 'fallback', cached: false, distancesKm: [], durationsMin: [] };
+    }
+    const data = (await response.json()) as Record<string, unknown>;
+    const rawDistances = Array.isArray(data.distances) ? data.distances : null;
+    const rawDurations = Array.isArray(data.durations) ? data.durations : null;
+    if (data.code !== 'Ok' || !rawDistances || !rawDurations || rawDistances.length !== points.length) {
+      return { status: 200, source: 'fallback', cached: false, distancesKm: [], durationsMin: [] };
+    }
+
+    const distancesKm = rawDistances.map((row: unknown) =>
+      Array.isArray(row)
+        ? row.map((meters) =>
+            typeof meters === 'number' && Number.isFinite(meters) && meters >= 0
+              ? Number((meters / 1000).toFixed(1))
+              : 0,
+          )
+        : [],
+    );
+    const durationsMin = rawDurations.map((row: unknown) =>
+      Array.isArray(row)
+        ? row.map((secs) =>
+            typeof secs === 'number' && Number.isFinite(secs) && secs > 0
+              ? Math.max(1, Math.round(secs / 60))
+              : 0,
+          )
+        : [],
+    );
+
+    if (matrixCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = matrixCache.keys().next().value;
+      if (oldestKey) matrixCache.delete(oldestKey);
+    }
+    matrixCache.set(cacheKey, { expiresAt: now + CACHE_TTL_MS, distancesKm, durationsMin });
+
+    return {
+      status: 200,
+      source: 'osrm-table',
+      cached: false,
+      distancesKm,
+      durationsMin,
+    };
+  } catch (err) {
+    console.warn('[OSRM Matrix] Không thể truy vấn OSRM Table API:', err);
+    return { status: 200, source: 'fallback', cached: false, distancesKm: [], durationsMin: [] };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function buildShortNominatimName(rawName: unknown, displayName: string): string {
@@ -439,6 +551,21 @@ export function registerRoutingRoutes(
       source: result.source,
       cached: Boolean(result.cached),
       legs: result.legs,
+    });
+  });
+
+  app.post('/api/routing/matrix', requireAuth, async (req, res) => {
+    const rawPoints = (req.body as { points?: unknown })?.points;
+    const result = await computeOsrmTableMatrix(rawPoints);
+    if (result.status === 400) {
+      return res.status(400).json({ success: false, error: result.error });
+    }
+    return res.json({
+      success: true,
+      source: result.source,
+      cached: result.cached,
+      distancesKm: result.distancesKm,
+      durationsMin: result.durationsMin,
     });
   });
 }

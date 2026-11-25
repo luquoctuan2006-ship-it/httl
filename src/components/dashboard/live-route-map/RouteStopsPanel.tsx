@@ -18,11 +18,12 @@ import {
   type RouteStopItem,
   type RouteStopStatus,
 } from '../../../utils/route/routeProgress';
-import { findStopWeather } from './mapHelpers';
+import { findStopWeather, getDayClusterColor, type MapColorMode } from './mapHelpers';
 import { getStopKey } from './useLiveRouteMap';
 
 interface RouteStopsPanelProps {
   progress: RouteProgressSummary;
+  colorMode?: MapColorMode;
   stopForecasts?: RouteStopWeather[];
   selectedStopKey: string | null;
   onFocusStop: (stop: RouteStopItem) => void;
@@ -33,6 +34,10 @@ interface RouteStopsPanelProps {
     optimizedKm: number;
     savedKm: number;
     savedPercent: number;
+    savedMinutes?: number;
+    matrixSource?: 'osrm-table' | 'road-estimate';
+    showBeforeAfterCompare: boolean;
+    onToggleBeforeAfterCompare: () => void;
     isApplying: boolean;
     onApply: () => void;
   };
@@ -63,6 +68,7 @@ const STATUS_BADGE: Record<RouteStopStatus, { label: string; badgeClass: string;
 
 export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
   progress,
+  colorMode = 'status',
   stopForecasts,
   selectedStopKey,
   onFocusStop,
@@ -127,23 +133,37 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
           <div className="flex items-center gap-2 text-xs text-blue-950 min-w-0">
             <Route className="w-4 h-4 text-blue-600 shrink-0" />
             <span>
-              Thuật toán <strong>TSP (Nearest Neighbor + 2-opt)</strong> tìm thấy lộ trình ngắn hơn:{' '}
-              <span className="line-through text-neutral-500">{tspPreview.originalKm} km</span>{' '}
-              ➔ <strong className="text-blue-700">{tspPreview.optimizedKm} km</strong>{' '}
-              <span className="font-extrabold text-red-600">
-                (tiết kiệm {tspPreview.savedKm} km · {tspPreview.savedPercent}%)
+              Bộ giải <strong>TSPTW / Exact DP ({tspPreview.matrixSource === 'osrm-table' ? 'Ma trận OSRM' : 'Ước tính ×1.3'})</strong> tìm thấy lộ trình ngắn hơn:{' '}
+              <span className="line-through text-neutral-500 font-mono tabular-nums">{tspPreview.originalKm} km</span>{' '}
+              ➔ <strong className="text-blue-700 font-mono tabular-nums">{tspPreview.optimizedKm} km</strong>{' '}
+              <span className="font-extrabold text-red-600 font-mono tabular-nums">
+                (tiết kiệm {tspPreview.savedKm} km · {tspPreview.savedPercent}%
+                {tspPreview.savedMinutes && tspPreview.savedMinutes > 0 ? ` · ~${tspPreview.savedMinutes} phút` : ''})
               </span>
             </span>
           </div>
-          <button
-            type="button"
-            onClick={tspPreview.onApply}
-            disabled={tspPreview.isApplying}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>{tspPreview.isApplying ? 'Đang sắp xếp...' : 'Sắp xếp lộ trình ngắn nhất'}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={tspPreview.onToggleBeforeAfterCompare}
+              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                tspPreview.showBeforeAfterCompare
+                  ? 'border-blue-600 bg-white text-blue-700'
+                  : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+              }`}
+            >
+              {tspPreview.showBeforeAfterCompare ? 'Đang phủ 2 tuyến Trước/Sau' : 'So sánh trên bản đồ'}
+            </button>
+            <button
+              type="button"
+              onClick={tspPreview.onApply}
+              disabled={tspPreview.isApplying}
+              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{tspPreview.isApplying ? 'Đang sắp xếp...' : 'Sắp xếp lộ trình tối ưu'}</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -197,7 +217,14 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                   className="flex items-start gap-2.5 text-left min-w-0 flex-1 cursor-pointer group"
                 >
                   <span
-                    className={`w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${style.dotClass}`}
+                    className={`w-6 h-6 rounded-full text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-0.5 ${
+                      colorMode === 'day_cluster' ? 'text-white' : style.dotClass
+                    }`}
+                    style={
+                      colorMode === 'day_cluster'
+                        ? { backgroundColor: getDayClusterColor(stop.dayIndex) }
+                        : undefined
+                    }
                   >
                     {stop.order}
                   </span>

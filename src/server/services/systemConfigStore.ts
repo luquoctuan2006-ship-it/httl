@@ -2,8 +2,9 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import type { ReferenceCostRecord, SystemConfig } from '../types/systemConfig';
 
 export const ALLOWED_AI_MODELS = [
-  'gemini-3.5-flash',
+  'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
   'gemini-2.5-flash',
   'gemini-2.5-pro',
 ];
@@ -25,7 +26,7 @@ export function createSystemConfigStore(
   requireFirestore: () => Firestore,
 ) {
   let activeReferenceCosts: ReferenceCostRecord[] = [...DEFAULT_REFERENCE_COSTS];
-  let dynamicGeminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
+  let dynamicGeminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-4-hydrogen';
   let dynamicGeminiTemperature = 0.55;
   let dynamicGeminiMaxTokens = 16000;
   let dynamicGeminiSystemPrompt = 'Bạn là chuyên gia điều phối tour du lịch cao cấp tại Việt Nam.';

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Sparkles,
@@ -14,6 +14,9 @@ import {
   Layers,
   Sliders,
   Route,
+  BarChart3,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { DaySchedule, TripData } from '../../types/travel';
 import {
@@ -21,9 +24,19 @@ import {
   autoArrangeEntireTrip,
   detectDayScheduleConflicts,
 } from '../../utils/schedule/scheduleAutoArranger';
+import { parseRules } from '../../utils/schedule/scheduleValidator';
+import { type TravelMatrix } from '../../utils/route/travelMatrix';
+import {
+  benchmarkDayRoutingAlgorithms,
+  resolveSolverActivityCoords,
+  type RoutingAlgorithmId,
+} from '../../utils/route/ttdpSolver';
 import { syncTripRouteMetadata } from '../../utils/route/tripRouteSync';
 import { isLegacyHashedCoordinate } from '../../utils/route/vietnamGeo';
-import { fetchRealOsrmRouteSummary } from '../dashboard/live-route-map/useRoadRouting';
+import {
+  fetchRealOsrmRouteSummary,
+  fetchTravelMatrixClient,
+} from '../dashboard/live-route-map/useRoadRouting';
 
 interface AutoArrangeModalProps {
   isOpen: boolean;
@@ -45,25 +58,96 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
   const [scope, setScope] = useState<'day' | 'trip'>('day');
   const [bufferMinutes, setBufferMinutes] = useState<number>(20);
   const [optimizeRouteOrder, setOptimizeRouteOrder] = useState<boolean>(true);
+  const [algorithm, setAlgorithm] = useState<Exclude<RoutingAlgorithmId, 'original'>>('exact_dp');
+  const [showBenchmark, setShowBenchmark] = useState<boolean>(false);
+  const [travelMatrix, setTravelMatrix] = useState<TravelMatrix | null>(null);
   const [isApplying, setIsApplying] = useState<boolean>(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
+  const activeRules = useMemo(
+    () =>
+      parseRules({
+        bufferMinutes,
+        optimizationPriorities: {
+          costSaving: true,
+          transitTimeMinimization: true,
+          avoidHotNoonSun: true,
+          elderlyPacing: bufferMinutes >= 30,
+        },
+      }),
+    [bufferMinutes],
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const coordMap = new Map<string, { lat: number; lng: number }>();
+    const sourceDays = scope === 'day' ? [currentDay] : trip.days || [];
+    for (const d of sourceDays) {
+      for (const act of d.activities || []) {
+        const coords = resolveSolverActivityCoords(act, trip.waypoints || []);
+        if (coords) {
+          coordMap.set(`${coords.lat.toFixed(5)},${coords.lng.toFixed(5)}`, coords);
+        }
+      }
+    }
+    const pts = [...coordMap.values()];
+    if (pts.length < 2) {
+      setTravelMatrix(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchTravelMatrixClient(pts, activeRules).then((matrix) => {
+      if (!cancelled) setTravelMatrix(matrix);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, scope, currentDay, trip.days, trip.waypoints, activeRules]);
+
   const dayResult = useMemo(
-    () => autoArrangeDay(currentDay, bufferMinutes, { optimizeRouteOrder }),
-    [currentDay, bufferMinutes, optimizeRouteOrder],
+    () =>
+      autoArrangeDay(currentDay, bufferMinutes, {
+        optimizeRouteOrder,
+        algorithm,
+        rules: activeRules,
+        matrix: travelMatrix,
+        waypoints: trip.waypoints,
+      }),
+    [currentDay, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix, trip.waypoints],
   );
+
   const conflicts = useMemo(
-    () => detectDayScheduleConflicts(currentDay.activities, bufferMinutes),
-    [currentDay.activities, bufferMinutes],
+    () => detectDayScheduleConflicts(currentDay.activities, bufferMinutes, activeRules),
+    [currentDay.activities, bufferMinutes, activeRules],
   );
+
   const tripResult = useMemo(
-    () => autoArrangeEntireTrip(trip, { defaultBuffer: bufferMinutes, optimizeRouteOrder }),
-    [trip, bufferMinutes, optimizeRouteOrder],
+    () =>
+      autoArrangeEntireTrip(trip, {
+        defaultBuffer: bufferMinutes,
+        optimizeRouteOrder,
+        algorithm,
+        rules: activeRules,
+        matrix: travelMatrix,
+      }),
+    [trip, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix],
   );
+
+  const benchmarkRows = useMemo(() => {
+    if (!showBenchmark || !isOpen) return [];
+    return benchmarkDayRoutingAlgorithms(currentDay, {
+      waypoints: trip.waypoints,
+      rules: activeRules,
+      matrix: travelMatrix,
+      keepCompletedAnchored: true,
+    });
+  }, [showBenchmark, isOpen, currentDay, trip.waypoints, activeRules, travelMatrix]);
 
   if (!isOpen) return null;
 
   const activeRouteOpt = scope === 'day' ? dayResult.routeOptimization : tripResult.routeOptimization;
+  const activeValidationErrors =
+    scope === 'day' ? dayResult.validation?.errorCount ?? 0 : tripResult.totalViolationsCount;
 
   const handleApply = async () => {
     setApplyError(null);
@@ -129,7 +213,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white text-neutral-900 rounded-3xl max-w-2xl w-full border border-neutral-200 shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white text-neutral-900 rounded-3xl max-w-3xl w-full border border-neutral-200 shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="px-6 py-5 bg-neutral-950 border-b-2 border-blue-600 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -138,10 +222,10 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
             </div>
             <div>
               <h3 className="text-base font-extrabold tracking-tight">
-                Tự động Xếp lịch &amp; Tối ưu Thứ tự Điểm đến (TSP)
+                Tự động Xếp lịch &amp; Giải tối ưu Lộ trình (TSPTW / Exact DP)
               </h3>
               <p className="text-xs text-neutral-300 font-medium">
-                Sắp xếp lộ trình ngắn nhất (Nearest Neighbor + 2-opt), loại bỏ chồng chéo &amp; chèn đệm di chuyển
+                Kiểm tra khả thi thống nhất (khung ngày, giờ mở cửa, thời gian di chuyển OSRM / ROAD_FACTOR 1.3)
               </p>
             </div>
           </div>
@@ -157,7 +241,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
 
         {/* Body */}
         <div className="p-6 space-y-4 max-h-[72vh] overflow-y-auto text-xs">
-          {/* Controls: Scope & Buffer */}
+          {/* Controls: Scope & Buffer & Solver */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-neutral-50 rounded-2xl border border-neutral-200">
             <div>
               <label className="block font-bold text-neutral-700 mb-1 flex items-center gap-1.5">
@@ -193,7 +277,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
             <div>
               <label className="block font-bold text-neutral-700 mb-1 flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-blue-600" />
-                <span>Thời gian đệm di chuyển giữa 2 điểm</span>
+                <span>Thời gian đệm tối thiểu giữa 2 điểm</span>
               </label>
               <select
                 value={bufferMinutes}
@@ -202,31 +286,124 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
               >
                 <option value={15}>15 phút (Đường nội đô thông thoáng)</option>
                 <option value={20}>20 phút (Tiêu chuẩn an toàn)</option>
-                <option value={30}>30 phút (Đoàn đông / Giờ cao điểm)</option>
+                <option value={30}>30 phút (Đoàn đông / Người lớn tuổi)</option>
               </select>
             </div>
 
-            {/* TSP Toggle */}
-            <label className="sm:col-span-2 flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-neutral-200 cursor-pointer hover:border-blue-300 transition">
-              <input
-                type="checkbox"
-                checked={optimizeRouteOrder}
-                onChange={(e) => setOptimizeRouteOrder(e.target.checked)}
-                className="mt-0.5 rounded accent-blue-600"
-              />
-              <div className="flex-1">
-                <span className="font-bold text-neutral-950 flex items-center gap-1.5">
-                  <Route className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Tối ưu thứ tự điểm đến theo khoảng cách (TSP Nearest Neighbor + 2-opt)</span>
-                </span>
-                <p className="text-[11px] text-neutral-500 mt-0.5">
-                  Giữ nguyên điểm xuất phát / đã hoàn tất và tự động sắp xếp lại các điểm tiếp theo sao cho tổng quãng đường di chuyển ngắn nhất.
-                </p>
-              </div>
-            </label>
+            {/* Solver Toggle & Algorithm Selection */}
+            <div className="sm:col-span-2 p-2.5 rounded-xl bg-white border border-neutral-200 space-y-2">
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={optimizeRouteOrder}
+                  onChange={(e) => setOptimizeRouteOrder(e.target.checked)}
+                  className="mt-0.5 rounded accent-blue-600"
+                />
+                <div className="flex-1">
+                  <span className="font-bold text-neutral-950 flex items-center gap-1.5">
+                    <Route className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Tối ưu thứ tự điểm đến theo Ma trận khoảng cách &amp; Ràng buộc thời gian</span>
+                  </span>
+                  <p className="text-[11px] text-neutral-500 mt-0.5">
+                    Giữ nguyên điểm xuất phát / đã hoàn tất, tự động tính thời gian chạy xe từng chặng và kiểm tra giờ mở cửa / check-in thực sự.
+                  </p>
+                </div>
+              </label>
+
+              {optimizeRouteOrder && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-neutral-600 mr-1">Thuật toán giải:</span>
+                    {[
+                      { id: 'exact_dp' as const, label: 'TSPTW Exact DP (≤10 điểm)' },
+                      { id: 'ils' as const, label: 'ILS + Or-opt' },
+                      { id: 'nn_2opt' as const, label: 'NN + 2-opt' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setAlgorithm(opt.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                          algorithm === opt.id
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowBenchmark((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-800 text-[11px] font-bold cursor-pointer"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5 text-blue-600" />
+                    <span>So sánh thuật toán (Benchmark)</span>
+                    {showBenchmark ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* TSP Distance Savings Card */}
+          {/* Empirical Benchmark Comparison Table */}
+          {showBenchmark && benchmarkRows.length > 0 && (
+            <div className="rounded-2xl border border-neutral-200 overflow-hidden bg-white">
+              <div className="px-3.5 py-2.5 bg-neutral-950 text-white flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold text-xs">
+                  <BarChart3 className="w-4 h-4 text-blue-400" />
+                  <span>Đánh giá thực nghiệm trên Ngày {currentDay.dayIndex}</span>
+                </div>
+                <span className="text-[11px] text-neutral-300 font-mono">
+                  Nguồn ma trận: {travelMatrix?.source === 'osrm-table' ? 'OSRM Table API' : 'ROAD_FACTOR 1.3'}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-neutral-50 border-b border-neutral-200 text-neutral-600 font-bold">
+                      <th className="py-2 px-3">Thuật toán</th>
+                      <th className="py-2 px-3 text-right">Quãng đường</th>
+                      <th className="py-2 px-3 text-right">Di chuyển</th>
+                      <th className="py-2 px-3 text-right">Vi phạm cứng / Lưu ý</th>
+                      <th className="py-2 px-3 text-right">Kết thúc</th>
+                      <th className="py-2 px-3 text-right">Thời gian chạy</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100 font-mono tabular-nums">
+                    {benchmarkRows.map((row) => (
+                      <tr
+                        key={row.algorithm}
+                        className={row.algorithm === algorithm ? 'bg-blue-50/60 font-bold' : 'hover:bg-neutral-50'}
+                      >
+                        <td className="py-2 px-3 font-sans font-semibold text-neutral-900">
+                          {row.label}
+                          {row.isExactOptimal && (
+                            <span className="ml-1.5 text-[10px] text-blue-700 font-bold">(Tối ưu toàn cục)</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-right text-neutral-900">{row.totalKm} km</td>
+                        <td className="py-2 px-3 text-right text-neutral-700">{row.travelMinutes} phút</td>
+                        <td className="py-2 px-3 text-right">
+                          <span className={row.hardViolations > 0 ? 'text-red-600 font-bold' : 'text-emerald-700'}>
+                            {row.hardViolations}
+                          </span>
+                          {' / '}
+                          <span className="text-amber-700">{row.softWarnings}</span>
+                        </td>
+                        <td className="py-2 px-3 text-right text-neutral-800">{row.makespanEndClock}</td>
+                        <td className="py-2 px-3 text-right text-neutral-600">{row.runtimeMs.toFixed(2)} ms</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Distance Savings & Feasibility Card */}
           {optimizeRouteOrder && activeRouteOpt && activeRouteOpt.originalKm > 0 && (
             <div
               className={`p-3.5 rounded-2xl border flex flex-col gap-2 ${
@@ -240,15 +417,26 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                   <Route className={`w-4 h-4 ${activeRouteOpt.savedKm > 0 ? 'text-blue-600' : 'text-neutral-700'}`} />
                   <span className="font-extrabold text-xs">
                     {activeRouteOpt.savedKm > 0
-                      ? 'Phát hiện lộ trình ngắn hơn bằng thuật toán TSP'
+                      ? `Tìm thấy lộ trình ngắn hơn (${activeRouteOpt.algorithmUsed === 'exact_dp' ? 'Exact DP' : activeRouteOpt.algorithmUsed?.toUpperCase() || 'SOLVER'})`
                       : 'Thứ tự điểm đến hiện tại đã là tuyến ngắn nhất'}
                   </span>
                 </div>
-                {activeRouteOpt.savedKm > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-blue-600 text-white font-extrabold text-[11px] tabular-nums">
-                    Tiết kiệm được {activeRouteOpt.savedKm} km ({activeRouteOpt.savedPercent}%)
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-md font-bold text-[11px] tabular-nums ${
+                      activeValidationErrors === 0
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}
+                  >
+                    {activeValidationErrors} vi phạm sau sắp xếp
                   </span>
-                )}
+                  {activeRouteOpt.savedKm > 0 && (
+                    <span className="px-2.5 py-0.5 rounded-md bg-blue-600 text-white font-extrabold text-[11px] tabular-nums">
+                      Tiết kiệm {activeRouteOpt.savedKm} km ({activeRouteOpt.savedPercent}%)
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold tabular-nums">
@@ -260,9 +448,12 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                 </span>
                 <ArrowRight className="w-3.5 h-3.5 text-blue-600" />
                 <span>
-                  Sau tối ưu TSP:{' '}
+                  Sau tối ưu:{' '}
                   <strong className="text-blue-700">{activeRouteOpt.optimizedKm} km</strong>
                 </span>
+                {typeof activeRouteOpt.runtimeMs === 'number' && (
+                  <span className="text-neutral-500 font-mono">({activeRouteOpt.runtimeMs} ms)</span>
+                )}
               </div>
 
               {scope === 'day' &&
@@ -298,7 +489,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                 <div className="p-3.5 bg-blue-50 rounded-2xl border border-blue-200 text-blue-900 flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
                   <span>
-                    Ngày {currentDay.dayIndex} không có xung đột giờ. Thuật toán đảm bảo khoảng đệm {bufferMinutes} phút giữa các điểm.
+                    Ngày {currentDay.dayIndex} đã vượt qua kiểm tra đệm {bufferMinutes} phút &amp; khung giờ di chuyển thực tế.
                   </span>
                 </div>
               )}
@@ -311,7 +502,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                   Phân tích tự động toàn bộ {trip.totalDays} ngày:
                 </strong>
                 <p className="mt-0.5 text-[11px] text-neutral-300">
-                  Tìm thấy {tripResult.totalAdjustmentsCount} hoạt động có thể tối ưu thứ tự di chuyển và cân chỉnh lại khung giờ hợp lý.
+                  Tìm thấy {tripResult.totalAdjustmentsCount} hoạt động có thể tối ưu thứ tự di chuyển và cân chỉnh lại khung giờ hợp lý ({tripResult.totalViolationsCount} vi phạm còn lại sau sắp xếp).
                 </p>
               </div>
             </div>
@@ -368,7 +559,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                 {tripResult.dayAdjustments.map((dayAdj) => (
                   <div key={dayAdj.dayIndex} className="p-3 rounded-xl bg-neutral-50 border border-neutral-200">
                     <span className="font-bold text-blue-800 text-xs block mb-1.5">
-                      Ngày {dayAdj.dayIndex} ({dayAdj.adjustments.length} hoạt động điều chỉnh):
+                      Ngày {dayAdj.dayIndex} ({dayAdj.adjustments.length} hoạt động điều chỉnh · {dayAdj.validation.errorCount} vi phạm):
                     </span>
                     <div className="space-y-1.5">
                       {dayAdj.adjustments.map((adj, idx) => (
@@ -427,4 +618,3 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
     </div>
   );
 };
-

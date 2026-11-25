@@ -82,6 +82,7 @@ export interface RejectedRecommendation {
 export interface ScheduleActivityInput extends Omit<Partial<Activity>, 'status' | 'type'> {
   status?: string;
   type?: string;
+  openHours?: string;
 }
 
 export interface ScheduleDayInput extends Omit<Partial<DaySchedule>, 'activities'> {
@@ -92,6 +93,16 @@ export interface ScheduleTripInput {
   days?: ScheduleDayInput[];
   waypoints?: Partial<Waypoint>[];
 }
+
+export interface TravelMatrixLeg {
+  distanceKm: number;
+  durationMinutes: number;
+}
+
+export type TravelMatrixLookup = (
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+) => TravelMatrixLeg | null;
 
 
 
@@ -266,9 +277,27 @@ interface Slot {
   location: string;
   type: string;
   status: string;
+  openHours?: string;
   start: number;
   end: number;
   coords: { lat: number; lng: number } | null;
+}
+
+/**
+ * Phân biệt hoạt động nhận phòng / check-in thực sự với việc gửi hành lý hoặc đi ngang khách sạn buổi sáng.
+ */
+export function isCheckinActivity(activity: { type?: string; title?: string; details?: string }): boolean {
+  const type = String(activity.type || '').toLowerCase();
+  const title = String(activity.title || '').toLowerCase();
+  const details = String(activity.details || '').toLowerCase();
+  if (type === 'checkin') return true;
+  if (/gửi hành lý|ky gui hanh ly|trả phòng|check-?out/i.test(`${title} ${details}`)) {
+    return false;
+  }
+  if (type === 'hotel') {
+    return /nhận phòng|check-?in|nghỉ đêm|lưu trú|vào phòng/i.test(`${title} ${details}`) || title.trim().length > 0;
+  }
+  return /nhận phòng|check-?in/i.test(title);
 }
 
 function isCoords(value: any): value is { lat: number; lng: number } {
@@ -301,6 +330,7 @@ function toSlots(activities: ScheduleActivityInput[], waypoints: Partial<Waypoin
       location: String(activity.location ?? ''),
       type: String(activity.type ?? ''),
       status: String(activity.status ?? ''),
+      openHours: typeof activity.openHours === 'string' ? activity.openHours : undefined,
       start,
       end,
       coords: resolveCoordinates(activity, waypoints),
@@ -344,7 +374,11 @@ function span(slot: Slot) {
 }
 
 /** Mọi vi phạm bố cục của một trạng thái ngày, mỗi vi phạm có khóa ổn định để so sánh trước/sau. */
-function collectLayoutIssues(slots: Slot[], rules: ScheduleRules): KeyedViolation[] {
+function collectLayoutIssues(
+  slots: Slot[],
+  rules: ScheduleRules,
+  matrixLookup?: TravelMatrixLookup,
+): KeyedViolation[] {
   const issues: KeyedViolation[] = [];
   const sorted = sortSlots(slots);
   const buffer = effectiveBufferMinutes(rules);
@@ -388,7 +422,10 @@ function collectLayoutIssues(slots: Slot[], rules: ScheduleRules): KeyedViolatio
       if (previousStop && previousStop.coords && slot.coords) {
         const context = [previousStop, slot, ...between].map((s) => `${s.title} ${s.location}`).join(' ');
         const isPass = /đèo/i.test(context);
-        const need = estimateTravelMinutes(previousStop.coords, slot.coords, rules, isPass);
+        const matrixLeg = !isPass && matrixLookup ? matrixLookup(previousStop.coords, slot.coords) : null;
+        const need = matrixLeg
+          ? matrixLeg.durationMinutes
+          : estimateTravelMinutes(previousStop.coords, slot.coords, rules, isPass);
         const gap = slot.start - previousStop.end;
         if (gap < need) {
           issues.push({
@@ -579,7 +616,7 @@ export function validateRecommendation(
       });
     }
 
-    if (rules.conflictChecks.hotelCheckinConflict && (after.type === 'hotel' || after.type === 'checkin') && after.start < before.start) {
+    if (rules.conflictChecks.hotelCheckinConflict && isCheckinActivity(after) && after.start < before.start) {
       errors.push({
         code: 'HOTEL_CHECKIN_EARLY',
         severity: 'error',
@@ -589,7 +626,8 @@ export function validateRecommendation(
     }
 
     if (rules.conflictChecks.openingHoursMismatch) {
-      const open = parseOpenHours(findWaypointFor(activity, waypoints)?.openHours);
+      const rawOpen = activity?.openHours ?? findWaypointFor(activity, waypoints)?.openHours;
+      const open = parseOpenHours(rawOpen);
       if (open && (after.start < open.start || after.end > open.end)) {
         errors.push({
           code: 'OUTSIDE_OPENING_HOURS',
@@ -697,6 +735,126 @@ export function validateOptimizationResult(
   // Ít cảnh báo hơn xếp trước; giữ nguyên thứ tự AI khi bằng nhau.
   accepted.sort((a, b) => (a.warnings?.length ?? 0) - (b.warnings?.length ?? 0));
   return { accepted, rejected, checked: list.length };
+}
+
+export interface DayValidationReport {
+  valid: boolean;
+  errorCount: number;
+  warningCount: number;
+  errors: Violation[];
+  warnings: Violation[];
+}
+
+/**
+ * Kiểm tra khả thi toàn bộ lịch trình của một ngày theo cùng một nguồn ràng buộc Admin (`ScheduleRules`).
+ * Dùng chung cho cả AI sinh lịch, Auto-arrange, TSP / Exact Solver và Benchmark thực nghiệm.
+ */
+export function validateDayScheduleLayout(
+  activities: ScheduleActivityInput[],
+  waypoints: Partial<Waypoint>[] = [],
+  rules: ScheduleRules = DEFAULT_RULES,
+  matrixLookup?: TravelMatrixLookup,
+): DayValidationReport {
+  const errors: Violation[] = [];
+  const warnings: Violation[] = [];
+
+  for (const act of activities) {
+    if (!act || typeof act.id !== 'string') continue;
+    const start = parseClock(act.timeStart);
+    const end = parseClock(act.timeEnd);
+    if (start === null || end === null || end <= start) {
+      errors.push({
+        code: 'INVALID_RANGE',
+        severity: 'error',
+        activityId: act.id,
+        message: `"${String(act.title || act.id)}" có giờ không hợp lệ (${String(act.timeStart)}–${String(act.timeEnd)}).`,
+      });
+      continue;
+    }
+
+    if (start < rules.dayStartMinutes || end > rules.dayEndMinutes) {
+      errors.push({
+        code: 'OUT_OF_DAY_WINDOW',
+        severity: 'error',
+        activityId: act.id,
+        message: `"${String(act.title || act.id)}" (${formatClock(start)}–${formatClock(end)}) nằm ngoài khung ngày ${formatClock(rules.dayStartMinutes)}–${formatClock(rules.dayEndMinutes)}.`,
+      });
+    }
+
+    if (rules.conflictChecks.hotelCheckinConflict && isCheckinActivity(act) && start < 14 * 60) {
+      warnings.push({
+        code: 'HOTEL_CHECKIN_EARLY',
+        severity: 'warning',
+        activityId: act.id,
+        message: `Hoạt động nhận phòng "${String(act.title || act.id)}" bắt đầu lúc ${formatClock(start)} (trước 14:00).`,
+      });
+    }
+
+    if (
+      String(act.type || '') === 'meal' &&
+      /trưa/i.test(`${act.title ?? ''} ${act.details ?? ''}`) &&
+      (start < 11 * 60 || start > 14 * 60)
+    ) {
+      errors.push({
+        code: 'MEAL_WINDOW_VIOLATION',
+        severity: 'error',
+        activityId: act.id,
+        message: `Bữa trưa "${String(act.title || act.id)}" xếp lúc ${formatClock(start)} (cần trong khung 11:00–14:00).`,
+      });
+    }
+
+    if (rules.conflictChecks.openingHoursMismatch) {
+      const rawOpen = act.openHours ?? findWaypointFor(act, waypoints)?.openHours;
+      const open = parseOpenHours(rawOpen);
+      if (open && (start < open.start || end > open.end)) {
+        errors.push({
+          code: 'OUTSIDE_OPENING_HOURS',
+          severity: 'error',
+          activityId: act.id,
+          message: `"${String(act.title || act.id)}" (${formatClock(start)}–${formatClock(end)}) ngoài giờ mở cửa ${formatClock(open.start)}–${formatClock(open.end)}.`,
+        });
+      }
+    }
+
+    if (rules.priorities.avoidHotNoonSun && String(act.type || '') === 'sightseeing') {
+      const overlap = Math.max(0, Math.min(end, NOON_END) - Math.max(start, NOON_START));
+      if (overlap > NOON_TOLERANCE_MIN) {
+        warnings.push({
+          code: 'HOT_NOON',
+          severity: 'warning',
+          activityId: act.id,
+          message: `"${String(act.title || act.id)}" trùng nắng gắt 11:30–13:30.`,
+        });
+      }
+    }
+
+    if (rules.priorities.elderlyPacing && String(act.type || '') === 'sightseeing') {
+      const length = end - start;
+      if (length > ELDERLY_MAX_SIGHTSEEING_MIN) {
+        warnings.push({
+          code: 'ELDERLY_LONG_BLOCK',
+          severity: 'warning',
+          activityId: act.id,
+          message: `"${String(act.title || act.id)}" kéo dài quá ${ELDERLY_MAX_SIGHTSEEING_MIN / 60} giờ.`,
+        });
+      }
+    }
+  }
+
+  const slots = toSlots(activities, waypoints);
+  for (const issue of collectLayoutIssues(slots, rules, matrixLookup)) {
+    const { key: _key, ...violation } = issue;
+    if (violation.severity === 'error') errors.push(violation);
+    else warnings.push(violation);
+  }
+
+  return {
+    valid: errors.length === 0,
+    errorCount: errors.length,
+    warningCount: warnings.length,
+    errors,
+    warnings,
+  };
 }
 
 /** Tóm tắt lý do bị loại để đưa lại cho Gemini sửa (1 lần thử lại). */

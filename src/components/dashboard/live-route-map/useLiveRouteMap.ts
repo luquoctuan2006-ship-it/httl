@@ -2,12 +2,21 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
 import type { RouteStopWeather } from '../../../types/travel';
 import { formatTravelDuration, type RouteStopItem } from '../../../utils/route/routeProgress';
-import { escapeHtml, findStopWeather, STATUS_LABEL } from './mapHelpers';
+import {
+  escapeHtml,
+  findStopWeather,
+  getDayClusterColor,
+  STATUS_LABEL,
+  type MapColorMode,
+} from './mapHelpers';
 
 interface UseLiveRouteMapOptions {
   tripId: string;
   dayFilter: number | 'all';
   stops: RouteStopItem[];
+  colorMode?: MapColorMode;
+  optimizedOverlayStops?: RouteStopItem[];
+  showBeforeAfterCompare?: boolean;
   stopForecasts?: RouteStopWeather[];
   selectedStopKey: string | null;
   onSelectStop?: (stop: RouteStopItem) => void;
@@ -30,12 +39,20 @@ export function getStopKey(stop: Pick<RouteStopItem, 'id' | 'order'>): string {
 function buildStopMarkerIcon(
   stop: LocatedRouteStop,
   isSelected: boolean,
+  colorMode: MapColorMode = 'status',
 ): { icon: L.DivIcon; signature: string } {
   const isCurrent = stop.status === 'current';
   const isCompleted = stop.status === 'completed';
-  const signature = `${stop.order}|${stop.status}|${isSelected ? 1 : 0}`;
+  const signature = `${stop.order}|${stop.status}|${colorMode}|${stop.dayIndex ?? 1}|${isSelected ? 1 : 0}`;
 
-  const bgColor = isCurrent ? '#DC2626' : isCompleted ? '#111827' : '#2563EB';
+  const bgColor =
+    colorMode === 'day_cluster'
+      ? getDayClusterColor(stop.dayIndex)
+      : isCurrent
+        ? '#DC2626'
+        : isCompleted
+          ? '#111827'
+          : '#2563EB';
   const ringShadow = isSelected
     ? '0 0 0 4px rgba(37, 99, 235, 0.35), 0 6px 12px rgba(10, 10, 10, 0.35)'
     : '0 4px 6px -1px rgba(0, 0, 0, 0.28)';
@@ -144,6 +161,9 @@ export function useLiveRouteMap({
   tripId,
   dayFilter,
   stops,
+  colorMode = 'status',
+  optimizedOverlayStops,
+  showBeforeAfterCompare = false,
   stopForecasts,
   selectedStopKey,
   onSelectStop,
@@ -167,6 +187,17 @@ export function useLiveRouteMap({
       ),
     [stops],
   );
+
+  const locatedOptimizedStops = useMemo(
+    () =>
+      (optimizedOverlayStops || []).filter(
+        (s): s is LocatedRouteStop =>
+          s.hasCoordinates && typeof s.lat === 'number' && typeof s.lng === 'number',
+      ),
+    [optimizedOverlayStops],
+  );
+
+  const compareActive = Boolean(showBeforeAfterCompare && locatedOptimizedStops.length >= 2);
 
   // 1. Initialize Leaflet map & persistent LayerGroups once; always remove map on unmount
   useEffect(() => {
@@ -207,16 +238,23 @@ export function useLiveRouteMap({
     };
   }, []);
 
-  // 2. Draw route segments & distance pills (real OSRM road path when available, dashed fallback otherwise)
+  // 2. Draw route segments & distance pills (supports Before/After compare overlay & Day Cluster colors)
   const routeDrawSignature = useMemo(
     () =>
+      `${colorMode}|${compareActive ? 1 : 0}|` +
       locatedStops
         .map(
           (s) =>
-            `${s.id}:${s.order}:${s.status}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.distanceFromPrevKm}:${s.travelMinutesFromPrev}:${s.legSource || 'est'}:${s.legCoordinates?.length || 0}`,
+            `${s.id}:${s.order}:${s.status}:${s.dayIndex ?? 1}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.distanceFromPrevKm}:${s.travelMinutesFromPrev}:${s.legSource || 'est'}:${s.legCoordinates?.length || 0}`,
         )
-        .join('|'),
-    [locatedStops],
+        .join('|') +
+      (compareActive
+        ? '::OPT::' +
+          locatedOptimizedStops
+            .map((s) => `${s.id}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.legCoordinates?.length || 0}`)
+            .join('|')
+        : ''),
+    [locatedStops, locatedOptimizedStops, colorMode, compareActive],
   );
 
   useEffect(() => {
@@ -226,6 +264,52 @@ export function useLiveRouteMap({
 
     routeLayer.clearLayers();
     labelLayer.clearLayers();
+
+    if (compareActive) {
+      // Tuyến gốc (Trước tối ưu): nét đứt đỏ mờ để dễ đối chiếu
+      for (let i = 1; i < locatedStops.length; i += 1) {
+        const prev = locatedStops[i - 1];
+        const curr = locatedStops[i];
+        const hasOsrmPath =
+          curr.legSource === 'osrm' &&
+          Array.isArray(curr.legCoordinates) &&
+          curr.legCoordinates.length >= 2;
+        const origCoords: [number, number][] = hasOsrmPath
+          ? curr.legCoordinates!
+          : [
+              [prev.lat, prev.lng],
+              [curr.lat, curr.lng],
+            ];
+        L.polyline(origCoords, {
+          color: '#DC2626',
+          weight: 3.5,
+          opacity: 0.65,
+          dashArray: '6, 6',
+        }).addTo(routeLayer);
+      }
+
+      // Tuyến sau tối ưu (OSRM / TTDP): nét liền xanh đậm phía trên
+      for (let i = 1; i < locatedOptimizedStops.length; i += 1) {
+        const prev = locatedOptimizedStops[i - 1];
+        const curr = locatedOptimizedStops[i];
+        const hasOsrmPath =
+          curr.legSource === 'osrm' &&
+          Array.isArray(curr.legCoordinates) &&
+          curr.legCoordinates.length >= 2;
+        const optCoords: [number, number][] = hasOsrmPath
+          ? curr.legCoordinates!
+          : [
+              [prev.lat, prev.lng],
+              [curr.lat, curr.lng],
+            ];
+        L.polyline(optCoords, {
+          color: '#2563EB',
+          weight: 4.5,
+          opacity: 0.92,
+        }).addTo(routeLayer);
+      }
+      return;
+    }
 
     for (let i = 1; i < locatedStops.length; i += 1) {
       const prev = locatedStops[i - 1];
@@ -246,13 +330,21 @@ export function useLiveRouteMap({
             [curr.lat, curr.lng],
           ];
 
+      const clusterColor = getDayClusterColor(curr.dayIndex);
       const segmentLine = L.polyline(
         lineCoords,
-        legDone
-          ? { color: '#111827', weight: 4.5, opacity: 0.92 }
-          : hasOsrmPath
-            ? { color: '#2563EB', weight: 4, opacity: 0.88, dashArray: '8, 6' }
-            : { color: '#DC2626', weight: 3.5, opacity: 0.78, dashArray: '4, 8' },
+        colorMode === 'day_cluster'
+          ? {
+              color: clusterColor,
+              weight: 4.2,
+              opacity: 0.9,
+              dashArray: hasOsrmPath ? undefined : '6, 6',
+            }
+          : legDone
+            ? { color: '#111827', weight: 4.5, opacity: 0.92 }
+            : hasOsrmPath
+              ? { color: '#2563EB', weight: 4, opacity: 0.88, dashArray: '8, 6' }
+              : { color: '#DC2626', weight: 3.5, opacity: 0.78, dashArray: '4, 8' },
       );
       segmentLine.addTo(routeLayer);
 
@@ -263,13 +355,19 @@ export function useLiveRouteMap({
 
         const prefix = curr.legSource === 'osrm' ? '' : '~';
         const segText = `${prefix}${curr.distanceFromPrevKm} km • ${formatTravelDuration(curr.travelMinutesFromPrev)}`;
+        const borderColor =
+          colorMode === 'day_cluster'
+            ? clusterColor
+            : curr.legSource === 'osrm'
+              ? '#3B82F6'
+              : '#EF4444';
         const segIcon = L.divIcon({
           className: 'route-segment-pill',
           html: `
             <div style="
               background: #FFFFFF;
               color: #111827;
-              border: 1px solid ${curr.legSource === 'osrm' ? '#3B82F6' : '#EF4444'};
+              border: 1px solid ${borderColor};
               border-radius: 9999px;
               padding: 2px 7px;
               font-size: 10px;
@@ -317,7 +415,7 @@ export function useLiveRouteMap({
 
       const isSelected = selectedStopKey === key;
       const stopWeather = findStopWeather(stop, stopForecasts);
-      const { icon, signature: iconSignature } = buildStopMarkerIcon(stop, isSelected);
+      const { icon, signature: iconSignature } = buildStopMarkerIcon(stop, isSelected, colorMode);
       const { html: popupHtml, signature: popupSignature } = buildStopPopupContent(stop, stopWeather);
 
       const existing = markersRef.current.get(key);
@@ -361,7 +459,7 @@ export function useLiveRouteMap({
         markersRef.current.delete(key);
       }
     }
-  }, [locatedStops, selectedStopKey, stopForecasts]);
+  }, [locatedStops, selectedStopKey, stopForecasts, colorMode]);
 
   const handleFitRoute = useCallback(() => {
     const map = mapInstanceRef.current;

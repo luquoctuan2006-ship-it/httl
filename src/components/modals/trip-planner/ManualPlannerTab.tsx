@@ -4,8 +4,10 @@ import { ManualActivityForm } from './ManualActivityForm';
 import { ManualActivitiesList } from './ManualActivitiesList';
 import { getActivityTypeIcon, getActivityTypeLabel } from './activityTypeDisplay';
 import {
+  AlertTriangle,
   Calendar,
   Check,
+  CheckCircle2,
   Clock,
   Plus,
   Trash2,
@@ -235,9 +237,38 @@ export function ManualPlannerTab(props: ManualPlannerTabProps) {
                   {typeof budgetEstimated === 'number' && budgetEstimated > 0 && (
                     <div className="border-l border-neutral-800 pl-4">
                       <span className="text-neutral-400 block text-[10px]">Ngân sách dự kiến:</span>
-                      <strong className="text-red-400 text-sm font-mono font-black tabular-nums">
+                      <strong className="text-neutral-100 text-sm font-mono font-black tabular-nums">
                         {budgetEstimated.toLocaleString('vi-VN')} ₫
                       </strong>
+                    </div>
+                  )}
+                  {typeof budgetEstimated === 'number' && budgetEstimated > 0 && (
+                    <div className="border-l border-neutral-800 pl-4 flex items-center gap-1.5 font-mono tabular-nums text-[11px]">
+                      {totalCalculatedCost > budgetEstimated ? (
+                        <>
+                          <AlertTriangle className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                          <span className="text-red-400 font-bold">
+                            Vượt +{(totalCalculatedCost - budgetEstimated).toLocaleString('vi-VN')} ₫ (
+                            {Math.round((totalCalculatedCost / budgetEstimated) * 100)}%)
+                          </span>
+                        </>
+                      ) : totalCalculatedCost >= budgetEstimated * 0.85 ? (
+                        <>
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span className="text-amber-300 font-bold">
+                            Sát ngân sách ({Math.round((totalCalculatedCost / budgetEstimated) * 100)}%) · Còn{' '}
+                            {(budgetEstimated - totalCalculatedCost).toLocaleString('vi-VN')} ₫
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span className="text-emerald-400 font-bold">
+                            Vừa ngân sách ({Math.round((totalCalculatedCost / budgetEstimated) * 100)}%) · Dư{' '}
+                            {(budgetEstimated - totalCalculatedCost).toLocaleString('vi-VN')} ₫
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

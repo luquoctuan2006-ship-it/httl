@@ -1,24 +1,42 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { authenticatedFetch, safeJsonResponse } from '../../../api';
 import { createAiRiskAlerts, detectScheduleAndWeatherAlerts } from '../../../utils/schedule/alertDetector';
 import {
   computeTripBudgetSummaryFields,
   resolveInitialTripCategoryAllocations,
+  syncBudgetAlertsIntoTrip,
 } from '../../../utils/trip/budgetAlerts';
 import { countPassengerMembers } from '../../../utils/trip/tripJoinHelpers';
-import { buildAIPlanWaypoints, lookupCoordinates } from '../../../utils/route/vietnamGeo';
+import { buildAIPlanWaypoints, lookupCoordinates, normalizeVietnameseText } from '../../../utils/route/vietnamGeo';
+import { syncDaysWithStartDate } from '../../../utils/route/tripRouteSync';
+import { parseRules } from '../../../utils/schedule/scheduleValidator';
+import { type TravelMatrix } from '../../../utils/route/travelMatrix';
+import { solveTtdpCandidateSelection, type TtdpCandidateSolveResult } from '../../../utils/route/ttdpSolver';
+import { fetchTravelMatrixClient } from '../../dashboard/live-route-map/useRoadRouting';
+import type { DaySchedule, TripData } from '../../../types/travel';
 import type { PlaceCoordinates } from '../../common/PlaceAutocompleteInput';
-import type { TripData } from '../../../types/travel';
 import {
+  BUDGET_PRESETS,
+  buildEditableAiPlan,
+  changeCandidateOptionDayInPlan,
+  computeAiPreviewMinLossCut,
+  computeEditablePlanRouteKm,
+  evaluateAiPlanBudget,
+  optimizeEditableDayWithTsp,
+  suggestRouteCorridorStops,
+  toggleCandidateOptionInPlan,
+  validateEditablePlanDays,
+  type CandidatePlaceItem,
+  type EditableAiPlanState,
+  type PlanningMethodId,
+  type TransportModeId,
+} from './aiPlannerHelpers';
+import {
+  buildDayCalendarMetadata,
   buildMembers,
   buildTripDatesLabel,
   computeEstimatedRouteKm,
-  getEndLocation,
-  getStartLocation,
   getTodayISODate,
-  mapAiBudgetBreakdownToAllocations,
-  normalizeAiGeneratedDays,
-  normalizeAiMoney,
   normalizeAiSuggestions,
   parseGroupSize,
   type TripCreatorOwner,
@@ -45,22 +63,39 @@ export function useAiTripPlanner({
   setSuccessMsg,
   setIsSaving,
 }: UseAiTripPlannerOptions) {
-  // ==========================================
-  // STATE CHO LẬP LỊCH TỰ ĐỘNG BẰNG GEMINI AI
-  // ==========================================
+  const [aiOrigin, setAiOrigin] = useState('TP. Hồ Chí Minh');
+  const [aiOriginCoordinates, setAiOriginCoordinates] = useState<PlaceCoordinates | undefined>(() => {
+    const c = lookupCoordinates('TP. Hồ Chí Minh');
+    return c ? { lat: c.lat, lng: c.lng } : undefined;
+  });
   const [aiDestination, setAiDestination] = useState('');
   const [aiDestinationCoordinates, setAiDestinationCoordinates] = useState<PlaceCoordinates | undefined>(undefined);
   const [aiDays, setAiDays] = useState(3);
-  const [aiStartDate, setAiStartDate] = useState(getTodayISODate());
-  const [aiBudget, setAiBudget] = useState('Tiêu chuẩn (30 - 45 triệu)');
+  const [aiStartDate, setAiStartDateState] = useState(getTodayISODate);
+
+  const [aiBudget, setAiBudget] = useState(BUDGET_PRESETS[1].label);
+  const [aiBudgetAmount, setAiBudgetAmount] = useState<number>(BUDGET_PRESETS[1].amountVnd);
+
+  const [aiPlanningMethod, setAiPlanningMethod] = useState<PlanningMethodId>('balanced');
+  const [aiTransportMode, setAiTransportMode] = useState<TransportModeId>('auto');
+  const [selectedStopNames, setSelectedStopNames] = useState<string[]>([]);
+  const [customStopInput, setCustomStopInput] = useState('');
+
   const [aiTravelStyle, setAiTravelStyle] = useState('Văn hóa, Di sản & Ẩm thực bản địa');
   const [aiGroupType, setAiGroupType] = useState('Đoàn gia đình & bạn bè (15 người)');
   const [aiPreferences, setAiPreferences] = useState(
     'Ưu tiên điểm tham quan mát mẻ buổi trưa, ẩm thực địa phương đặc sắc, hành trình di chuyển hợp lý',
   );
+
   const [aiIsLoading, setAiIsLoading] = useState(false);
   const [aiJobStatus, setAiJobStatus] = useState<string | null>(null);
   const [aiGeneratedPlan, setAiGeneratedPlan] = useState<any>(null);
+  const [editablePlan, setEditablePlan] = useState<EditableAiPlanState | null>(null);
+  const [previewMatrix, setPreviewMatrix] = useState<TravelMatrix | null>(null);
+  const [ttdpSolveMeta, setTtdpSolveMeta] = useState<Pick<
+    TtdpCandidateSolveResult,
+    'utilityScore' | 'runtimeMs' | 'solverMethod' | 'totalHardViolations' | 'selectedCandidateIds' | 'modelAssumptions'
+  > | null>(null);
 
   const aiPollTimerRef = useRef<number | null>(null);
   const aiPollRunIdRef = useRef(0);
@@ -84,6 +119,187 @@ export function useAiTripPlanner({
     };
   }, [initialTab, isOpen]);
 
+  const corridorStops = useMemo(
+    () =>
+      aiDestination.trim()
+        ? suggestRouteCorridorStops(aiOrigin, aiDestination, aiOriginCoordinates, aiDestinationCoordinates)
+        : [],
+    [aiOrigin, aiDestination, aiOriginCoordinates, aiDestinationCoordinates],
+  );
+
+  const memberCount = useMemo(() => parseGroupSize(aiGroupType), [aiGroupType]);
+
+  const handleSelectBudgetPreset = (presetLabel: string) => {
+    setAiBudget(presetLabel);
+    const matched = BUDGET_PRESETS.find((p) => p.label === presetLabel);
+    if (matched) {
+      setAiBudgetAmount(matched.amountVnd);
+    }
+  };
+
+  const handleToggleRouteStop = (stopName: string) => {
+    const clean = stopName.trim();
+    if (!clean) return;
+    setSelectedStopNames((prev) => {
+      const norm = normalizeVietnameseText(clean);
+      const exists = prev.some((item) => normalizeVietnameseText(item) === norm);
+      if (exists) {
+        return prev.filter((item) => normalizeVietnameseText(item) !== norm);
+      }
+      if (prev.length >= 10) return prev;
+      return [...prev, clean];
+    });
+  };
+
+  const handleAddCustomStop = () => {
+    const clean = customStopInput.trim();
+    if (!clean) return;
+    const norm = normalizeVietnameseText(clean);
+    if (!selectedStopNames.some((s) => normalizeVietnameseText(s) === norm) && selectedStopNames.length < 10) {
+      setSelectedStopNames((prev) => [...prev, clean]);
+    }
+    setCustomStopInput('');
+  };
+
+  const activeRules = useMemo(
+    () =>
+      parseRules({
+        optimizationPriorities: {
+          costSaving: aiPlanningMethod === 'cost_saving' || aiPlanningMethod === 'balanced',
+          transitTimeMinimization: aiPlanningMethod === 'shortest_route' || aiPlanningMethod === 'balanced',
+          avoidHotNoonSun: true,
+          elderlyPacing: aiPlanningMethod === 'relaxed_pacing',
+        },
+      }),
+    [aiPlanningMethod],
+  );
+
+  const setAiStartDate: React.Dispatch<React.SetStateAction<string>> = (nextVal) => {
+    setAiStartDateState((prevDate) => {
+      const resolved = typeof nextVal === 'function' ? nextVal(prevDate) : nextVal;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(resolved || '').trim())) {
+        setEditablePlan((prevPlan) =>
+          prevPlan
+            ? {
+                ...prevPlan,
+                days: prevPlan.days.map((day) => ({
+                  ...day,
+                  ...buildDayCalendarMetadata(resolved, day.dayIndex, day.fullDate),
+                })),
+              }
+            : prevPlan,
+        );
+      }
+      return resolved;
+    });
+  };
+
+  const previewCoordsMeta = useMemo(() => {
+    if (!editablePlan) return { signature: '', points: [] as { lat: number; lng: number }[] };
+    const uniqueMap = new Map<string, { lat: number; lng: number }>();
+    const addPt = (pt?: { lat: number; lng: number } | null) => {
+      if (!pt || !Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) return;
+      if (Math.abs(pt.lat) <= 0.0001 && Math.abs(pt.lng) <= 0.0001) return;
+      uniqueMap.set(`${pt.lat.toFixed(5)},${pt.lng.toFixed(5)}`, pt);
+    };
+    addPt(aiOriginCoordinates ?? lookupCoordinates(editablePlan.origin));
+    addPt(aiDestinationCoordinates ?? lookupCoordinates(editablePlan.destination));
+    for (const c of editablePlan.candidatePlaces) addPt(c.coordinates);
+    for (const d of editablePlan.days) {
+      for (const a of d.activities) addPt(a.coordinates);
+    }
+    const points = [...uniqueMap.values()];
+    const signature = points.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join('|');
+    return { signature, points };
+  }, [editablePlan, aiOriginCoordinates, aiDestinationCoordinates]);
+
+  const previewMatrixFetchParamsRef = useRef({
+    points: previewCoordsMeta.points,
+    activeRules,
+    aiOriginCoordinates,
+    aiDestinationCoordinates,
+  });
+  previewMatrixFetchParamsRef.current = {
+    points: previewCoordsMeta.points,
+    activeRules,
+    aiOriginCoordinates,
+    aiDestinationCoordinates,
+  };
+
+  const activeRulesKey = `${activeRules.priorities.avoidHotNoonSun ? 1 : 0}:${activeRules.priorities.elderlyPacing ? 1 : 0}:${activeRules.bufferMinutes}:${activeRules.dayStartMinutes}:${activeRules.dayEndMinutes}`;
+
+  useEffect(() => {
+    const { signature } = previewCoordsMeta;
+    const { points, activeRules: currentRules, aiOriginCoordinates: origCoords, aiDestinationCoordinates: destCoords } =
+      previewMatrixFetchParamsRef.current;
+    if (!signature || points.length < 2) {
+      setPreviewMatrix(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchTravelMatrixClient(points, currentRules).then((matrix) => {
+      if (cancelled) return;
+      setPreviewMatrix(matrix);
+      setEditablePlan((prev) => {
+        if (!prev) return prev;
+        const nextKm = computeEditablePlanRouteKm({
+          origin: prev.origin,
+          destination: prev.destination,
+          days: prev.days,
+          originCoordinates: origCoords,
+          destinationCoordinates: destCoords,
+          matrix,
+          rules: currentRules,
+          fallbackKm: prev.totalKm,
+        });
+        return nextKm !== prev.totalKm ? { ...prev, totalKm: nextKm } : prev;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [previewCoordsMeta.signature, activeRulesKey]);
+
+  const initializeEditablePlan = (rawPlan: any) => {
+    const built = buildEditableAiPlan(
+      rawPlan || {},
+      aiStartDate,
+      aiOrigin,
+      aiDestination,
+      memberCount,
+      aiTransportMode,
+    );
+    setTtdpSolveMeta(null);
+
+    // Đảm bảo lịch trình AI sau khi sinh luôn đi qua bộ Solver & Validator thống nhất nếu chọn TSP hoặc nếu ngày có xung đột cứng
+    const initialValidation = validateEditablePlanDays(built.days, activeRules, previewMatrix);
+    const nextDays =
+      aiPlanningMethod === 'shortest_route' || initialValidation.totalErrors > 0
+        ? built.days.map((day) => {
+            const res = optimizeEditableDayWithTsp(day, {
+              algorithm: aiPlanningMethod === 'shortest_route' ? 'exact_dp' : 'original',
+              rules: activeRules,
+              matrix: previewMatrix,
+            });
+            return res.day;
+          })
+        : built.days;
+
+    const syncedKm = computeEditablePlanRouteKm({
+      origin: built.origin,
+      destination: built.destination,
+      days: nextDays,
+      originCoordinates: aiOriginCoordinates,
+      destinationCoordinates: aiDestinationCoordinates,
+      matrix: previewMatrix,
+      rules: activeRules,
+      fallbackKm: built.totalKm,
+    });
+
+    setEditablePlan({ ...built, days: nextDays, totalKm: syncedKm });
+    setAiGeneratedPlan(rawPlan);
+  };
+
   const pollAiJob = async (jobId: string, runId: number, startedAt: number) => {
     if (aiPollRunIdRef.current !== runId) return;
     if (Date.now() - startedAt > 90_000) {
@@ -102,7 +318,7 @@ export function useAiTripPlanner({
       }
       setAiJobStatus(job.job.progress);
       if (job.job.status === 'completed') {
-        setAiGeneratedPlan(job.job.result);
+        initializeEditablePlan(job.job.result);
         setAiIsLoading(false);
         return;
       }
@@ -124,10 +340,12 @@ export function useAiTripPlanner({
     setErrorMsg(null);
     setSuccessMsg(null);
     setAiGeneratedPlan(null);
+    setEditablePlan(null);
 
+    const cleanOrigin = aiOrigin.trim() || 'TP. Hồ Chí Minh';
     const cleanDest = aiDestination.trim();
     if (!cleanDest) {
-      setErrorMsg('Vui lòng nhập Điểm đến du lịch (VD: Nha Trang, Đà Lạt, Sa Pa, Phú Quốc).');
+      setErrorMsg('Vui lòng nhập Điểm đến du lịch (VD: Đà Lạt, Nha Trang, Sa Pa, Phú Quốc).');
       return;
     }
 
@@ -135,20 +353,25 @@ export function useAiTripPlanner({
     const runId = ++aiPollRunIdRef.current;
     const startedAt = Date.now();
     setAiIsLoading(true);
-    setAiJobStatus('Đang gửi yêu cầu lập lịch trình...');
+    setAiJobStatus('Đang phân tích tuyến đường, địa điểm & ngân sách...');
 
     try {
       const response = await authenticatedFetch('/api/gemini/generate-itinerary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          origin: cleanOrigin,
+          startLocation: cleanOrigin,
           destination: cleanDest,
           days: aiDays,
           budget: aiBudget,
+          budgetAmountVnd: aiBudgetAmount,
+          planningMethod: aiPlanningMethod,
+          transportMode: aiTransportMode,
+          selectedStops: selectedStopNames,
           travelStyle: aiTravelStyle,
           groupType: aiGroupType,
           preferences: aiPreferences,
-          startLocation: getStartLocation(cleanDest),
         }),
       });
       if (aiPollRunIdRef.current !== runId) return;
@@ -158,7 +381,7 @@ export function useAiTripPlanner({
         throw new Error(result.error || 'Không thể tạo lịch trình');
       }
       if (result.cached && result.data) {
-        setAiGeneratedPlan(result.data);
+        initializeEditablePlan(result.data);
         setAiIsLoading(false);
         return;
       }
@@ -173,57 +396,316 @@ export function useAiTripPlanner({
     }
   };
 
+  const budgetEvaluation = useMemo(() => {
+    if (!editablePlan) return null;
+    return evaluateAiPlanBudget({
+      targetBudgetVnd: aiBudgetAmount,
+      days: editablePlan.days,
+      aiBreakdown: editablePlan.aiBreakdown,
+      rawTotalActivitiesCost: editablePlan.rawTotalActivitiesCost,
+      rawBreakdownSum: editablePlan.rawBreakdownSum,
+      memberCount,
+      daysCount: editablePlan.days.length || aiDays,
+    });
+  }, [editablePlan, aiBudgetAmount, memberCount, aiDays]);
+
+  const planValidation = useMemo(() => {
+    if (!editablePlan) return null;
+    return validateEditablePlanDays(editablePlan.days, activeRules, previewMatrix);
+  }, [editablePlan, activeRules, previewMatrix]);
+
+  const minLossBudgetCut = useMemo(() => {
+    if (!editablePlan || !budgetEvaluation || budgetEvaluation.status !== 'exceeded') return null;
+    return computeAiPreviewMinLossCut({
+      targetBudgetVnd: aiBudgetAmount,
+      unitemizedBaseCostVnd: budgetEvaluation.unitemizedBaseCostVnd,
+      days: editablePlan.days,
+      origin: editablePlan.origin,
+      destination: editablePlan.destination,
+      vehicle: editablePlan.vehicle,
+    });
+  }, [editablePlan, budgetEvaluation, aiBudgetAmount]);
+
+  const handleToggleActivitySelected = (dayIndex: number, activityId: string) => {
+    setErrorMsg(null);
+    setEditablePlan((prev) => {
+      if (!prev) return prev;
+      const nextDays = prev.days.map((day) =>
+        day.dayIndex === dayIndex
+          ? {
+              ...day,
+              activities: day.activities.map((act) =>
+                act.id === activityId ? { ...act, selected: !act.selected } : act,
+              ),
+            }
+          : day,
+      );
+      return {
+        ...prev,
+        days: nextDays,
+        totalKm: computeEditablePlanRouteKm({
+          origin: prev.origin,
+          destination: prev.destination,
+          days: nextDays,
+          originCoordinates: aiOriginCoordinates,
+          destinationCoordinates: aiDestinationCoordinates,
+          matrix: previewMatrix,
+          rules: activeRules,
+          fallbackKm: prev.totalKm,
+        }),
+      };
+    });
+  };
+
+  const handleToggleCandidateOption = (candidate: CandidatePlaceItem, targetDayIndex: number) => {
+    setErrorMsg(null);
+    if (!editablePlan) return;
+    const result = toggleCandidateOptionInPlan(editablePlan, candidate, targetDayIndex);
+    const nextTotalKm = computeEditablePlanRouteKm({
+      origin: result.plan.origin,
+      destination: result.plan.destination,
+      days: result.plan.days,
+      originCoordinates: aiOriginCoordinates,
+      destinationCoordinates: aiDestinationCoordinates,
+      matrix: previewMatrix,
+      rules: activeRules,
+      fallbackKm: result.plan.totalKm,
+    });
+    setEditablePlan({ ...result.plan, totalKm: nextTotalKm });
+    setSuccessMsg(
+      result.action === 'selected'
+        ? `Đã chọn "${candidate.name}" vào Ngày ${targetDayIndex}.`
+        : `Đã bỏ chọn "${candidate.name}".`,
+    );
+  };
+
+  const handleChangeCandidateDay = (candidate: CandidatePlaceItem, targetDayIndex: number) => {
+    setErrorMsg(null);
+    setEditablePlan((prev) => {
+      if (!prev) return prev;
+      const nextPlan = changeCandidateOptionDayInPlan(prev, candidate, targetDayIndex);
+      return {
+        ...nextPlan,
+        totalKm: computeEditablePlanRouteKm({
+          origin: nextPlan.origin,
+          destination: nextPlan.destination,
+          days: nextPlan.days,
+          originCoordinates: aiOriginCoordinates,
+          destinationCoordinates: aiDestinationCoordinates,
+          matrix: previewMatrix,
+          rules: activeRules,
+          fallbackKm: nextPlan.totalKm,
+        }),
+      };
+    });
+  };
+
+  const handleOptimizePreviewWithTsp = () => {
+    if (!editablePlan) return;
+    let totalSaved = 0;
+    let anyChanged = false;
+    let totalViolations = 0;
+    const nextDays = editablePlan.days.map((day) => {
+      const res = optimizeEditableDayWithTsp(day, {
+        algorithm: 'exact_dp',
+        rules: activeRules,
+        matrix: previewMatrix,
+      });
+      totalSaved += res.savedKm;
+      totalViolations += res.validation.errorCount;
+      if (res.changedOrder) anyChanged = true;
+      return res.day;
+    });
+
+    const nextTotalKm = computeEditablePlanRouteKm({
+      origin: editablePlan.origin,
+      destination: editablePlan.destination,
+      days: nextDays,
+      originCoordinates: aiOriginCoordinates,
+      destinationCoordinates: aiDestinationCoordinates,
+      matrix: previewMatrix,
+      rules: activeRules,
+      fallbackKm: editablePlan.totalKm,
+    });
+
+    setEditablePlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            days: nextDays,
+            totalKm: nextTotalKm,
+          }
+        : prev,
+    );
+
+    if (anyChanged && totalSaved > 0.1) {
+      setSuccessMsg(
+        `Đã tối ưu lộ trình bằng Exact DP / ILS (tiết kiệm ~${totalSaved.toFixed(1)} km · ${totalViolations} vi phạm lịch trình).`,
+      );
+    } else {
+      setSuccessMsg(
+        `Thứ tự các điểm dừng đã đạt tối ưu toàn cục (${totalViolations} vi phạm lịch trình).`,
+      );
+    }
+  };
+
+  const handleRunTtdpCandidateSolver = () => {
+    if (!editablePlan) return;
+    setErrorMsg(null);
+    const solved = solveTtdpCandidateSelection({
+      candidates: editablePlan.candidatePlaces,
+      days: editablePlan.days,
+      budgetTargetVnd: aiBudgetAmount,
+      unitemizedBaseCostVnd: budgetEvaluation?.unitemizedBaseCostVnd ?? 0,
+      planningMethod: aiPlanningMethod,
+      selectedStopNames,
+      rules: activeRules,
+      matrix: previewMatrix,
+    });
+
+    const fullRouteKm = computeEditablePlanRouteKm({
+      origin: editablePlan.origin,
+      destination: editablePlan.destination,
+      days: solved.days,
+      originCoordinates: aiOriginCoordinates,
+      destinationCoordinates: aiDestinationCoordinates,
+      matrix: previewMatrix,
+      rules: activeRules,
+      fallbackKm: editablePlan.totalKm,
+    });
+
+    setEditablePlan((prev) =>
+      prev
+        ? {
+            ...prev,
+            days: solved.days,
+            totalKm: fullRouteKm,
+          }
+        : prev,
+    );
+    setTtdpSolveMeta({
+      utilityScore: solved.utilityScore,
+      runtimeMs: solved.runtimeMs,
+      solverMethod: solved.solverMethod,
+      totalHardViolations: solved.totalHardViolations,
+      selectedCandidateIds: solved.selectedCandidateIds,
+      modelAssumptions: solved.modelAssumptions,
+    });
+
+    const algoLabel =
+      solved.solverMethod === 'branch_and_bound_exact'
+        ? 'Knapsack Branch & Bound + TSPTW Exact DP'
+        : 'Utility Insertion + TSPTW Exact DP';
+    setSuccessMsg(
+      `Bộ giải chọn điểm (${algoLabel}) đã chọn ${solved.selectedCandidateIds.length} điểm trong ${solved.runtimeMs} ms (Điểm ưu tiên: ${solved.utilityScore}, Tổng dự kiến: ${solved.estimatedTotalVnd.toLocaleString('vi-VN')} ₫, ${solved.totalHardViolations} vi phạm).`,
+    );
+  };
+
+  const handleApplyMinLossBudgetCut = () => {
+    if (!editablePlan || !minLossBudgetCut || minLossBudgetCut.optimalPlan.selectedItems.length === 0) return;
+    const dropSet = new Set(minLossBudgetCut.optimalPlan.selectedItems.map((item) => item.activityId));
+    setEditablePlan((prev) => {
+      if (!prev) return prev;
+      const nextDays = prev.days.map((day) => ({
+        ...day,
+        activities: day.activities.map((act) =>
+          dropSet.has(act.id) ? { ...act, selected: false } : act,
+        ),
+      }));
+      return {
+        ...prev,
+        days: nextDays,
+        totalKm: computeEditablePlanRouteKm({
+          origin: prev.origin,
+          destination: prev.destination,
+          days: nextDays,
+          originCoordinates: aiOriginCoordinates,
+          destinationCoordinates: aiDestinationCoordinates,
+          matrix: previewMatrix,
+          rules: activeRules,
+          fallbackKm: prev.totalKm,
+        }),
+      };
+    });
+    setSuccessMsg(
+      `Đã cắt giảm tối ưu ${minLossBudgetCut.optimalPlan.selectedItems.length} mục (-${minLossBudgetCut.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫ · giữ ${minLossBudgetCut.optimalPlan.preservedUtilityPercent}% trải nghiệm).`,
+    );
+  };
+
+  const handleRaiseBudgetToRecommended = () => {
+    if (!budgetEvaluation) return;
+    setAiBudgetAmount(budgetEvaluation.recommendedBudgetVnd);
+    setSuccessMsg(
+      `Đã cập nhật hạn mức ngân sách lên ${budgetEvaluation.recommendedBudgetVnd.toLocaleString('vi-VN')} ₫.`,
+    );
+  };
+
   const handleApplyAIPlan = async () => {
-    if (!aiGeneratedPlan) return;
+    if (!aiGeneratedPlan || !editablePlan) return;
+
+    const selectedActivitiesCount = editablePlan.days.reduce(
+      (sum, day) => sum + day.activities.filter((a) => a.selected).length,
+      0,
+    );
+    if (selectedActivitiesCount === 0) {
+      setErrorMsg('Vui lòng chọn ít nhất 1 địa điểm / hoạt động để tạo chuyến đi.');
+      return;
+    }
+
     setIsSaving(true);
     setErrorMsg(null);
     try {
       const stamp = Date.now();
-      const memberCount = parseGroupSize(aiGroupType);
-      const unitHint = typeof aiGeneratedPlan.budget?.unit === 'string' ? aiGeneratedPlan.budget.unit : undefined;
-      const formattedDays = normalizeAiGeneratedDays(aiGeneratedPlan.days, aiStartDate, unitHint, stamp);
-      const formattedActivities = formattedDays.flatMap((day) => day.activities);
-      if (formattedActivities.length === 0) {
-        throw new Error('Gemini chưa tạo hoạt động nào cho lịch trình. Vui lòng tạo lại.');
-      }
-      const totalActs = formattedActivities.length;
-      const resolvedDaysCount = formattedDays.length || aiDays;
+      const rawFormattedDays: DaySchedule[] = editablePlan.days.map((day) => {
+        const selectedActs = day.activities
+          .filter((a) => a.selected)
+          .map(({ selected: _selected, openHours: _openHours, sourceCandidateId: _src, ...act }) => act)
+          .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+        return {
+          dayIndex: day.dayIndex,
+          dateLabel: day.dateLabel,
+          dayName: day.dayName,
+          dateNum: day.dateNum,
+          fullDate: day.fullDate,
+          confirmedCount: selectedActs.length,
+          pendingCount: 0,
+          dispatcherNote: day.dispatcherNote,
+          activities: selectedActs,
+        };
+      });
 
-      const startName =
-        typeof aiGeneratedPlan.routeSummary?.origin === 'string' && aiGeneratedPlan.routeSummary.origin.trim()
-          ? aiGeneratedPlan.routeSummary.origin.trim()
-          : getStartLocation(aiDestination);
-      const endName =
-        typeof aiGeneratedPlan.routeSummary?.destination === 'string' && aiGeneratedPlan.routeSummary.destination.trim()
-          ? aiGeneratedPlan.routeSummary.destination.trim()
-          : getEndLocation(aiDestination);
+      const formattedDays = syncDaysWithStartDate(rawFormattedDays, aiStartDate);
+      const formattedActivities = formattedDays.flatMap((day) => day.activities);
+      const resolvedDaysCount = formattedDays.length || aiDays;
+      const startName = editablePlan.origin;
+      const endName = editablePlan.destination;
 
       const aiWaypoints = buildAIPlanWaypoints(startName, endName, formattedActivities, {
-        origin: lookupCoordinates(startName),
+        origin: aiOriginCoordinates || lookupCoordinates(startName),
         destination: aiDestinationCoordinates || lookupCoordinates(endName),
       });
 
-      const rawTotalKm = Number(aiGeneratedPlan.routeSummary?.totalKm);
-      const totalKm =
-        Number.isFinite(rawTotalKm) && rawTotalKm > 0
-          ? Math.round(rawTotalKm)
-          : computeEstimatedRouteKm(aiWaypoints, resolvedDaysCount * 80);
+      const totalKm = computeEditablePlanRouteKm({
+        origin: startName,
+        destination: endName,
+        days: editablePlan.days,
+        originCoordinates: aiOriginCoordinates,
+        destinationCoordinates: aiDestinationCoordinates,
+        matrix: previewMatrix,
+        rules: activeRules,
+        fallbackKm: computeEstimatedRouteKm(aiWaypoints, resolvedDaysCount * 80),
+      });
 
-      const vehicleType =
-        (typeof aiGeneratedPlan.routeSummary?.vehicle === 'string' && aiGeneratedPlan.routeSummary.vehicle.trim()) ||
-        (memberCount > 16 ? 'Xe 29 chỗ' : 'Xe 16 chỗ');
-
-      const realActivityCosts = formattedActivities.reduce((sum, a) => sum + (Number(a.cost) || 0), 0);
-      const parsedBudgetTotal = normalizeAiMoney(aiGeneratedPlan.budget?.total, unitHint);
+      const estimatedNeed = budgetEvaluation?.estimatedTotalVnd || 0;
       const budgetTotal =
-        parsedBudgetTotal > 0
-          ? parsedBudgetTotal
-          : Math.max(Math.round(realActivityCosts * 1.15), 0);
+        aiBudgetAmount > 0
+          ? Math.round(aiBudgetAmount)
+          : Math.max(Math.round(estimatedNeed * 1.15), 10_000_000);
 
-      const customCategoryAllocations = mapAiBudgetBreakdownToAllocations(
-        aiGeneratedPlan.budget?.breakdown,
-        unitHint,
-      );
+      const customCategoryAllocations =
+        budgetEvaluation && estimatedNeed > 0
+          ? budgetEvaluation.categoryBreakdown
+          : undefined;
 
       const { aiSuggestions, aiSavingsEstimate, aiConfidence } = normalizeAiSuggestions(
         aiGeneratedPlan.aiOperationalSuggestions,
@@ -236,12 +718,8 @@ export function useAiTripPlanner({
 
       const newTrip: TripData = {
         id: `trip-ai-${stamp}`,
-        code:
-          (typeof aiGeneratedPlan.tripCode === 'string' && aiGeneratedPlan.tripCode.trim().toUpperCase()) ||
-          `VN-${Math.floor(100 + Math.random() * 900)}`,
-        title:
-          (typeof aiGeneratedPlan.title === 'string' && aiGeneratedPlan.title.trim()) ||
-          `Hành trình khám phá ${aiDestination} ${resolvedDaysCount} ngày`,
+        code: editablePlan.tripCode,
+        title: editablePlan.title,
         status: 'Chuẩn bị',
         dates: buildTripDatesLabel(aiStartDate, resolvedDaysCount),
         origin: startName.slice(0, 3).toUpperCase(),
@@ -250,11 +728,11 @@ export function useAiTripPlanner({
         destinationFull: endName,
         destinationsCount: aiWaypoints.length || resolvedDaysCount,
         totalKm,
-        vehicle: vehicleType,
+        vehicle: editablePlan.vehicle,
         currentDay: 1,
         totalDays: resolvedDaysCount,
-        totalActivities: totalActs,
-        confirmedActivities: totalActs,
+        totalActivities: formattedActivities.length,
+        confirmedActivities: formattedActivities.length,
         pendingActivities: 0,
         budgetTotal,
         budgetUsed: 0,
@@ -273,7 +751,7 @@ export function useAiTripPlanner({
         telematics: {
           from: startName,
           to: endName,
-          vehicleType,
+          vehicleType: editablePlan.vehicle,
           driver: 'Chưa phân công',
           driverPhone: '',
           passengerCount: countPassengerMembers(members),
@@ -294,9 +772,11 @@ export function useAiTripPlanner({
 
       newTrip.alerts = createAiRiskAlerts(newTrip.id, aiGeneratedPlan.potentialRisks);
       newTrip.alerts = detectScheduleAndWeatherAlerts(newTrip);
+      const { trip: budgetSyncedTrip } = syncBudgetAlertsIntoTrip(newTrip);
 
-      await onApplyPlan(newTrip);
+      await onApplyPlan(budgetSyncedTrip);
       setAiGeneratedPlan(null);
+      setEditablePlan(null);
       setAiJobStatus(null);
       onClose();
     } catch (err) {
@@ -307,10 +787,56 @@ export function useAiTripPlanner({
   };
 
   return {
-    aiDestination, setAiDestination, aiDestinationCoordinates, setAiDestinationCoordinates,
-    aiDays, setAiDays, aiStartDate, setAiStartDate, aiBudget, setAiBudget,
-    aiTravelStyle, setAiTravelStyle, aiGroupType, setAiGroupType, aiPreferences, setAiPreferences,
-    aiIsLoading, aiJobStatus, aiGeneratedPlan, getStartLocation, onGenerateAI: handleGenerateAI,
+    aiOrigin,
+    setAiOrigin,
+    aiOriginCoordinates,
+    setAiOriginCoordinates,
+    aiDestination,
+    setAiDestination,
+    aiDestinationCoordinates,
+    setAiDestinationCoordinates,
+    aiDays,
+    setAiDays,
+    aiStartDate,
+    setAiStartDate,
+    aiBudget,
+    onSelectBudgetPreset: handleSelectBudgetPreset,
+    aiBudgetAmount,
+    setAiBudgetAmount,
+    aiPlanningMethod,
+    setAiPlanningMethod,
+    aiTransportMode,
+    setAiTransportMode,
+    corridorStops,
+    selectedStopNames,
+    customStopInput,
+    setCustomStopInput,
+    onToggleRouteStop: handleToggleRouteStop,
+    onAddCustomStop: handleAddCustomStop,
+    aiTravelStyle,
+    setAiTravelStyle,
+    aiGroupType,
+    setAiGroupType,
+    memberCount,
+    aiPreferences,
+    setAiPreferences,
+    aiIsLoading,
+    aiJobStatus,
+    aiGeneratedPlan,
+    editablePlan,
+    budgetEvaluation,
+    minLossBudgetCut,
+    planValidation,
+    matrixSource: previewMatrix?.source ?? 'road-estimate',
+    ttdpSolveMeta,
+    onToggleActivitySelected: handleToggleActivitySelected,
+    onToggleCandidateOption: handleToggleCandidateOption,
+    onChangeCandidateDay: handleChangeCandidateDay,
+    onOptimizePreviewWithTsp: handleOptimizePreviewWithTsp,
+    onRunTtdpCandidateSolver: handleRunTtdpCandidateSolver,
+    onApplyMinLossBudgetCut: handleApplyMinLossBudgetCut,
+    onRaiseBudgetToRecommended: handleRaiseBudgetToRecommended,
+    onGenerateAI: handleGenerateAI,
     onApplyAIPlan: handleApplyAIPlan,
   };
 }
