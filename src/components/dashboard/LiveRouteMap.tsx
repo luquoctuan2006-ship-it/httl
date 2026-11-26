@@ -308,7 +308,7 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
   );
 
   return (
-    <div className="bg-white text-neutral-900 rounded-2xl border border-neutral-200 shadow-xs overflow-hidden flex flex-col relative">
+    <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 shadow-xs overflow-hidden flex flex-col relative">
       <LiveMapHeader
         trip={trip}
         stopCount={progress.totalStops}

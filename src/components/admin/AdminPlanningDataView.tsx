@@ -45,30 +45,31 @@ export const AdminPlanningDataView: React.FC<AdminPlanningDataProps> = ({ trip, 
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-xs font-bold text-white shadow-2xl animate-fade-in">
-          <CheckCircle2 className="w-4 h-4" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-[#142423] border border-[#26403E] px-4 py-3 text-xs font-semibold text-white shadow-2xl animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-teal-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-600/20 text-red-300 border border-red-500/40">
-              Master Data & Điểm Du Lịch
+          <div className="flex items-center gap-2 text-[11px] font-semibold">
+            <span className="uppercase tracking-wider text-teal-700">
+              Master Data &amp; Điểm Du Lịch
             </span>
-            <span className="text-xs text-neutral-400 font-semibold">{locations.length} điểm trong cơ sở dữ liệu</span>
+            <span className="text-zinc-300">·</span>
+            <span className="text-zinc-500 tabular-nums">{locations.length} điểm trong cơ sở dữ liệu</span>
           </div>
-          <h2 className="mt-2 text-2xl font-black text-white">Quản lý Dữ liệu Địa điểm Du lịch & Hoạch định</h2>
-          <p className="mt-1 text-xs text-neutral-400 max-w-2xl">
+          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Quản lý Dữ liệu Địa điểm Du lịch &amp; Hoạch định</h2>
+          <p className="mt-1 text-xs text-zinc-500 max-w-2xl">
             Cơ sở dữ liệu địa điểm du lịch ảnh hưởng trực tiếp đến chất lượng tạo lịch trình của AI. Quản lý tọa độ chuẩn, phân loại (thiên nhiên, ăn uống, vui chơi, văn hóa, lưu trú) và phát hiện dữ liệu thiếu sót.
           </p>
         </div>
 
         <button
           onClick={() => locationData.setIsAddModalOpen(true)}
-          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-950/40 transition active:scale-95 shrink-0"
+          className="h-9 flex items-center justify-center gap-2 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Thêm Địa Điểm Mới</span>
@@ -76,8 +77,8 @@ export const AdminPlanningDataView: React.FC<AdminPlanningDataProps> = ({ trip, 
       </div>
 
       {/* Subtabs Bar */}
-      <div className="flex items-center justify-between gap-3 overflow-x-auto pb-1 border-b border-neutral-800">
-        <div className="flex items-center gap-2">
+      <div className="overflow-x-auto pb-1">
+        <div className="inline-flex items-center gap-1 rounded-xl bg-zinc-100 p-1 border border-zinc-200/80">
           {planningSubTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeSubTab === tab.id;
@@ -85,13 +86,13 @@ export const AdminPlanningDataView: React.FC<AdminPlanningDataProps> = ({ trip, 
               <button
                 key={tab.id}
                 onClick={() => setActiveSubTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+                className={`h-8 flex items-center gap-2 px-3.5 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-neutral-900 text-blue-400 border border-blue-500/40 shadow-xs'
-                    : 'text-neutral-400 hover:text-white hover:bg-neutral-900/60'
+                    ? 'bg-[#142423] text-white shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
                 <span>{tab.label}</span>
               </button>
             );

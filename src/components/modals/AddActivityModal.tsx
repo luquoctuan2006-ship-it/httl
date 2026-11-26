@@ -89,14 +89,20 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-white text-neutral-900 rounded-3xl max-w-lg w-full border border-neutral-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="px-6 py-4 bg-neutral-950 border-b-2 border-blue-600 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Plus className="w-5 h-5 text-blue-400" />
-            <h3 className="text-sm font-extrabold">Thêm hoạt động cho Ngày {selectedDay}</h3>
+    <div className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white text-zinc-900 rounded-2xl max-w-lg w-full border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 bg-white border-b border-zinc-200 text-zinc-950 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+              <Plus className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-zinc-950">Thêm hoạt động cho Ngày {selectedDay}</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 transition">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900 flex items-center justify-center transition cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -104,11 +110,11 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           {days && days.length > 1 && (
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">Chọn ngày trong hành trình</label>
+              <label className="block text-xs font-semibold text-zinc-700 mb-1">Chọn ngày trong hành trình</label>
               <select
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none bg-white font-semibold text-neutral-900"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none bg-white font-semibold text-zinc-900"
               >
                 {days.map((d) => (
                   <option key={d.dayIndex} value={d.dayIndex}>
@@ -120,21 +126,21 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1">Tên hoạt động</label>
+            <label className="block text-xs font-semibold text-zinc-700 mb-1">Tên hoạt động</label>
             <input
               type="text"
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="VD: Dùng bữa trưa hải sản, tham quan di tích"
-              className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-teal-700" />
                 <span>Giờ bắt đầu</span>
               </label>
               <input
@@ -145,13 +151,13 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
                   setTimeStart(e.target.value);
                   setTimeError(null);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none font-mono"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none font-mono"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-teal-700" />
                 <span>Giờ kết thúc</span>
               </label>
               <input
@@ -162,20 +168,20 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
                   setTimeEnd(e.target.value);
                   setTimeError(null);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none font-mono"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none font-mono"
               />
             </div>
           </div>
 
           {timeError && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">
+            <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
               {timeError}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-blue-600" />
+            <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+              <MapPin className="w-3.5 h-3.5 text-teal-700" />
               <span>Địa điểm</span>
             </label>
             <PlaceAutocompleteInput
@@ -189,14 +195,14 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5 text-blue-600" />
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                <Tag className="w-3.5 h-3.5 text-teal-700" />
                 <span>Loại hoạt động</span>
               </label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none bg-white"
               >
                 <option value="sightseeing">Tham quan</option>
                 <option value="meal">Ăn uống</option>
@@ -208,11 +214,11 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">Trạng thái</label>
+              <label className="block text-xs font-semibold text-zinc-700 mb-1">Trạng thái</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none bg-white"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none bg-white"
               >
                 <option value="Đã xác nhận">Đã xác nhận</option>
                 <option value="Cần xử lý">Cần xử lý</option>
@@ -223,8 +229,8 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-              <DollarSign className="w-3.5 h-3.5 text-blue-600" />
+            <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+              <DollarSign className="w-3.5 h-3.5 text-teal-700" />
               <span>Dự toán chi phí hoạt động (VNĐ)</span>
             </label>
             <input
@@ -234,21 +240,21 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
               value={cost}
               onChange={(e) => setCost(e.target.value === '' ? 0 : Number(e.target.value))}
               placeholder="500000"
-              className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs font-mono font-bold focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-              <FileText className="w-3.5 h-3.5 text-blue-600" />
-              <span>Ghi chú chi tiết cho tài xế & HDV</span>
+            <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+              <FileText className="w-3.5 h-3.5 text-teal-700" />
+              <span>Ghi chú chi tiết cho tài xế &amp; HDV</span>
             </label>
             <input
               type="text"
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder="VD: Đặt trước phòng VIP, số lượng 18 khách"
-              className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+              className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
             />
           </div>
 
@@ -256,13 +262,13 @@ export const AddActivityModal: React.FC<AddActivityModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold text-neutral-600 hover:bg-neutral-100 rounded-xl"
+              className="h-9 px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 rounded-xl cursor-pointer"
             >
               Hủy
             </button>
             <button
               type="submit"
-              className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs"
+              className="h-9 px-5 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white rounded-xl shadow-xs cursor-pointer"
             >
               Lưu hoạt động
             </button>

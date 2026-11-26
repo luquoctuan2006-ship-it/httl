@@ -9,6 +9,7 @@ import { safeJsonResponse } from './api';
 import { useAuthSession } from './hooks/useAuthSession';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useRealtimeAlertScanner } from './hooks/useRealtimeAlertScanner';
+import { useMemberRealtimeSync } from './hooks/useMemberRealtimeSync';
 import { useTripActions } from './hooks/useTripActions';
 import { useTripPersistence } from './hooks/useTripPersistence';
 import type { Activity, GuestTripData, TripData } from './types/travel';
@@ -21,6 +22,7 @@ import {
   type ActiveGuestSession,
 } from './utils/client/guestSession';
 import {
+  isJoinCodeExpired,
   isUserTripOwnerOrAdmin,
   isValidJoinCodeFormat,
   normalizeJoinCode,
@@ -58,7 +60,7 @@ const SyncConflictModal = lazy(() =>
 );
 
 const FullPageLoadingFallback = ({ message = 'Đang tải giao diện...' }: { message?: string }) => (
-  <div className="min-h-screen bg-[#05070C] flex items-center justify-center text-sm text-neutral-300">
+  <div className="min-h-screen bg-[#F5F6F4] flex items-center justify-center text-sm text-zinc-600 font-medium">
     {message}
   </div>
 );
@@ -67,7 +69,8 @@ export default function App() {
   const { authUser, authUserId, authLoading, clearAuthUser, updateAuthUserName } = useAuthSession();
   const isOnline = useOnlineStatus();
 
-  const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  const [currentTab, setCurrentTab] = useState<string>('schedule');
+  const prevAuthSessionRef = useRef<string>('');
   const [currentDayIndex, setCurrentDayIndex] = useState<number>(1);
   const [filterMode, setFilterMode] = useState<'timeline' | 'all'>('timeline');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -95,6 +98,16 @@ export default function App() {
   } | null>(null);
 
   const isAdminMode = authUser?.role === 'admin';
+
+  useEffect(() => {
+    const sessionKey = authUser ? `${authUser.id}:${authUser.role}` : '';
+    if (sessionKey && prevAuthSessionRef.current !== sessionKey) {
+      prevAuthSessionRef.current = sessionKey;
+      setCurrentTab(authUser?.role === 'admin' ? 'trips' : 'schedule');
+    } else if (!sessionKey) {
+      prevAuthSessionRef.current = '';
+    }
+  }, [authUser]);
 
   const showToast = useCallback((
     text: string,
@@ -150,6 +163,21 @@ export default function App() {
     showToast,
   });
 
+  const memberSync = useMemberRealtimeSync({
+    trip: persistence.trip,
+    authUserId,
+    authUserRole: authUser?.role,
+    isOnline,
+    hasConflict: Boolean(persistence.conflictState),
+    latestTripRef: persistence.latestTripRef,
+    lastSavedContentByTripIdRef: persistence.lastSavedContentByTripIdRef,
+    latestServerVersionByTripIdRef: persistence.latestServerVersionByTripIdRef,
+    setTrip: persistence.setTrip,
+    setTrips: persistence.setTrips,
+    fetchServerTripSnapshot: persistence.fetchServerTripSnapshot,
+    applyAuthoritativeTripUpdate: persistence.applyAuthoritativeTripUpdate,
+  });
+
   const actions = useTripActions({
     trip: persistence.trip,
     trips: persistence.trips,
@@ -179,6 +207,7 @@ export default function App() {
     saveQueueRef: persistence.saveQueueRef,
     lastSavedContentByTripIdRef: persistence.lastSavedContentByTripIdRef,
     latestServerVersionByTripIdRef: persistence.latestServerVersionByTripIdRef,
+    publishMemberChange: memberSync.publishMemberChange,
     showToast,
   });
 
@@ -211,6 +240,13 @@ export default function App() {
           throw new Error(result?.error || 'Không thể mở giao diện Hành khách bằng mã này.');
         }
 
+        if (isJoinCodeExpired(result.trip)) {
+          if (!enteredFromAccount) {
+            clearStoredGuestSession();
+          }
+          throw new Error('Mã tham gia chuyến đi đã hết hạn và tự động bị khóa.');
+        }
+
         const resolvedName = result.guestName || guestName?.trim() || 'Hành khách';
         const resolvedCode = result.joinCode || cleanCode;
         const nowIso = new Date().toISOString();
@@ -226,9 +262,9 @@ export default function App() {
           cachedAt: nowIso,
         });
       } catch (error) {
-        if (!enteredFromAccount) {
+        if (!enteredFromAccount && (typeof navigator === 'undefined' || !navigator.onLine)) {
           const stored = loadStoredGuestSession();
-          if (stored?.trip && stored.joinCode === cleanCode) {
+          if (stored?.trip && stored.joinCode === cleanCode && !isJoinCodeExpired(stored.trip)) {
             setGuestSession({
               joinCode: stored.joinCode,
               guestName: stored.guestName,
@@ -246,30 +282,62 @@ export default function App() {
     [showToast],
   );
 
-  const handleRefreshGuestTrip = useCallback(async () => {
-    if (!guestSession) return;
-    try {
-      const response = await fetch(
-        `/api/guest/trip?code=${encodeURIComponent(guestSession.joinCode)}`,
-      );
-      const result = await safeJsonResponse<{
-        success?: boolean;
-        error?: string;
-        trip?: GuestTripData;
-      }>(response);
-      if (!response.ok || !result?.success || !result.trip) {
-        throw new Error(result?.error || 'Mã chuyến đi hiện đã đóng hoặc không còn hợp lệ.');
+  const handleRefreshGuestTrip = useCallback(
+    async (silent = false) => {
+      if (!guestSession) return;
+      try {
+        const response = await fetch(
+          `/api/guest/trip?code=${encodeURIComponent(guestSession.joinCode)}`,
+        );
+        const result = await safeJsonResponse<{
+          success?: boolean;
+          error?: string;
+          code?: string;
+          trip?: GuestTripData;
+        }>(response);
+        if (!response.ok || !result?.success || !result.trip) {
+          const lockMessage =
+            result?.error || 'Mã chuyến đi hiện đã hết hạn hoặc đã bị khóa bởi trưởng đoàn.';
+          if (response.status === 403 || response.status === 404) {
+            if (!guestSession.enteredFromAccount) {
+              clearStoredGuestSession();
+            }
+            setGuestSession((prev) => (prev ? { ...prev, lockedReason: lockMessage } : null));
+          }
+          if (!silent) {
+            showToast(lockMessage, 'error');
+          }
+          return;
+        }
+        if (isJoinCodeExpired(result.trip)) {
+          const lockMessage = 'Mã tham gia chuyến đi đã hết hạn và tự động bị khóa.';
+          if (!guestSession.enteredFromAccount) {
+            clearStoredGuestSession();
+          }
+          setGuestSession((prev) => (prev ? { ...prev, lockedReason: lockMessage } : null));
+          if (!silent) {
+            showToast(lockMessage, 'error');
+          }
+          return;
+        }
+        const nowIso = new Date().toISOString();
+        if (!guestSession.enteredFromAccount) {
+          saveStoredGuestSession(guestSession.joinCode, guestSession.guestName, result.trip);
+        }
+        setGuestSession((prev) =>
+          prev ? { ...prev, trip: result.trip!, lockedReason: undefined, cachedAt: nowIso } : null,
+        );
+        if (!silent) {
+          showToast('Đã làm mới lịch trình chuyến đi.', 'success');
+        }
+      } catch (error) {
+        if (!silent) {
+          showToast(error instanceof Error ? error.message : 'Không thể làm mới lịch trình.', 'error');
+        }
       }
-      const nowIso = new Date().toISOString();
-      if (!guestSession.enteredFromAccount) {
-        saveStoredGuestSession(guestSession.joinCode, guestSession.guestName, result.trip);
-      }
-      setGuestSession((prev) => (prev ? { ...prev, trip: result.trip!, cachedAt: nowIso } : null));
-      showToast('Đã làm mới lịch trình chuyến đi.', 'success');
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể làm mới lịch trình.', 'error');
-    }
-  }, [guestSession, showToast]);
+    },
+    [guestSession, showToast],
+  );
 
   const handleExitGuestMode = useCallback(() => {
     clearStoredGuestSession();
@@ -302,7 +370,7 @@ export default function App() {
   useEffect(() => {
     const adminExclusiveTabs = ['ai'];
     if (!isAdminMode && adminExclusiveTabs.includes(currentTab)) {
-      setCurrentTab('dashboard');
+      setCurrentTab('schedule');
       return;
     }
     if (
@@ -311,7 +379,7 @@ export default function App() {
       !isUserTripOwnerOrAdmin(persistence.trip, authUserId, authUser.role) &&
       currentTab === 'budget'
     ) {
-      setCurrentTab('dashboard');
+      setCurrentTab('schedule');
     }
   }, [isAdminMode, currentTab, authUser, authUserId, persistence.trip]);
 
@@ -331,7 +399,7 @@ export default function App() {
   const handleSelectTab = (tab: string) => {
     const adminExclusiveTabs = ['ai'];
     if (!isAdminMode && adminExclusiveTabs.includes(tab)) {
-      setCurrentTab('dashboard');
+      setCurrentTab('schedule');
       return;
     }
     setCurrentTab(tab);
@@ -346,7 +414,15 @@ export default function App() {
           joinCode={guestSession.joinCode}
           enteredFromAccount={guestSession.enteredFromAccount}
           cachedAt={guestSession.cachedAt}
-          onRefresh={handleRefreshGuestTrip}
+          lockedReason={guestSession.lockedReason}
+          onRefresh={() => handleRefreshGuestTrip(false)}
+          onSilentSync={() => handleRefreshGuestTrip(true)}
+          onLockExpired={(reason) => {
+            if (!guestSession.enteredFromAccount) {
+              clearStoredGuestSession();
+            }
+            setGuestSession((prev) => (prev ? { ...prev, lockedReason: reason } : null));
+          }}
           onExitGuestMode={handleExitGuestMode}
         />
       </Suspense>
@@ -355,7 +431,7 @@ export default function App() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#05070C] flex items-center justify-center text-sm text-neutral-300">
+      <div className="min-h-screen bg-[#F5F6F4] flex items-center justify-center text-sm text-zinc-600 font-medium">
         Đang kiểm tra phiên đăng nhập...
       </div>
     );
@@ -441,11 +517,12 @@ export default function App() {
     onRemoveGuestCompanion: actions.handleRemoveGuestCompanion,
     onOpenGuestModeWithCode: (code: string, name?: string) =>
       handleOpenGuestModeWithCode(code, name, true),
+    isMemberRealtimeConnected: memberSync.isMemberRealtimeConnected,
   };
 
   return (
     <>
-      <Suspense fallback={<FullPageLoadingFallback message="Đang tải tổng quan chuyến đi..." />}>
+      <Suspense fallback={<FullPageLoadingFallback message="Đang tải không gian làm việc..." />}>
         {authUser.role === 'admin' ? (
           <AdminDashboard
             {...sharedDashboardProps}
@@ -467,7 +544,7 @@ export default function App() {
       {persistence.hydratingTripId && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-neutral-950 text-blue-300 text-xs font-bold border border-blue-500/40 shadow-lg"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#142423] text-teal-100 text-xs font-semibold border border-[#26403E] shadow-lg"
         >
           Đang tải chi tiết chuyến đi...
         </div>
@@ -557,25 +634,27 @@ export default function App() {
 
       {/* Modal cảnh báo khi đăng xuất còn dữ liệu ngoại tuyến chưa đồng bộ */}
       {persistence.isLogoutConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full border border-red-200 shadow-2xl overflow-hidden">
-            <div className="px-5 py-4 bg-neutral-950 border-b-2 border-red-600 text-white flex items-center gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-red-500 shrink-0" />
+        <div className="fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full border border-zinc-200 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-white border-b border-zinc-200 text-zinc-900 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
               <div>
-                <h3 className="text-sm font-extrabold">Cảnh báo dữ liệu chưa đồng bộ</h3>
-                <p className="text-[11px] text-neutral-300">Đăng xuất sẽ xóa bộ nhớ đệm ngoại tuyến trên máy</p>
+                <h3 className="text-sm font-bold text-zinc-950">Cảnh báo dữ liệu chưa đồng bộ</h3>
+                <p className="text-xs text-zinc-500">Đăng xuất sẽ xóa bộ nhớ đệm ngoại tuyến trên máy</p>
               </div>
             </div>
-            <div className="p-5 space-y-4 text-xs text-neutral-700 leading-relaxed">
+            <div className="p-5 space-y-4 text-xs text-zinc-700 leading-relaxed">
               <p>
                 Hiện vẫn còn <strong>{Math.max(1, persistence.pendingSyncCount)} thay đổi</strong> đang lưu tạm trên thiết bị chưa được đồng bộ lên máy chủ. Để tránh lộ dữ liệu đoàn khách và ảnh chứng từ, thao tác đăng xuất sẽ xóa sạch cache ngoại tuyến khỏi trình duyệt này.
               </p>
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-neutral-100">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-zinc-200">
                 <button
                   type="button"
                   onClick={() => persistence.setIsLogoutConfirmOpen(false)}
                   disabled={persistence.isSyncingBeforeLogout}
-                  className="px-3.5 py-2 rounded-xl font-bold text-neutral-600 hover:bg-neutral-100 transition"
+                  className="h-9 px-3.5 rounded-xl border border-zinc-200 bg-white font-semibold text-zinc-700 hover:bg-zinc-50 transition cursor-pointer whitespace-nowrap"
                 >
                   Hủy
                 </button>
@@ -584,7 +663,7 @@ export default function App() {
                     type="button"
                     onClick={() => void persistence.handleSyncAndLogout()}
                     disabled={persistence.isSyncingBeforeLogout}
-                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition disabled:opacity-50"
+                    className="h-9 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     {persistence.isSyncingBeforeLogout ? 'Đang đồng bộ...' : 'Đồng bộ rồi đăng xuất'}
                   </button>
@@ -593,7 +672,7 @@ export default function App() {
                   type="button"
                   onClick={() => void persistence.performSignOutAndClearCache()}
                   disabled={persistence.isSyncingBeforeLogout}
-                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold transition disabled:opacity-50"
+                  className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   Vẫn đăng xuất &amp; Xóa cache
                 </button>
@@ -608,13 +687,15 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl border text-xs font-bold transition-all duration-300 bg-neutral-950/95 text-white border-neutral-800 animate-in fade-in slide-in-from-bottom-2"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold transition-all duration-300 bg-[#142423] text-white border-[#26403E] animate-in fade-in slide-in-from-bottom-2"
         >
           <span
-            className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+            className={`w-2 h-2 rounded-full shrink-0 ${
               toastMessage.type === 'error'
-                ? 'bg-red-500'
-                : 'bg-blue-500'
+                ? 'bg-rose-400'
+                : toastMessage.type === 'info'
+                  ? 'bg-amber-400'
+                  : 'bg-teal-400'
             }`}
           />
           <span className="flex-1">{toastMessage.text}</span>
@@ -624,7 +705,7 @@ export default function App() {
                 toastMessage.onAction?.();
                 setToastMessage(null);
               }}
-              className="ml-2 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-[11px] font-extrabold transition cursor-pointer flex items-center gap-1.5 shadow-xs"
+              className="ml-2 h-7 px-2.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>{toastMessage.actionLabel || 'Hoàn tác'}</span>

@@ -49,12 +49,12 @@ function buildStopMarkerIcon(
     colorMode === 'day_cluster'
       ? getDayClusterColor(stop.dayIndex)
       : isCurrent
-        ? '#DC2626'
+        ? '#D97706'
         : isCompleted
-          ? '#111827'
-          : '#2563EB';
+          ? '#142423'
+          : '#0F766E';
   const ringShadow = isSelected
-    ? '0 0 0 4px rgba(37, 99, 235, 0.35), 0 6px 12px rgba(10, 10, 10, 0.35)'
+    ? '0 0 0 4px rgba(15, 118, 110, 0.35), 0 6px 12px rgba(20, 36, 35, 0.35)'
     : '0 4px 6px -1px rgba(0, 0, 0, 0.28)';
 
   const pulseRing = isCurrent
@@ -63,7 +63,7 @@ function buildStopMarkerIcon(
         width: 40px;
         height: 40px;
         border-radius: 9999px;
-        background: rgba(220, 38, 38, 0.28);
+        background: rgba(217, 119, 6, 0.28);
         animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
         top: -20px;
         left: -20px;
@@ -112,8 +112,8 @@ function buildStopPopupContent(
 
   const legLine =
     stop.distanceFromPrevKm > 0
-      ? `<div style="color:#404040;margin-top:3px;">Di chuyển (${sourceLabel}): <strong>${stop.distanceFromPrevKm} km</strong> (~${escapeHtml(formatTravelDuration(stop.travelMinutesFromPrev))})</div>`
-      : `<div style="color:#2563EB;margin-top:3px;font-weight:600;">Điểm khởi đầu tuyến</div>`;
+      ? `<div style="color:#3F3F46;margin-top:3px;">Di chuyển (${sourceLabel}): <strong>${stop.distanceFromPrevKm} km</strong> (~${escapeHtml(formatTravelDuration(stop.travelMinutesFromPrev))})</div>`
+      : `<div style="color:#0F766E;margin-top:3px;font-weight:600;">Điểm khởi đầu tuyến</div>`;
 
   const dayTimeLine = [
     stop.dayIndex ? `Ngày ${stop.dayIndex}` : '',
@@ -123,13 +123,13 @@ function buildStopPopupContent(
     .join(' • ');
 
   const weatherLine = stopWeather
-    ? `<div style="color:#1D4ED8;margin-top:3px;font-weight:600;">Thời tiết hôm nay: ${stopWeather.temp}°C • ${escapeHtml(stopWeather.description)}${stopWeather.rainProb ? ` • Mưa ${escapeHtml(stopWeather.rainProb)}` : ''}</div>`
+    ? `<div style="color:#0F766E;margin-top:3px;font-weight:600;">Thời tiết hôm nay: ${stopWeather.temp}°C • ${escapeHtml(stopWeather.description)}${stopWeather.rainProb ? ` • Mưa ${escapeHtml(stopWeather.rainProb)}` : ''}</div>`
     : '';
 
   const html = `
     <div style="font-family: sans-serif; font-size: 12px; padding: 2px; min-width: 200px;">
-      <strong style="color: #0A0A0A; font-size: 13px;">#${stop.order}. ${escapeHtml(stop.name)}</strong><br/>
-      <span style="color: ${isCompleted ? '#111827' : isCurrent ? '#DC2626' : '#2563EB'}; font-weight: 700;">
+      <strong style="color: #09090B; font-size: 13px;">#${stop.order}. ${escapeHtml(stop.name)}</strong><br/>
+      <span style="color: ${isCompleted ? '#142423' : isCurrent ? '#D97706' : '#0F766E'}; font-weight: 700;">
         ${escapeHtml(STATUS_LABEL[stop.status] || '')}
       </span>
       ${dayTimeLine ? `<br/><span style="color: #525252;">${escapeHtml(dayTimeLine)}</span>` : ''}
@@ -281,14 +281,14 @@ export function useLiveRouteMap({
               [curr.lat, curr.lng],
             ];
         L.polyline(origCoords, {
-          color: '#DC2626',
+          color: '#E11D48',
           weight: 3.5,
           opacity: 0.65,
           dashArray: '6, 6',
         }).addTo(routeLayer);
       }
 
-      // Tuyến sau tối ưu (OSRM / TTDP): nét liền xanh đậm phía trên
+      // Tuyến sau tối ưu (OSRM / TTDP): nét liền Coastal Teal phía trên
       for (let i = 1; i < locatedOptimizedStops.length; i += 1) {
         const prev = locatedOptimizedStops[i - 1];
         const curr = locatedOptimizedStops[i];
@@ -303,7 +303,7 @@ export function useLiveRouteMap({
               [curr.lat, curr.lng],
             ];
         L.polyline(optCoords, {
-          color: '#2563EB',
+          color: '#0F766E',
           weight: 4.5,
           opacity: 0.92,
         }).addTo(routeLayer);
@@ -341,10 +341,10 @@ export function useLiveRouteMap({
               dashArray: hasOsrmPath ? undefined : '6, 6',
             }
           : legDone
-            ? { color: '#111827', weight: 4.5, opacity: 0.92 }
+            ? { color: '#142423', weight: 4.5, opacity: 0.92 }
             : hasOsrmPath
-              ? { color: '#2563EB', weight: 4, opacity: 0.88, dashArray: '8, 6' }
-              : { color: '#DC2626', weight: 3.5, opacity: 0.78, dashArray: '4, 8' },
+              ? { color: '#0F766E', weight: 4, opacity: 0.88, dashArray: '8, 6' }
+              : { color: '#D97706', weight: 3.5, opacity: 0.78, dashArray: '4, 8' },
       );
       segmentLine.addTo(routeLayer);
 
@@ -359,8 +359,8 @@ export function useLiveRouteMap({
           colorMode === 'day_cluster'
             ? clusterColor
             : curr.legSource === 'osrm'
-              ? '#3B82F6'
-              : '#EF4444';
+              ? '#0F766E'
+              : '#D97706';
         const segIcon = L.divIcon({
           className: 'route-segment-pill',
           html: `

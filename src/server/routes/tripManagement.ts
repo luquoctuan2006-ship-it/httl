@@ -15,8 +15,12 @@ import {
 } from '../../utils/trip/tripRepository';
 import { TRIP_ID_PATTERN } from '../services/tripStore';
 import {
+  computeJoinCodeExpiresAt,
+  DEFAULT_JOIN_CODE_TTL_MINUTES,
   generateTripJoinCode,
   getMemberInitials,
+  isJoinCodeActive,
+  isJoinCodeExpired,
   isValidJoinCodeFormat,
   MAX_GUEST_COMPANIONS_PER_PASSENGER,
   normalizeJoinCode,
@@ -43,6 +47,7 @@ interface TripManagementRouteDependencies {
   loadUserTrips: (user: DecodedIdToken) => Promise<TripData[]>;
   getTripById: (tripId: string) => Promise<TripData | null>;
   findTripByJoinCode?: (joinCode: string) => Promise<TripData | null>;
+  autoLockExpiredJoinCode?: (trip: TripData) => Promise<TripData>;
   generateUniqueJoinCode?: () => Promise<string>;
   createTripDoc: (trip: TripData) => Promise<void>;
   deleteTripDoc: (tripId: string) => Promise<void>;
@@ -67,6 +72,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     loadUserTrips,
     getTripById,
     findTripByJoinCode,
+    autoLockExpiredJoinCode,
     generateUniqueJoinCode,
     createTripDoc,
     deleteTripDoc,
@@ -86,7 +92,19 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     const snap = await db.collection('trips').where('joinCode', '==', code).limit(5).get();
     if (snap.empty) return null;
     const candidates = snap.docs.filter((d) => d.id !== 'active').map((d) => normalizeTripData(d.data()));
-    return candidates.find((t) => t.joinCodeEnabled !== false) || candidates[0] || null;
+    return (
+      candidates.find((t) => isJoinCodeActive(t)) ||
+      candidates.find((t) => t.joinCodeEnabled !== false) ||
+      candidates[0] ||
+      null
+    );
+  }
+
+  async function lockExpiredTripCode(trip: TripData): Promise<TripData> {
+    if (autoLockExpiredJoinCode) {
+      return autoLockExpiredJoinCode(trip);
+    }
+    return trip.joinCodeEnabled === false ? trip : { ...trip, joinCodeEnabled: false };
   }
 
   async function allocateJoinCode(): Promise<string> {
@@ -174,10 +192,20 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       candidateCode && !(await resolveTripByJoinCode(candidateCode))
         ? candidateCode
         : await allocateJoinCode();
+    const rawExpiresInMinutes = (req.body as { expiresInMinutes?: unknown } | undefined)?.expiresInMinutes;
+    const initialExpiresAt =
+      req.body?.joinCodeExpiresAt === null || rawExpiresInMinutes === null
+        ? null
+        : typeof rawExpiresInMinutes === 'number' && Number.isFinite(rawExpiresInMinutes) && rawExpiresInMinutes > 0
+          ? computeJoinCodeExpiresAt(rawExpiresInMinutes)
+          : body.joinCodeExpiresAt && !isJoinCodeExpired(body.joinCodeExpiresAt)
+            ? body.joinCodeExpiresAt
+            : computeJoinCodeExpiresAt(DEFAULT_JOIN_CODE_TTL_MINUTES);
     const authoritative = computeAuthoritativeTripDerivedFields({
       ...body,
       joinCode,
       joinCodeEnabled: body.joinCodeEnabled !== false,
+      joinCodeExpiresAt: initialExpiresAt,
       participantUids: [],
     });
     const trip: TripData = {
@@ -185,6 +213,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       ownerId: req.authUser!.uid,
       joinCode,
       joinCodeEnabled: body.joinCodeEnabled !== false,
+      joinCodeExpiresAt: initialExpiresAt,
       version: 1,
     };
     delete trip.participantUids;
@@ -233,9 +262,18 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
           error: 'Không tìm thấy chuyến đi khớp với mã này.',
         });
       }
+      if (isJoinCodeExpired(matched)) {
+        await lockExpiredTripCode(matched);
+        return res.status(403).json({
+          success: false,
+          code: 'JOIN_CODE_EXPIRED',
+          error: 'Mã tham gia chuyến đi đã hết hạn và đã tự động khóa. Vui lòng liên hệ trưởng đoàn để nhận mã mới.',
+        });
+      }
       if (matched.joinCodeEnabled === false) {
         return res.status(403).json({
           success: false,
+          code: 'JOIN_CODE_DISABLED',
           error: 'Chủ chuyến đi đã tạm khóa tính năng tham gia bằng mã cho chuyến này.',
         });
       }
@@ -270,6 +308,16 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         if (!snap.exists) return { kind: 'not_found' as const };
         const latest = normalizeTripData(snap.data());
         if (latest.joinCode !== joinCode) return { kind: 'code_mismatch' as const };
+        if (isJoinCodeExpired(latest)) {
+          if (latest.joinCodeEnabled !== false) {
+            transaction.update(tripRef, {
+              joinCodeEnabled: false,
+              version: (latest.version || 0) + 1,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
+          return { kind: 'expired' as const };
+        }
         if (latest.joinCodeEnabled === false) return { kind: 'disabled' as const };
         if (latest.ownerId === user.uid) {
           return { kind: 'owner' as const, trip: latest };
@@ -353,8 +401,19 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       if (txResult.kind === 'not_found' || txResult.kind === 'code_mismatch') {
         return res.status(404).json({ success: false, error: 'Mã tham gia không khớp hoặc chuyến đi đã thay đổi mã.' });
       }
+      if (txResult.kind === 'expired') {
+        return res.status(403).json({
+          success: false,
+          code: 'JOIN_CODE_EXPIRED',
+          error: 'Mã tham gia chuyến đi đã hết hạn và đã tự động khóa.',
+        });
+      }
       if (txResult.kind === 'disabled') {
-        return res.status(403).json({ success: false, error: 'Chủ chuyến đi đã tạm khóa mã tham gia.' });
+        return res.status(403).json({
+          success: false,
+          code: 'JOIN_CODE_DISABLED',
+          error: 'Chủ chuyến đi đã tạm khóa mã tham gia.',
+        });
       }
       if (txResult.kind === 'full') {
         return res.status(400).json({ success: false, error: 'Đoàn đã đạt giới hạn tối đa 100 thành viên.' });
@@ -881,7 +940,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
   });
 
-  // Quản lý mã mời chuyến đi (Chỉ chủ chuyến / Admin): tạo, đổi mã mới hoặc bật/tắt mã
+  // Quản lý mã mời chuyến đi (Chỉ chủ chuyến / Admin): tạo, đổi mã mới, bật/tắt hoặc đặt thời hạn tự khóa
   app.post('/api/trips/:tripId/join-code', requireAuth, async (req: AuthenticatedRequest, res) => {
     const tripId = req.params.tripId;
     if (!isValidTripIdParam(tripId)) {
@@ -889,8 +948,16 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
 
     const action = req.body?.action;
-    if (action !== 'generate' && action !== 'rotate' && action !== 'toggle') {
+    if (action !== 'generate' && action !== 'rotate' && action !== 'toggle' && action !== 'set_expiry') {
       return res.status(400).json({ success: false, error: 'Thao tác mã tham gia không hợp lệ' });
+    }
+
+    const rawExpiresInMinutes = req.body?.expiresInMinutes;
+    const hasExplicitExpiry =
+      rawExpiresInMinutes === null ||
+      (typeof rawExpiresInMinutes === 'number' && Number.isFinite(rawExpiresInMinutes) && rawExpiresInMinutes > 0);
+    if (rawExpiresInMinutes !== undefined && !hasExplicitExpiry) {
+      return res.status(400).json({ success: false, error: 'Thời hạn mã tham gia không hợp lệ' });
     }
 
     try {
@@ -907,7 +974,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
           return { kind: 'forbidden' as const };
         }
 
-        if (action === 'toggle' && !latest.joinCode) {
+        if ((action === 'toggle' || action === 'set_expiry') && !latest.joinCode) {
           return { kind: 'missing_code' as const };
         }
 
@@ -915,15 +982,44 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
           action === 'rotate'
             ? freshCode
             : latest.joinCode || freshCode;
-        const nextEnabled =
-          action === 'toggle'
-            ? (requestedEnabled !== undefined ? requestedEnabled : latest.joinCodeEnabled === false)
-            : true;
-        const nextVersion = (latest.version || 0) + 1;
 
+        const nowMs = Date.now();
+        let nextEnabled: boolean;
+        let nextExpiresAt: string | null | undefined = latest.joinCodeExpiresAt;
+
+        if (action === 'generate' || action === 'rotate') {
+          nextEnabled = true;
+          nextExpiresAt = hasExplicitExpiry
+            ? computeJoinCodeExpiresAt(rawExpiresInMinutes as number | null, nowMs)
+            : computeJoinCodeExpiresAt(DEFAULT_JOIN_CODE_TTL_MINUTES, nowMs);
+        } else if (action === 'set_expiry') {
+          nextExpiresAt = computeJoinCodeExpiresAt(
+            hasExplicitExpiry ? (rawExpiresInMinutes as number | null) : DEFAULT_JOIN_CODE_TTL_MINUTES,
+            nowMs,
+          );
+          if (requestedEnabled !== undefined) {
+            nextEnabled = requestedEnabled;
+          } else {
+            nextEnabled = isJoinCodeExpired(latest, nowMs) ? true : latest.joinCodeEnabled !== false;
+          }
+        } else {
+          // action === 'toggle'
+          const currentlyActive = latest.joinCodeEnabled !== false && !isJoinCodeExpired(latest, nowMs);
+          nextEnabled = requestedEnabled !== undefined ? requestedEnabled : !currentlyActive;
+          if (nextEnabled) {
+            if (hasExplicitExpiry) {
+              nextExpiresAt = computeJoinCodeExpiresAt(rawExpiresInMinutes as number | null, nowMs);
+            } else if (isJoinCodeExpired(latest, nowMs)) {
+              nextExpiresAt = computeJoinCodeExpiresAt(DEFAULT_JOIN_CODE_TTL_MINUTES, nowMs);
+            }
+          }
+        }
+
+        const nextVersion = (latest.version || 0) + 1;
         transaction.update(tripRef, {
           joinCode: nextJoinCode,
           joinCodeEnabled: nextEnabled,
+          joinCodeExpiresAt: nextExpiresAt ?? null,
           version: nextVersion,
           updatedAt: FieldValue.serverTimestamp(),
         });
@@ -932,6 +1028,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
           ...latest,
           joinCode: nextJoinCode,
           joinCodeEnabled: nextEnabled,
+          joinCodeExpiresAt: nextExpiresAt ?? null,
           version: nextVersion,
         };
         return { kind: 'ok' as const, trip: updatedTrip };
@@ -951,6 +1048,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         success: true,
         joinCode: txResult.trip.joinCode,
         joinCodeEnabled: txResult.trip.joinCodeEnabled,
+        joinCodeExpiresAt: txResult.trip.joinCodeExpiresAt ?? null,
         version: txResult.trip.version,
         trip: txResult.trip,
       });

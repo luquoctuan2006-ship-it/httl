@@ -1,5 +1,5 @@
 import type { GuestTripData } from '../../types/travel';
-import { isValidJoinCodeFormat, normalizeJoinCode } from '../trip/tripJoinHelpers';
+import { isJoinCodeExpired, isValidJoinCodeFormat, normalizeJoinCode } from '../trip/tripJoinHelpers';
 
 export interface ActiveGuestSession {
   joinCode: string;
@@ -7,6 +7,7 @@ export interface ActiveGuestSession {
   trip: GuestTripData;
   enteredFromAccount?: boolean;
   cachedAt?: string;
+  lockedReason?: string;
 }
 
 const GUEST_SESSION_STORAGE_KEY = 'voyager_guest_session_v1';
@@ -62,6 +63,10 @@ export function loadStoredGuestSession(): StoredGuestSession | null {
       Array.isArray((parsed.trip as GuestTripData).days)
         ? (parsed.trip as GuestTripData)
         : undefined;
+    if (trip && isJoinCodeExpired(trip)) {
+      clearStoredGuestSession();
+      return null;
+    }
     const cachedAt = typeof parsed.cachedAt === 'string' ? parsed.cachedAt : undefined;
     return { joinCode, guestName, ...(trip ? { trip } : {}), ...(cachedAt ? { cachedAt } : {}) };
   } catch {

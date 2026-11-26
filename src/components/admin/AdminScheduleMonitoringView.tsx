@@ -224,65 +224,67 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-xs font-bold text-white shadow-2xl animate-fade-in">
-          <CheckCircle2 className="w-4 h-4" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-[#142423] border border-[#26403E] px-4 py-3 text-xs font-semibold text-white shadow-2xl animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-teal-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Header */}
-      <div className="rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl">
-        <div className="flex items-center gap-2">
-          <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-600/20 text-blue-300 border border-blue-500/40">
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
+        <div className="flex items-center gap-2 text-[11px] font-semibold">
+          <span className="uppercase tracking-wider text-teal-700">
             Giám sát Lịch trình Thực địa
           </span>
-          <span className="text-xs text-neutral-400 font-semibold">{activeTripsList.length} chuyến đang hoạt động</span>
+          <span className="text-zinc-300">·</span>
+          <span className="text-zinc-500 tabular-nums">{activeTripsList.length} chuyến đang hoạt động</span>
         </div>
-        <h2 className="mt-2 text-2xl font-black text-white">Quản lý & Kiểm tra Lịch trình Hoạt động</h2>
-        <p className="mt-1 text-xs text-neutral-400 max-w-2xl">
+        <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Quản lý &amp; Kiểm tra Lịch trình Hoạt động</h2>
+        <p className="mt-1 text-xs text-zinc-500 max-w-2xl">
           Phát hiện lịch trình có lỗi dữ liệu, xung đột giờ mở cửa địa điểm hoặc thời gian di chuyển bất khả thi, hỗ trợ người dùng khi có sự cố.
         </p>
       </div>
 
       {/* Danh sách các chuyến đang hoạt động */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-[#090B11] shadow-xl">
-        <div className="hidden md:grid grid-cols-12 gap-3 bg-neutral-900 px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-400 border-b border-neutral-800">
-          <span className="col-span-3">Mã & Tên Chuyến đi</span>
-          <span className="col-span-2">Chặng & Tiến độ</span>
-          <span className="col-span-3">Phương tiện & Nhân sự</span>
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
+        <div className="hidden md:grid grid-cols-12 gap-3 bg-zinc-50 px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
+          <span className="col-span-3">Mã &amp; Tên Chuyến đi</span>
+          <span className="col-span-2">Chặng &amp; Tiến độ</span>
+          <span className="col-span-3">Phương tiện &amp; Nhân sự</span>
           <span className="col-span-2 text-center">Trạng thái</span>
           <span className="col-span-2 text-right">Chi tiết</span>
         </div>
 
-        <div className="divide-y divide-neutral-800/70">
+        <div className="divide-y divide-zinc-100">
           {activeTripsList.map((t) => (
             <div
               key={t.id}
-              className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-neutral-900/60 transition text-xs"
+              className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-zinc-50/80 transition text-xs"
             >
               <div className="md:col-span-3">
-                <span className="font-mono text-blue-400 font-bold">{t.code}</span>
-                <strong className="text-white block text-sm mt-0.5">{t.name}</strong>
+                <span className="font-mono text-teal-700 font-bold">{t.code}</span>
+                <strong className="text-zinc-950 block text-sm mt-0.5">{t.name}</strong>
               </div>
 
               <div className="md:col-span-2">
-                <span className="text-neutral-300 font-bold block">{t.route}</span>
-                <span className="text-red-400 text-[11px]">{t.day}</span>
+                <span className="text-zinc-800 font-semibold block">{t.route}</span>
+                <span className="text-amber-700 text-[11px] font-medium tabular-nums">{t.day}</span>
               </div>
 
-              <div className="md:col-span-3 text-neutral-300 space-y-0.5">
-                <div>Xe: <strong className="text-white">{t.vehicle}</strong></div>
-                <div>Tài xế: <strong className="text-blue-300">{t.driver}</strong> | HDV: {t.guide}</div>
+              <div className="md:col-span-3 text-zinc-600 space-y-0.5">
+                <div>Xe: <strong className="text-zinc-900">{t.vehicle}</strong></div>
+                <div>Tài xế: <strong className="text-teal-700">{t.driver}</strong> · HDV: {t.guide}</div>
               </div>
 
               <div className="md:col-span-2 text-center">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold bg-neutral-900 text-blue-300 border border-blue-500/40">
-                  <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-teal-600" />
                   {t.status}
                 </span>
                 {t.issuesCount > 0 && (
-                  <span className="block text-[10px] text-red-400 font-bold mt-1">
-                    ⚠️ {t.issuesCount} cảnh báo cần xem
+                  <span className="inline-flex items-center justify-center gap-1 text-[10px] text-amber-700 font-semibold mt-1 w-full">
+                    <AlertTriangle className="w-3 h-3 shrink-0" />
+                    <span>{t.issuesCount} cảnh báo cần xem</span>
                   </span>
                 )}
               </div>
@@ -291,14 +293,14 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
                 <button
                   onClick={() => void handleOpenTripDetails(t.fullTrip)}
                   disabled={loadingTripId === t.id}
-                  className="px-3 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-blue-300 font-bold text-xs border border-neutral-700 transition disabled:opacity-50"
+                  className="h-8 px-3 rounded-lg bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs border border-zinc-200 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {loadingTripId === t.id ? 'Đang tải...' : 'Xem Lịch Trình'}
                 </button>
                 <button
                   onClick={() => void handleFlagSchedule(t.fullTrip, t.code)}
                   title="Gửi cảnh báo vào chuyến đi"
-                  className="p-1.5 rounded-xl bg-red-600/20 text-red-300 hover:bg-red-600/30 border border-red-500/40 transition"
+                  className="h-8 w-8 flex items-center justify-center rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition cursor-pointer shrink-0"
                 >
                   <Flag className="w-3.5 h-3.5" />
                 </button>
@@ -309,20 +311,20 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
       </div>
 
       {/* Phát hiện Lịch trình Có Xung đột / Bất khả thi */}
-      <div className="rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-          <h3 className="font-black text-white text-base flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-500" />
-            Phát hiện Sự cố Lịch trình & Xung đột Thời gian
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+          <h3 className="font-bold text-zinc-950 text-sm flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600" />
+            Phát hiện Sự cố Lịch trình &amp; Xung đột Thời gian
           </h3>
-          <span className="text-xs text-neutral-400">Động cơ Auto-Audit kích hoạt</span>
+          <span className="text-xs text-zinc-500">Động cơ Auto-Audit kích hoạt</span>
         </div>
 
         <div className="space-y-3">
           {scheduleIssues.length === 0 ? (
-            <div className="p-8 text-center text-neutral-400 text-xs rounded-xl bg-neutral-900/60 border border-neutral-800 flex flex-col items-center justify-center gap-2">
-              <CheckCircle2 className="w-8 h-8 text-blue-400" />
-              <strong className="text-white text-sm">Không phát hiện sự cố hay xung đột lịch trình</strong>
+            <div className="p-8 text-center text-zinc-500 text-xs rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col items-center justify-center gap-2">
+              <CheckCircle2 className="w-8 h-8 text-emerald-700" />
+              <strong className="text-zinc-950 text-sm">Không phát hiện sự cố hay xung đột lịch trình</strong>
               <span>
                 {(() => {
                   const summaryCount = combinedTrips.filter((t) => t.isSummary).length;
@@ -337,20 +339,20 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
             scheduleIssues.map((iss) => (
               <div
                 key={iss.id}
-                className="p-4 rounded-xl bg-neutral-900/70 border border-neutral-800 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3"
+                className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-xs flex flex-col md:flex-row md:items-center justify-between gap-3"
               >
                 <div className="space-y-1 max-w-2xl">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-red-950 text-red-300 border border-red-800">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                       {iss.type}
                     </span>
-                    <span className="font-mono text-blue-400 font-bold">{iss.tripCode}</span>
+                    <span className="font-mono text-teal-700 font-bold">{iss.tripCode}</span>
                   </div>
-                  <p className="text-neutral-300 leading-relaxed">{iss.description}</p>
+                  <p className="text-zinc-700 leading-relaxed">{iss.description}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-neutral-900 text-blue-300 border border-neutral-700">
+                  <span className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white text-zinc-700 border border-zinc-200">
                     {iss.status}
                   </span>
                   <button
@@ -360,9 +362,9 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
                         void handleOpenTripDetails(matchedTrip);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition"
+                    className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
                   >
-                    Xem & Xử Lý
+                    Xem &amp; Xử Lý
                   </button>
                 </div>
               </div>
@@ -373,16 +375,16 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
 
       {/* Modal: Xem Chi tiết Lịch Trình */}
       {selectedTripDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-fade-in">
-          <div className="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-3xl border border-neutral-700 bg-neutral-950 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-800 sticky top-0 bg-neutral-950 z-10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-4 text-zinc-900">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200 sticky top-0 bg-white z-10">
               <div>
-                <span className="font-mono text-xs font-bold text-blue-400">{selectedTripDetails.code}</span>
-                <h3 className="font-black text-white text-lg">{selectedTripDetails.title || (selectedTripDetails as any).name || 'Lịch trình tour'}</h3>
+                <span className="font-mono text-xs font-bold text-teal-700">{selectedTripDetails.code}</span>
+                <h3 className="font-bold text-zinc-950 text-lg">{selectedTripDetails.title || (selectedTripDetails as any).name || 'Lịch trình tour'}</h3>
               </div>
               <button
                 onClick={() => setSelectedTripDetails(null)}
-                className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -390,34 +392,34 @@ export const AdminScheduleMonitoringView: React.FC<AdminScheduleMonitoringProps>
 
             <div className="space-y-4 text-xs">
               {selectedTripDetails.days.map((day) => (
-                <div key={day.dayIndex} className="rounded-2xl border border-neutral-800 bg-neutral-900/60 p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-                    <strong className="text-white text-sm">
+                <div key={day.dayIndex} className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-3">
+                  <div className="flex items-center justify-between border-b border-zinc-200 pb-2">
+                    <strong className="text-zinc-950 text-sm">
                       {day.fullDate || `Ngày ${day.dayIndex}`} ({day.activities.length} hoạt động)
                     </strong>
-                    <span className="text-neutral-400 font-mono">{day.dispatcherNote || 'Lịch trình chuẩn'}</span>
+                    <span className="text-zinc-500 font-mono">{day.dispatcherNote || 'Lịch trình chuẩn'}</span>
                   </div>
 
                   <div className="space-y-2">
                     {day.activities.map((act) => (
                       <div
                         key={act.id}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-neutral-900 text-neutral-300 border border-neutral-800"
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-white text-zinc-700 border border-zinc-200 gap-2"
                       >
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-blue-400 font-bold tabular-nums">{act.timeStart} — {act.timeEnd}</span>
-                          <strong className="text-white">{act.title}</strong>
-                          <span className="text-neutral-400">({act.location})</span>
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <span className="font-mono text-teal-700 font-bold tabular-nums">{act.timeStart} — {act.timeEnd}</span>
+                          <strong className="text-zinc-950">{act.title}</strong>
+                          <span className="text-zinc-500">({act.location})</span>
                         </div>
-                        <div className="flex items-center gap-3">
-                          <span className="font-mono text-red-300 tabular-nums">
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono text-zinc-800 font-semibold tabular-nums">
                             {act.cost ? `${act.cost.toLocaleString('vi-VN')} ₫` : 'Miễn phí'}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
                               act.status === 'Đã xác nhận' || act.status === 'Hoàn tất'
-                                ? 'bg-blue-950 text-blue-300 border border-blue-800'
-                                : 'bg-red-950 text-red-300 border border-red-800'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
                             }`}
                           >
                             {act.status}

@@ -6,6 +6,7 @@ import {
   buildEditableAiPlan,
   changeCandidateOptionDayInPlan,
   computeAiPreviewMinLossCut,
+  computeCandidateSpatialProximity,
   computeEditablePlanRouteKm,
   evaluateAiPlanBudget,
   findMatchingCandidateActivity,
@@ -560,6 +561,55 @@ test('computeAiPreviewMinLossCut selects minimum-utility-loss subset when exceed
   assert.equal(manualTrip.waypoints.length, 9);
   assert.equal(manualTrip.waypoints[1].arrivalTime, '08:00');
 });
+
+test('computeCandidateSpatialProximity accurately classifies central, on_route, nearby, far, and unlocated places', () => {
+  const origin = { lat: 10.8231, lng: 106.6297 }; // TP.HCM
+  const dalatCenter = { lat: 11.9404, lng: 108.4583 }; // Đà Lạt center
+  const routePoints = [origin, dalatCenter];
+
+  // Near Đà Lạt center (Hồ Xuân Hương ~1.1 km from center)
+  const centralRes = computeCandidateSpatialProximity({
+    candidate: { coordinates: { lat: 11.9436, lng: 108.4426 }, onRoute: false },
+    routePoints,
+    centerPoint: dalatCenter,
+  });
+  assert.equal(centralRes.status, 'central');
+  assert.equal(centralRes.label, 'Trung tâm');
+
+  // Stop along TP.HCM -> Đà Lạt corridor (Bảo Lộc ~11.5473, 107.8077 is right along the segment, >40km from Dalat center)
+  const onRouteRes = computeCandidateSpatialProximity({
+    candidate: { coordinates: { lat: 11.5473, lng: 107.8077 }, onRoute: true },
+    routePoints,
+    centerPoint: dalatCenter,
+  });
+  assert.equal(onRouteRes.status, 'on_route');
+  assert.equal(onRouteRes.label, 'Tiện đường');
+
+  // Nearby Dalat (~11 km outside center, e.g., Cầu Đất)
+  const nearbyRes = computeCandidateSpatialProximity({
+    candidate: { coordinates: { lat: 11.835, lng: 108.535 }, onRoute: false },
+    routePoints,
+    centerPoint: dalatCenter,
+  });
+  assert.equal(nearbyRes.status, 'nearby');
+
+  // Far away (>30 km off route and center)
+  const farRes = computeCandidateSpatialProximity({
+    candidate: { coordinates: { lat: 12.2388, lng: 109.1967 }, onRoute: false },
+    routePoints,
+    centerPoint: dalatCenter,
+  });
+  assert.equal(farRes.status, 'far');
+
+  // Unlocated candidate without onRoute flag
+  const unlocatedRes = computeCandidateSpatialProximity({
+    candidate: { onRoute: false },
+    routePoints,
+    centerPoint: dalatCenter,
+  });
+  assert.equal(unlocatedRes.status, 'unlocated');
+});
+
 
 
 

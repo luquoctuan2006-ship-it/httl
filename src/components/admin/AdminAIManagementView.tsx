@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Sliders,
-  Sparkles,
-  CheckCircle2,
+  Activity,
   AlertTriangle,
-  RefreshCw,
+  Bot,
   Check,
+  CheckCircle2,
+  Compass,
   FileText,
-  Zap,
+  RefreshCw,
+  Sliders,
 } from 'lucide-react';
 import { TripData } from '../../types/travel';
 import { authenticatedFetch } from '../../api';
@@ -183,42 +184,43 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-xs font-bold text-white shadow-2xl animate-fade-in">
-          <CheckCircle2 className="w-4 h-4" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-[#142423] border border-[#26403E] px-4 py-3 text-xs font-semibold text-white shadow-2xl animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-teal-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-red-600/20 text-red-300 border border-red-500/40">
+          <div className="flex items-center gap-2 text-[11px] font-semibold">
+            <span className="uppercase tracking-wider text-teal-700">
               Trung tâm Điều khiển AI Gemini
             </span>
-            <span className="text-xs text-neutral-400 font-semibold">Gemini Dynamic Model Engine</span>
+            <span className="text-zinc-300">·</span>
+            <span className="text-zinc-500">Gemini Dynamic Model Engine</span>
           </div>
-          <h2 className="mt-2 text-2xl font-black text-white">Giám sát & Quản lý Hệ thống AI</h2>
-          <p className="mt-1 text-xs text-neutral-400 max-w-2xl">
+          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Giám sát &amp; Quản lý Hệ thống AI</h2>
+          <p className="mt-1 text-xs text-zinc-500 max-w-2xl">
             Lựa chọn mô hình AI đang chạy thực tế trên máy chủ (áp dụng trực tiếp cho người dùng), theo dõi thời gian phản hồi, kiểm soát tỷ lệ lỗi và tinh chỉnh System Prompt.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={handleTestAICall}
             disabled={isTesting}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 text-blue-300 font-bold text-xs transition active:scale-95 disabled:opacity-50"
+            className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 font-semibold text-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Zap className={`w-4 h-4 ${isTesting ? 'animate-bounce text-red-400' : 'text-blue-400'}`} />
+            <Activity className={`w-4 h-4 ${isTesting ? 'animate-pulse text-amber-600' : 'text-teal-700'}`} />
             <span>{isTesting ? 'Đang kiểm tra...' : 'Kiểm Tra Kết Nối AI (Ping)'}</span>
           </button>
           {onOpenAIPlanner && (
             <button
               onClick={onOpenAIPlanner}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-950/40 transition active:scale-95"
+              className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Sparkles className="w-4 h-4" />
+              <Compass className="w-4 h-4" />
               <span>Chạy AI Tạo Tour</span>
             </button>
           )}
@@ -230,21 +232,21 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         <div
           className={`p-4 rounded-2xl border text-xs flex items-center justify-between transition-all ${
             testResult.success
-              ? 'bg-blue-950/60 border-blue-500/40 text-blue-200'
-              : 'bg-red-950/60 border-red-500/40 text-red-200'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
           <div className="flex items-center gap-3">
-            {testResult.success ? <CheckCircle2 className="w-5 h-5 text-blue-400" /> : <AlertTriangle className="w-5 h-5 text-red-400" />}
+            {testResult.success ? <CheckCircle2 className="w-5 h-5 text-emerald-700" /> : <AlertTriangle className="w-5 h-5 text-rose-600" />}
             <div>
               <strong className="block font-bold">
                 {testResult.success ? 'Kết nối Gemini API thành công!' : 'Kết nối Gemini API gặp lỗi!'}
               </strong>
-              <span className="text-[11px] opacity-80">{testResult.message}</span>
+              <span className="text-[11px] opacity-85">{testResult.message}</span>
             </div>
           </div>
           <div className="text-right">
-            <span className="font-mono font-bold text-sm">{testResult.latency}</span>
+            <span className="font-mono font-bold text-sm tabular-nums">{testResult.latency}</span>
             <span className="block text-[10px] opacity-75">Model: {testResult.model}</span>
           </div>
         </div>
@@ -252,13 +254,13 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Khối Cấu hình Tham số AI (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
-            <h3 className="font-black text-white text-base flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-400" />
-              Cấu hình Model & Tham số Hoạt động
+        <div className="lg:col-span-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+            <h3 className="font-bold text-zinc-950 text-sm flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-teal-700" />
+              Cấu hình Model &amp; Tham số Hoạt động
             </h3>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-800">
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
               Active Server Core
             </span>
           </div>
@@ -266,13 +268,13 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
           <div className="space-y-4 text-xs">
             {/* Lựa chọn Model */}
             <div>
-              <label className="text-neutral-300 font-bold block mb-1">
+              <label className="text-zinc-700 font-semibold block mb-1">
                 Mô hình AI Đang Hoạt động (Model Version)
               </label>
               <select
                 value={modelChoice}
                 onChange={(e) => setModelChoice(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2.5 text-white font-mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full h-10 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 font-mono text-xs focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               >
                 {availableModels.map((modelOpt) => (
                   <option key={modelOpt.id} value={modelOpt.id}>
@@ -280,7 +282,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-neutral-400 mt-1">
+              <p className="text-[11px] text-zinc-500 mt-1">
                 Mô hình này sẽ được toàn bộ hệ thống (lập tour, tối ưu tuyến, tái lập khi mưa) gọi trực tiếp.
               </p>
             </div>
@@ -289,8 +291,8 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <div className="flex justify-between items-center mb-1">
-                  <label className="text-neutral-300 font-bold">Temperature</label>
-                  <span className="font-mono text-blue-400 font-bold">{temperature}</span>
+                  <label className="text-zinc-700 font-semibold">Temperature</label>
+                  <span className="font-mono text-teal-700 font-bold tabular-nums">{temperature}</span>
                 </div>
                 <input
                   type="range"
@@ -299,30 +301,30 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                   step="0.05"
                   value={temperature}
                   onChange={(e) => setTemperature(e.target.value)}
-                  className="w-full accent-blue-600"
+                  className="w-full accent-teal-700"
                 />
-                <span className="text-[10px] text-neutral-500 block">Thấp = Chính xác cao; Cao = Sáng tạo</span>
+                <span className="text-[10px] text-zinc-500 block">Thấp = Chính xác cao; Cao = Sáng tạo</span>
               </div>
 
               <div>
-                <label className="text-neutral-300 font-bold block mb-1">Max Output Tokens</label>
+                <label className="text-zinc-700 font-semibold block mb-1">Max Output Tokens</label>
                 <input
                   type="number"
                   value={maxTokens}
                   onChange={(e) => setMaxTokens(e.target.value)}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 font-mono tabular-nums focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 />
               </div>
             </div>
 
             {/* System Prompt */}
             <div>
-              <label className="text-neutral-300 font-bold block mb-1">System Prompt Định hướng AI</label>
+              <label className="text-zinc-700 font-semibold block mb-1">System Prompt Định hướng AI</label>
               <textarea
                 rows={4}
                 value={systemPrompt}
                 onChange={(e) => setSystemPrompt(e.target.value)}
-                className="w-full bg-neutral-900 border border-neutral-700 rounded-xl p-3 text-white text-xs leading-relaxed focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="w-full bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-zinc-900 text-xs leading-relaxed focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
               />
             </div>
 
@@ -330,7 +332,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
             <button
               onClick={handleSaveConfig}
               disabled={isSaving}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-red-600 hover:from-blue-500 hover:to-red-500 text-white font-bold text-xs shadow-lg shadow-blue-950/40 transition active:scale-95 disabled:opacity-50"
+              className="w-full h-10 flex items-center justify-center gap-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition disabled:opacity-50 cursor-pointer"
             >
               {isSaving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
               <span>{isSaving ? 'Đang lưu cấu hình...' : 'Lưu & Kích Hoạt Cấu Hình AI Trên Server'}</span>
@@ -339,36 +341,36 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         </div>
 
         {/* Khối Theo dõi Kết quả Lập lịch & Hiệu quả (7 cols) */}
-        <div className="lg:col-span-7 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-neutral-800 gap-2">
-            <h3 className="font-black text-white text-base flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-blue-400" />
+        <div className="lg:col-span-7 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-zinc-100 gap-2">
+            <h3 className="font-bold text-zinc-950 text-sm flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-teal-700" />
               Đánh giá Hiệu quả Lập lịch AI Thực tế
             </h3>
-            <span className="text-xs text-neutral-400">
-              Độ tin cậy TB: <strong className="text-blue-400 font-mono tabular-nums">{avgReliability}</strong> • Độ trễ TB: <strong className="text-red-400 font-mono tabular-nums">{avgLatencyStr}</strong>
+            <span className="text-xs text-zinc-500">
+              Độ tin cậy TB: <strong className="text-emerald-700 font-mono tabular-nums">{avgReliability}</strong> · Độ trễ TB: <strong className="text-amber-700 font-mono tabular-nums">{avgLatencyStr}</strong>
             </span>
           </div>
 
           {aiRequests.length === 0 ? (
-            <div className="py-8 px-4 text-center rounded-xl bg-neutral-900/60 border border-neutral-800 space-y-3">
-              <Sparkles className="w-8 h-8 text-blue-400 mx-auto opacity-80" />
-              <p className="text-neutral-200 text-sm font-bold">Chưa có nhật ký chạy AI nào từ máy chủ</p>
-              <p className="text-neutral-400 text-xs max-w-md mx-auto">
+            <div className="py-8 px-4 text-center rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
+              <Bot className="w-8 h-8 text-teal-700 mx-auto opacity-85" />
+              <p className="text-zinc-900 text-sm font-bold">Chưa có nhật ký chạy AI nào từ máy chủ</p>
+              <p className="text-zinc-500 text-xs max-w-md mx-auto">
                 Hệ thống sẽ tự động trích xuất các lượt chạy AI thực tế (tạo tour, tối ưu hành trình, ping kết nối) ngay khi có tác vụ phát sinh.
               </p>
               <div className="flex items-center justify-center gap-2 pt-1">
                 <button
                   onClick={handleTestAICall}
                   disabled={isTesting}
-                  className="px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold transition"
+                  className="h-9 px-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-semibold transition cursor-pointer"
                 >
                   {isTesting ? 'Đang ping...' : 'Kiểm tra Ping AI ngay'}
                 </button>
                 {onOpenAIPlanner && (
                   <button
                     onClick={onOpenAIPlanner}
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition"
+                    className="h-9 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer"
                   >
                     Tạo tour mới với AI
                   </button>
@@ -392,40 +394,40 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                   : isSuccess && (isAIApplied || Boolean(trip?.title));
 
                 return (
-                  <div key={req.id || idx} className="rounded-xl bg-neutral-900/80 p-4 border border-neutral-800 text-xs space-y-2">
+                  <div key={req.id || idx} className="rounded-xl bg-zinc-50 p-4 border border-zinc-200 text-xs space-y-2">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-blue-400 font-bold shrink-0">{req.id}</span>
-                        <strong className="text-white text-sm truncate" title={req.prompt}>
+                        <span className="font-mono text-teal-700 font-bold shrink-0">{req.id}</span>
+                        <strong className="text-zinc-950 text-sm truncate" title={req.prompt}>
                           {req.prompt || `Yêu cầu xử lý ${req.id}`}
                         </strong>
                       </div>
-                      <span className={`px-2 py-0.5 rounded-md font-bold text-[11px] shrink-0 border ${
+                      <span className={`px-2 py-0.5 rounded-md font-semibold text-[11px] shrink-0 border ${
                         isSuccess
-                          ? 'bg-blue-950 text-blue-300 border-blue-800'
-                          : 'bg-red-950 text-red-300 border-red-800'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
                       }`}>
                         Độ tin cậy: {confidence}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-lg bg-neutral-950 p-2 text-neutral-300 border border-neutral-800">
-                        Độ trễ phản hồi: <strong className="text-blue-400 font-mono">{req.latency || 'N/A'}</strong>
+                      <div className="rounded-lg bg-white p-2 text-zinc-600 border border-zinc-200">
+                        Độ trễ phản hồi: <strong className="text-teal-700 font-mono tabular-nums">{req.latency || 'N/A'}</strong>
                       </div>
-                      <div className="rounded-lg bg-neutral-950 p-2 text-neutral-300 border border-neutral-800 truncate">
-                        Mô hình: <strong className="text-red-300 font-mono">{req.model || modelChoice}</strong>
+                      <div className="rounded-lg bg-white p-2 text-zinc-600 border border-zinc-200 truncate">
+                        Mô hình: <strong className="text-zinc-900 font-mono">{req.model || modelChoice}</strong>
                       </div>
-                      <div className="rounded-lg bg-neutral-950 p-2 text-neutral-300 border border-neutral-800">
-                        Tình trạng: <strong className={applied ? 'text-blue-400' : 'text-neutral-400'}>
+                      <div className="rounded-lg bg-white p-2 text-zinc-600 border border-zinc-200">
+                        Tình trạng: <strong className={applied ? 'text-emerald-700' : 'text-zinc-500'}>
                           {applied ? 'Đã áp dụng vào tour' : 'Sẵn sàng điều phối'}
                         </strong>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-neutral-400 pt-1 border-t border-neutral-800/80">
-                      <span>Người thực hiện: <strong className="text-neutral-300">{req.user || 'Hệ thống'}</strong></span>
-                      <span className="font-mono text-[10px] text-neutral-500">{req.time}</span>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-500 pt-1 border-t border-zinc-200/80">
+                      <span>Người thực hiện: <strong className="text-zinc-800">{req.user || 'Hệ thống'}</strong></span>
+                      <span className="font-mono text-[10px] text-zinc-400">{req.time}</span>
                     </div>
                   </div>
                 );
@@ -438,41 +440,41 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
       {/* Nhật ký Yêu cầu AI & Theo dõi Lỗi */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Requests Log (8 cols) */}
-        <div className="lg:col-span-8 overflow-hidden rounded-2xl border border-neutral-800 bg-[#090B11] shadow-xl">
-          <div className="bg-neutral-900/90 px-6 py-3.5 border-b border-neutral-800 flex justify-between items-center text-xs">
+        <div className="lg:col-span-8 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
+          <div className="bg-zinc-50 px-6 py-3.5 border-b border-zinc-200 flex justify-between items-center text-xs">
             <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-blue-400" />
-              <strong className="text-white font-bold uppercase tracking-wider">Nhật ký Yêu cầu AI Thực tế (Requests Log)</strong>
+              <FileText className="w-4 h-4 text-teal-700" />
+              <strong className="text-zinc-950 font-bold uppercase tracking-wider">Nhật ký Yêu cầu AI Thực tế (Requests Log)</strong>
             </div>
             <button
               onClick={fetchAIConfig}
-              className="text-neutral-400 hover:text-white flex items-center gap-1"
+              className="text-zinc-500 hover:text-zinc-950 flex items-center gap-1 font-semibold cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" /> Làm mới
             </button>
           </div>
-          <div className="divide-y divide-neutral-800/70 text-xs">
+          <div className="divide-y divide-zinc-100 text-xs">
             {aiRequests.length === 0 ? (
-              <div className="p-6 text-center text-neutral-400">Chưa có lịch sử gọi AI nào trên máy chủ.</div>
+              <div className="p-6 text-center text-zinc-500">Chưa có lịch sử gọi AI nào trên máy chủ.</div>
             ) : (
               aiRequests.map((req) => (
-                <div key={req.id} className="p-4 flex items-center justify-between hover:bg-neutral-900/50">
+                <div key={req.id} className="p-4 flex items-center justify-between hover:bg-zinc-50/80 transition">
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-blue-400 font-bold">{req.id}</span>
-                      <strong className="text-white">{req.user}</strong>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-neutral-800 text-red-300 border border-neutral-700">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono text-teal-700 font-bold">{req.id}</span>
+                      <strong className="text-zinc-950">{req.user}</strong>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-zinc-100 text-zinc-700 border border-zinc-200">
                         {req.model || modelChoice}
                       </span>
-                      <span className="text-[10px] text-neutral-500 font-mono">{req.time}</span>
+                      <span className="text-[10px] text-zinc-400 font-mono">{req.time}</span>
                     </div>
-                    <p className="text-neutral-300 mt-1 line-clamp-1">{req.prompt}</p>
+                    <p className="text-zinc-600 mt-1 line-clamp-1">{req.prompt}</p>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-950 text-blue-300 border border-blue-800">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       {req.status}
                     </span>
-                    <span className="block text-[10px] text-neutral-400 font-mono mt-0.5">{req.latency}</span>
+                    <span className="block text-[10px] text-zinc-500 font-mono mt-0.5 tabular-nums">{req.latency}</span>
                   </div>
                 </div>
               ))
@@ -481,27 +483,27 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         </div>
 
         {/* Error Monitor (4 cols) */}
-        <div className="lg:col-span-4 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl space-y-3">
-          <h4 className="font-bold text-xs uppercase tracking-wider text-red-400 flex items-center gap-2">
+        <div className="lg:col-span-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-3">
+          <h4 className="font-bold text-xs uppercase tracking-wider text-rose-700 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4" />
-            Giám sát Lỗi API & Hạn mức
+            Giám sát Lỗi API &amp; Hạn mức
           </h4>
-          <p className="text-[11px] text-neutral-400">Theo dõi các lỗi timeout hoặc phân tích JSON để khắc phục kịp thời.</p>
+          <p className="text-[11px] text-zinc-500">Theo dõi các lỗi timeout hoặc phân tích JSON để khắc phục kịp thời.</p>
 
           <div className="space-y-2 text-xs">
             {aiErrors.length === 0 ? (
-              <div className="p-4 rounded-xl bg-neutral-900/60 border border-neutral-800 text-neutral-400 text-center">
+              <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 text-center">
                 Chưa ghi nhận lỗi AI nào.
               </div>
             ) : (
               aiErrors.map((err) => (
-                <div key={err.id || err.code} className="p-3 rounded-xl bg-neutral-900/80 border border-red-900/50 text-neutral-300 space-y-1">
+                <div key={err.id || err.code} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-zinc-800 space-y-1">
                   <div className="flex justify-between items-center">
-                    <strong className="font-mono text-red-400">{err.code}</strong>
-                    <span className="text-[10px] text-neutral-500">{err.time}</span>
+                    <strong className="font-mono text-rose-700">{err.code}</strong>
+                    <span className="text-[10px] text-zinc-500">{err.time}</span>
                   </div>
-                  <p className="text-[11px] text-neutral-400">{err.detail}</p>
-                  <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-neutral-800 text-blue-300 border border-neutral-700">
+                  <p className="text-[11px] text-zinc-600">{err.detail}</p>
+                  <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white text-teal-700 border border-teal-200">
                     Đã tự động khắc phục
                   </span>
                 </div>

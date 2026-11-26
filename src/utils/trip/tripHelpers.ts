@@ -38,6 +38,7 @@ export function cloneTripForTemplate(source: TripData, ownerUid?: string): TripD
     ...(ownerUid ? { ownerId: ownerUid } : {}),
     joinCode: undefined,
     joinCodeEnabled: true,
+    joinCodeExpiresAt: undefined,
     participantUids: [],
     code: baseCode.slice(0, 32),
     title: `${source.title} (Bản sao)`,

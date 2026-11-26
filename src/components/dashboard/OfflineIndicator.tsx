@@ -21,17 +21,17 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className={`px-4 py-2.5 rounded-2xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${
+      className={`px-4 py-2.5 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${
         !isOnline
-          ? 'bg-neutral-950 text-red-100 border-red-600/50 shadow-md'
-          : 'bg-blue-50 text-blue-950 border-blue-200'
+          ? 'bg-amber-50 text-amber-950 border-amber-200'
+          : 'bg-teal-50 text-teal-950 border-teal-200'
       }`}
     >
       <div className="flex items-center gap-2">
         {!isOnline ? (
-          <WifiOff className="w-4 h-4 text-red-500 shrink-0" />
+          <WifiOff className="w-4 h-4 text-amber-700 shrink-0" />
         ) : (
-          <Cloud className="w-4 h-4 text-blue-600 shrink-0" />
+          <Cloud className="w-4 h-4 text-teal-700 shrink-0" />
         )}
         <span>
           {!isOnline
@@ -46,7 +46,7 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
         <button
           type="button"
           onClick={onRetrySync}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition cursor-pointer"
+          className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold transition cursor-pointer whitespace-nowrap"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Đồng bộ ngay</span>

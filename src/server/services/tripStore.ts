@@ -2,7 +2,13 @@ import type { DecodedIdToken } from 'firebase-admin/auth';
 import { FieldValue, type Firestore, type Query, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { normalizeTripData, normalizeTripSummary } from '../../utils/trip/normalizeTripData';
 import type { TripData } from '../../types/travel';
-import { generateTripJoinCode, isValidJoinCodeFormat, normalizeJoinCode } from '../../utils/trip/tripJoinHelpers';
+import {
+  generateTripJoinCode,
+  isJoinCodeActive,
+  isJoinCodeExpired,
+  isValidJoinCodeFormat,
+  normalizeJoinCode,
+} from '../../utils/trip/tripJoinHelpers';
 import { isAdminUser } from '../../utils/trip/tripRepository';
 
 export const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
@@ -12,6 +18,7 @@ const TRIP_SUMMARY_FIELDS = [
   'ownerId',
   'joinCode',
   'joinCodeEnabled',
+  'joinCodeExpiresAt',
   'participantUids',
   'code',
   'title',
@@ -60,7 +67,43 @@ export function createTripStore(requireFirestore: () => Firestore) {
     const candidates = snap.docs
       .filter((d) => d.id !== 'active')
       .map((d) => normalizeTripData(d.data()));
-    return candidates.find((t) => t.joinCodeEnabled !== false) || candidates[0] || null;
+    return (
+      candidates.find((t) => isJoinCodeActive(t)) ||
+      candidates.find((t) => t.joinCodeEnabled !== false) ||
+      candidates[0] ||
+      null
+    );
+  }
+
+  async function autoLockExpiredJoinCode(trip: TripData): Promise<TripData> {
+    if (!trip.id || trip.joinCodeEnabled === false || !isJoinCodeExpired(trip)) {
+      return trip;
+    }
+    const db = requireFirestore();
+    const tripRef = db.collection('trips').doc(trip.id);
+    try {
+      return await db.runTransaction(async (transaction) => {
+        const snap = await transaction.get(tripRef);
+        if (!snap.exists) return trip;
+        const latest = normalizeTripData(snap.data());
+        if (latest.joinCodeEnabled === false || !isJoinCodeExpired(latest)) {
+          return latest;
+        }
+        const nextVersion = (latest.version || 0) + 1;
+        transaction.update(tripRef, {
+          joinCodeEnabled: false,
+          version: nextVersion,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        return {
+          ...latest,
+          joinCodeEnabled: false,
+          version: nextVersion,
+        };
+      });
+    } catch {
+      return { ...trip, joinCodeEnabled: false };
+    }
   }
 
   async function generateUniqueJoinCode(): Promise<string> {
@@ -176,6 +219,7 @@ export function createTripStore(requireFirestore: () => Firestore) {
   return {
     getTripById,
     findTripByJoinCode,
+    autoLockExpiredJoinCode,
     generateUniqueJoinCode,
     listTripsForUser,
     createTripDoc,

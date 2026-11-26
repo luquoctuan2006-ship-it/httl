@@ -4,7 +4,7 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Calendar, MapPin, Sparkles, Edit2, Trash2, AlertTriangle, Copy, ArrowUpDown, Filter, KeyRound } from 'lucide-react';
+import { Calendar, MapPin, Plus, Edit2, Trash2, AlertTriangle, Copy, ArrowUpDown, Filter, KeyRound } from 'lucide-react';
 import { TripData } from '../../types/travel';
 import { isUserTripOwnerOrAdmin } from '../../utils/trip/tripJoinHelpers';
 
@@ -109,8 +109,8 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h2 className={`text-xl font-black ${isAdmin ? 'text-white' : 'text-neutral-950'}`}>Danh sách Chuyến đi</h2>
-          <p className={`text-xs font-medium ${isAdmin ? 'text-neutral-400' : 'text-neutral-500'}`}>
+          <h2 className="text-xl font-bold text-zinc-950">Danh sách Chuyến đi</h2>
+          <p className="text-xs font-medium text-zinc-500 mt-0.5 tabular-nums">
             {trips.length} chuyến đi đang lưu trong hệ thống · Quản lý, lọc, nhân bản làm mẫu và sắp xếp lịch trình
           </p>
         </div>
@@ -120,17 +120,18 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenJoinModal}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white hover:bg-neutral-50 text-neutral-900 border border-neutral-300 hover:border-blue-500 text-xs font-bold rounded-xl transition active:scale-95 cursor-pointer"
+                className="h-9 flex items-center gap-2 px-3.5 bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 hover:border-teal-600 text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
               >
-                <KeyRound className="w-4 h-4 text-blue-600" />
+                <KeyRound className="w-4 h-4 text-teal-700" />
                 <span>Tham gia bằng mã</span>
               </button>
             )}
             <button
+              type="button"
               onClick={onOpenCreateModal}
-              className="flex items-center gap-2 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-xl shadow-md shadow-red-900/20 transition active:scale-95 cursor-pointer"
+              className="h-9 flex items-center gap-2 px-4 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4" />
+              <Plus className="w-4 h-4" />
               <span>{isAdmin ? 'Tạo tour tự động' : 'Tạo tour mới'}</span>
             </button>
           </div>
@@ -138,9 +139,9 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       </div>
 
       {/* Bộ lọc trạng thái & Sắp xếp */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-neutral-200 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-zinc-200">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold text-neutral-400 flex items-center gap-1 mr-1">
+          <span className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1 mr-1">
             <Filter className="w-3.5 h-3.5" />
             Trạng thái:
           </span>
@@ -156,14 +157,14 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => setStatusFilter(item.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
                 statusFilter === item.id
                   ? item.id === 'Đang vận hành'
-                    ? 'bg-red-600 text-white shadow-xs'
+                    ? 'bg-amber-600 text-white'
                     : item.id === 'Hoàn thành'
-                      ? 'bg-neutral-950 text-white shadow-xs'
-                      : 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                      ? 'bg-[#142423] text-white'
+                      : 'bg-teal-700 text-white'
+                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
               }`}
             >
               {item.label} ({statusCounts[item.id]})
@@ -172,12 +173,12 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <ArrowUpDown className="w-3.5 h-3.5 text-neutral-400" />
-          <label className="font-semibold text-neutral-500">Sắp xếp:</label>
+          <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
+          <label className="font-semibold text-zinc-500">Sắp xếp:</label>
           <select
             value={effectiveSortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="px-2.5 py-1.5 rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-800 font-bold outline-none focus:border-blue-600"
+            className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-800 font-semibold outline-none focus:border-teal-700 cursor-pointer"
           >
             <option value="recent">Mới cập nhật</option>
             <option value="title_asc">Tên tour (A → Z)</option>
@@ -188,13 +189,13 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       </div>
 
       {normalizedQuery && (
-        <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl flex items-center justify-between text-xs text-blue-950">
+        <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between text-xs text-teal-950">
           <span>Tìm kiếm chuyến đi theo: <strong>&quot;{searchQuery}&quot;</strong> ({filteredTrips.length} kết quả)</span>
           {onClearSearch && (
             <button
               type="button"
               onClick={onClearSearch}
-              className="font-bold text-blue-700 hover:underline cursor-pointer"
+              className="font-semibold text-teal-700 hover:underline cursor-pointer"
             >
               Xóa bộ lọc
             </button>
@@ -214,29 +215,29 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               onClick={() => onSelectTrip(trip)}
               className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group relative ${
                 isCurrent
-                  ? 'bg-white border-2 border-blue-600 shadow-md ring-4 ring-blue-600/10'
-                  : 'bg-white border-neutral-200 hover:border-blue-400 shadow-2xs hover:shadow-sm'
+                  ? 'bg-white border-2 border-teal-700 ring-4 ring-teal-700/10'
+                  : 'bg-white border-zinc-200 hover:border-teal-500'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-2 gap-2">
                   <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <span className="font-mono font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                    <span className="font-mono font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
                       {trip.code}
                     </span>
                     <span
-                      className={`text-[11px] font-bold ${
+                      className={`text-[11px] font-semibold ${
                         trip.status === 'Đang vận hành'
-                          ? 'text-red-600'
+                          ? 'text-amber-700'
                           : trip.status === 'Hoàn thành'
-                            ? 'text-neutral-900'
-                            : 'text-blue-700'
+                            ? 'text-emerald-700'
+                            : 'text-teal-700'
                       }`}
                     >
                       · {trip.status}
                     </span>
                     {!isOwnerOrAdmin && (
-                      <span className="text-[11px] font-bold text-neutral-600">
+                      <span className="text-[11px] font-medium text-zinc-500">
                         · Hành khách
                       </span>
                     )}
@@ -253,7 +254,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                             e.stopPropagation();
                             onCloneTrip(trip);
                           }}
-                          className="p-1.5 text-neutral-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-zinc-500 hover:text-teal-800 hover:bg-teal-50 rounded-lg transition cursor-pointer"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -266,7 +267,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                             e.stopPropagation();
                             onEditTrip(trip);
                           }}
-                          className="p-1.5 text-neutral-500 hover:text-neutral-950 hover:bg-neutral-100 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
@@ -279,7 +280,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                             e.stopPropagation();
                             setTripToDelete(trip);
                           }}
-                          className="p-1.5 text-neutral-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition cursor-pointer"
+                          className="p-1.5 text-zinc-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -288,21 +289,21 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                   )}
                 </div>
 
-                <h3 className="text-base font-extrabold text-neutral-950 mb-1 group-hover:text-blue-700 transition">
+                <h3 className="text-base font-bold text-zinc-950 mb-1 group-hover:text-teal-800 transition">
                   {trip.title}
                 </h3>
-                <div className="text-xs text-neutral-500 font-medium flex items-center gap-1.5 mb-3">
-                  <MapPin className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                <div className="text-xs text-zinc-500 font-medium flex items-center gap-1.5 mb-3">
+                  <MapPin className="w-3.5 h-3.5 text-teal-700 shrink-0" />
                   <span className="truncate">{route || 'Chưa cập nhật tuyến đường'}</span>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-500 tabular-nums">
+              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500 tabular-nums">
                 <span className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                  <Calendar className="w-3.5 h-3.5 text-teal-700" />
                   {trip.dates || `${trip.totalDays} ngày`}
                 </span>
-                <span className="font-bold text-neutral-900">
+                <span className="font-semibold text-zinc-900">
                   {isOwnerOrAdmin ? `${budget} · ` : ''}{trip.membersTotal} khách
                 </span>
               </div>
@@ -311,8 +312,8 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
         })}
 
         {filteredTrips.length === 0 && (
-          <div className="col-span-full rounded-2xl border border-dashed border-neutral-300 bg-white p-8 text-center space-y-3">
-            <p className="text-sm text-neutral-500 font-medium">
+          <div className="col-span-full rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center space-y-3">
+            <p className="text-sm text-zinc-500 font-medium">
               {trips.length === 0
                 ? 'Bạn chưa có chuyến đi nào. Hãy tạo chuyến đi đầu tiên hoặc nhập mã tham gia để vào đoàn!'
                 : 'Không có chuyến đi nào khớp với bộ lọc hiện tại.'}
@@ -323,18 +324,18 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenJoinModal}
-                    className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-neutral-300 hover:border-blue-500 text-neutral-900 text-xs font-bold rounded-xl transition cursor-pointer"
+                    className="h-9 inline-flex items-center gap-2 px-4 bg-white border border-zinc-200 hover:border-teal-600 text-zinc-800 text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
                   >
-                    <KeyRound className="w-4 h-4 text-blue-600" />
+                    <KeyRound className="w-4 h-4 text-teal-700" />
                     <span>Tham gia bằng mã</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onOpenCreateModal}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition cursor-pointer"
+                  className="h-9 inline-flex items-center gap-2 px-4 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Plus className="w-4 h-4" />
                   <span>Tạo chuyến đi đầu tiên</span>
                 </button>
               </div>
@@ -345,27 +346,27 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
 
       {/* Delete Confirmation Modal */}
       {tripToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="bg-white text-neutral-900 rounded-3xl max-w-md w-full border border-neutral-200 p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
-            <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mb-4">
-              <AlertTriangle className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="bg-white text-zinc-900 rounded-2xl max-w-md w-full border border-zinc-200 p-6 shadow-2xl">
+            <div className="w-11 h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mb-4">
+              <AlertTriangle className="w-5 h-5" />
             </div>
-            <h3 className="text-lg font-black text-neutral-950">Xác nhận xóa chuyến đi?</h3>
-            <p className="text-xs text-neutral-600 mt-2 leading-relaxed">
+            <h3 className="text-base font-bold text-zinc-950">Xác nhận xóa chuyến đi?</h3>
+            <p className="text-xs text-zinc-600 mt-2 leading-relaxed">
               Bạn có chắc chắn muốn xóa chuyến đi <strong>&quot;{tripToDelete.title}&quot;</strong> (Mã: {tripToDelete.code})? Hành động này sẽ xóa toàn bộ lịch trình, thành viên và cảnh báo của chuyến đi này và không thể hoàn tác.
             </p>
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setTripToDelete(null)}
-                className="px-4 py-2 text-xs font-bold text-neutral-700 hover:text-neutral-950 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={confirmDelete}
-                className="px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-xl shadow-md shadow-red-900/20 transition cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition cursor-pointer"
               >
                 Xác nhận xóa
               </button>

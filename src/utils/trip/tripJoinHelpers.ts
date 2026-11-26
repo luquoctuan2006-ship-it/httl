@@ -5,6 +5,18 @@ const JOIN_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const STAFF_ROLES: ReadonlySet<string> = new Set(['Trưởng đoàn', 'Hướng dẫn viên', 'Tài xế']);
 export const MEMBER_ROLES = ['Khách du lịch', 'Khách VIP', 'Trưởng đoàn', 'Hướng dẫn viên', 'Tài xế'] as const;
 export const MAX_GUEST_COMPANIONS_PER_PASSENGER = 10;
+export const DEFAULT_JOIN_CODE_TTL_MINUTES = 1440; // 24 giờ mặc định
+export const MAX_JOIN_CODE_TTL_MINUTES = 43200; // Tối đa 30 ngày
+
+export const JOIN_CODE_EXPIRY_PRESETS: ReadonlyArray<{ label: string; minutes: number | null }> = [
+  { label: '15 phút', minutes: 15 },
+  { label: '1 giờ', minutes: 60 },
+  { label: '6 giờ', minutes: 360 },
+  { label: '24 giờ', minutes: 1440 },
+  { label: '3 ngày', minutes: 4320 },
+  { label: '7 ngày', minutes: 10080 },
+  { label: 'Không giới hạn', minutes: null },
+];
 
 export function isStaffRole(role: string | undefined | null): boolean {
   return Boolean(role && STAFF_ROLES.has(role));
@@ -44,6 +56,81 @@ export function generateTripJoinCode(length = 6): string {
     out += JOIN_CODE_CHARS[randomValues[i] % JOIN_CODE_CHARS.length];
   }
   return out;
+}
+
+export function normalizeJoinCodeExpiresAt(raw: unknown): string | null | undefined {
+  if (raw === null) return null;
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 64);
+  if (!trimmed) return undefined;
+  const ms = Date.parse(trimmed);
+  if (!Number.isFinite(ms)) return undefined;
+  return new Date(ms).toISOString();
+}
+
+export function computeJoinCodeExpiresAt(
+  ttlMinutes: number | null | undefined,
+  nowMs = Date.now(),
+): string | null {
+  if (ttlMinutes === null) return null;
+  const minutes =
+    typeof ttlMinutes === 'number' && Number.isFinite(ttlMinutes) && ttlMinutes > 0
+      ? Math.min(MAX_JOIN_CODE_TTL_MINUTES, Math.max(1, Math.round(ttlMinutes)))
+      : DEFAULT_JOIN_CODE_TTL_MINUTES;
+  return new Date(nowMs + minutes * 60_000).toISOString();
+}
+
+export function isJoinCodeExpired(
+  tripOrExpiry:
+    | Pick<TripData, 'joinCodeExpiresAt'>
+    | Pick<GuestTripData, 'joinCodeExpiresAt'>
+    | string
+    | null
+    | undefined,
+  nowMs = Date.now(),
+): boolean {
+  const raw =
+    typeof tripOrExpiry === 'string' || tripOrExpiry == null
+      ? tripOrExpiry
+      : tripOrExpiry.joinCodeExpiresAt;
+  if (!raw) return false;
+  const expiresMs = Date.parse(raw);
+  if (!Number.isFinite(expiresMs)) return false;
+  return nowMs >= expiresMs;
+}
+
+export function isJoinCodeActive(
+  trip: Pick<TripData, 'joinCode' | 'joinCodeEnabled' | 'joinCodeExpiresAt'> | null | undefined,
+  nowMs = Date.now(),
+): boolean {
+  return Boolean(trip?.joinCode && trip.joinCodeEnabled !== false && !isJoinCodeExpired(trip, nowMs));
+}
+
+export function formatJoinCodeRemaining(
+  expiresAt: string | null | undefined,
+  nowMs = Date.now(),
+): string {
+  if (!expiresAt) return 'Không giới hạn';
+  const expiresMs = Date.parse(expiresAt);
+  if (!Number.isFinite(expiresMs)) return 'Không giới hạn';
+  const diffMs = expiresMs - nowMs;
+  if (diffMs <= 0) return 'Đã hết hạn';
+
+  const totalSeconds = Math.ceil(diffMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  if (days > 0) {
+    return hours > 0 ? `Còn ${days} ngày ${hours} giờ` : `Còn ${days} ngày`;
+  }
+  if (hours > 0) {
+    return minutes > 0 ? `Còn ${hours} giờ ${minutes} phút` : `Còn ${hours} giờ`;
+  }
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  return `Còn ${mm}:${ss}`;
 }
 
 export function getMemberInitials(name: string): string {
@@ -112,6 +199,7 @@ export function sanitizeTripForGuest(trip: TripData): GuestTripData {
   return {
     id: trip.id,
     joinCode: trip.joinCode || '',
+    ...(trip.joinCodeExpiresAt !== undefined ? { joinCodeExpiresAt: trip.joinCodeExpiresAt } : {}),
     code: trip.code,
     title: trip.title,
     status: trip.status,
@@ -151,7 +239,8 @@ export function guestTripToReadOnlyTripData(guestTrip: GuestTripData): TripData 
   return {
     id: guestTrip.id,
     joinCode: guestTrip.joinCode,
-    joinCodeEnabled: true,
+    joinCodeEnabled: !isJoinCodeExpired(guestTrip),
+    ...(guestTrip.joinCodeExpiresAt !== undefined ? { joinCodeExpiresAt: guestTrip.joinCodeExpiresAt } : {}),
     code: guestTrip.code,
     title: guestTrip.title,
     status: guestTrip.status,

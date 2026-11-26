@@ -2,10 +2,279 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Toàn bộ dữ liệu được quản lý và bảo vệ thông qua backend API (Firebase Admin SDK).
-    // Client SDK trực tiếp bị chặn hoàn toàn để loại bỏ nguy cơ bị lộ dữ liệu hoặc ghi đè trái phép.
+    // Default-deny global safety net
     match /{document=**} {
       allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'luquoctuan2006@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidMemberSyncItem(item) {
+      return item is map &&
+        item.keys().hasAll(['id', 'name', 'avatar', 'role', 'status']) &&
+        item.keys().hasOnly([
+          'id',
+          'name',
+          'avatar',
+          'role',
+          'status',
+          'attendanceStatus',
+          'specialPreference',
+          'uid',
+          'memberType',
+          'invitedByUid',
+          'invitedByName'
+        ]) &&
+        item.id is string && item.id.size() >= 1 && item.id.size() <= 128 &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 120 &&
+        item.avatar is string && item.avatar.size() <= 16 &&
+        item.role is string && item.role.size() >= 1 && item.role.size() <= 64 &&
+        item.status in ['online', 'busy', 'offline'] &&
+        (!('attendanceStatus' in item) || item.attendanceStatus in ['Có mặt', 'Vắng mặt', 'Chưa điểm danh']) &&
+        (!('specialPreference' in item) || (item.specialPreference is string && item.specialPreference.size() <= 300)) &&
+        (!('uid' in item) || isValidId(item.uid)) &&
+        (!('memberType' in item) || item.memberType in ['account', 'guest', 'manual']) &&
+        (!('invitedByUid' in item) || isValidId(item.invitedByUid)) &&
+        (!('invitedByName' in item) || (item.invitedByName is string && item.invitedByName.size() <= 120));
+    }
+
+    function isValidTripMemberSync(data, tripId) {
+      return data.keys().hasAll([
+          'tripId',
+          'ownerId',
+          'participantUids',
+          'members',
+          'membersTotal',
+          'membersOnline',
+          'membersStatus',
+          'joinCodeEnabled',
+          'version',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tripId',
+          'ownerId',
+          'participantUids',
+          'members',
+          'membersTotal',
+          'membersOnline',
+          'membersStatus',
+          'joinCode',
+          'joinCodeEnabled',
+          'joinCodeExpiresAt',
+          'version',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        data.tripId == tripId &&
+        isValidId(data.tripId) &&
+        isValidId(data.ownerId) &&
+        data.participantUids is list &&
+        data.participantUids.size() <= 100 &&
+        (data.participantUids.size() == 0 || isValidId(data.participantUids[0])) &&
+        data.members is list &&
+        data.members.size() <= 100 &&
+        (data.members.size() == 0 || isValidMemberSyncItem(data.members[0])) &&
+        data.membersTotal is int && data.membersTotal >= 0 && data.membersTotal <= 100 &&
+        data.membersOnline is int && data.membersOnline >= 0 && data.membersOnline <= 100 &&
+        data.membersStatus is string && data.membersStatus.size() <= 80 &&
+        (!('joinCode' in data) || (data.joinCode is string && data.joinCode.size() <= 12 && data.joinCode.matches('^[A-Z0-9]{0,12}$'))) &&
+        data.joinCodeEnabled is bool &&
+        (!('joinCodeExpiresAt' in data) || data.joinCodeExpiresAt == null || (data.joinCodeExpiresAt is string && data.joinCodeExpiresAt.size() <= 64)) &&
+        data.version is int && data.version >= 0 && data.version <= 1000000 &&
+        isValidId(data.updatedByUid) &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidJoinSignal(data, tripId, signalUid) {
+      return data.keys().hasAll(['tripId', 'ownerId', 'actorUid', 'action', 'updatedAt']) &&
+        data.keys().hasOnly(['tripId', 'ownerId', 'actorUid', 'action', 'updatedAt']) &&
+        data.tripId == tripId &&
+        isValidId(data.tripId) &&
+        isValidId(data.ownerId) &&
+        data.actorUid == signalUid &&
+        isValidId(data.actorUid) &&
+        data.action in ['joined', 'left'] &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // -------------------------------------------------------------------------
+    // Backend-Only Admin-SDK Collections (Client SDK Access Blocked)
+    // -------------------------------------------------------------------------
+    match /trips/{tripId} {
+      allow read, write: if false;
+    }
+
+    match /trip_receipts/{receiptId} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    match /user_metadata/{userId} {
+      allow read, write: if false;
+    }
+
+    match /system_config/{configId} {
+      allow read, write: if false;
+    }
+
+    match /audit_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /ai_request_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /ai_error_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /gemini_jobs/{jobId} {
+      allow read, write: if false;
+    }
+
+    match /gemini_job_slots/{slotId} {
+      allow read, write: if false;
+    }
+
+    match /rate_limits/{rateKey} {
+      allow read, write: if false;
+    }
+
+    match /admins/{adminUid} {
+      allow read: if isSignedIn() && request.auth.uid == adminUid;
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Real-Time Member Sync Channel (/trip_member_sync)
+    // -------------------------------------------------------------------------
+    match /trip_member_sync/{tripId} {
+      allow get: if isSignedIn() && isValidId(tripId) && (
+        isAdmin() ||
+        resource == null ||
+        existing().ownerId == request.auth.uid ||
+        request.auth.uid in existing().participantUids
+      );
+
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(tripId) &&
+        isValidTripMemberSync(incoming(), tripId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        (incoming().ownerId == request.auth.uid || isAdmin());
+
+      allow update: if isSignedIn() &&
+        isValidId(tripId) &&
+        isValidTripMemberSync(incoming(), tripId) &&
+        incoming().tripId == existing().tripId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedByUid == request.auth.uid && (
+          // Action: Owner or Admin full member/join-code sync update
+          ((existing().ownerId == request.auth.uid || isAdmin()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'participantUids',
+              'members',
+              'membersTotal',
+              'membersOnline',
+              'membersStatus',
+              'joinCode',
+              'joinCodeEnabled',
+              'joinCodeExpiresAt',
+              'version',
+              'updatedByUid',
+              'updatedAt'
+            ])) ||
+          // Action: Participant member attendance/companion sync update (cannot touch joinCode or participantUids)
+          ((request.auth.uid in existing().participantUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'members',
+              'membersTotal',
+              'membersOnline',
+              'membersStatus',
+              'version',
+              'updatedByUid',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn() && isValidId(tripId) && (
+        isAdmin() ||
+        (resource != null && existing().ownerId == request.auth.uid)
+      );
+
+      // Subcollection: Participant Join / Leave Signals
+      match /join_signals/{signalUid} {
+        allow get: if isSignedIn() && isValidId(tripId) && isValidId(signalUid) && (
+          isAdmin() ||
+          signalUid == request.auth.uid ||
+          (exists(/databases/$(database)/documents/trip_member_sync/$(tripId)) &&
+            get(/databases/$(database)/documents/trip_member_sync/$(tripId)).data.ownerId == request.auth.uid)
+        );
+
+        // Enforce query constraint on resource.data.ownerId without get()
+        allow list: if isSignedIn() && (
+          isAdmin() ||
+          resource.data.ownerId == request.auth.uid
+        );
+
+        allow create: if isSignedIn() &&
+          isValidId(tripId) &&
+          isValidId(signalUid) &&
+          signalUid == request.auth.uid &&
+          isValidJoinSignal(incoming(), tripId, signalUid) &&
+          exists(/databases/$(database)/documents/trip_member_sync/$(tripId)) &&
+          incoming().ownerId == get(/databases/$(database)/documents/trip_member_sync/$(tripId)).data.ownerId;
+
+        allow update: if isSignedIn() &&
+          isValidId(tripId) &&
+          isValidId(signalUid) &&
+          signalUid == request.auth.uid &&
+          isValidJoinSignal(incoming(), tripId, signalUid) &&
+          incoming().tripId == existing().tripId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().actorUid == existing().actorUid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['action', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(tripId) && isValidId(signalUid) && (
+          isAdmin() ||
+          signalUid == request.auth.uid ||
+          (exists(/databases/$(database)/documents/trip_member_sync/$(tripId)) &&
+            get(/databases/$(database)/documents/trip_member_sync/$(tripId)).data.ownerId == request.auth.uid)
+        );
+      }
     }
   }
 }

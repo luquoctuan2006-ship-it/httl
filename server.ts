@@ -184,6 +184,7 @@ registerTripManagementRoutes(app, {
   loadUserTrips: tripStore.loadUserTrips,
   getTripById: tripStore.getTripById,
   findTripByJoinCode: tripStore.findTripByJoinCode,
+  autoLockExpiredJoinCode: tripStore.autoLockExpiredJoinCode,
   generateUniqueJoinCode: tripStore.generateUniqueJoinCode,
   createTripDoc: tripStore.createTripDoc,
   deleteTripDoc: tripStore.deleteTripDoc,
@@ -245,6 +246,7 @@ registerRoutingRoutes(app, { requireAuth, geocodeRateLimiter });
 
 registerGuestRoutes(app, {
   findTripByJoinCode: tripStore.findTripByJoinCode,
+  autoLockExpiredJoinCode: tripStore.autoLockExpiredJoinCode,
   rateLimiter: joinCodeRateLimiter,
 });
 

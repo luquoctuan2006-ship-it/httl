@@ -115,18 +115,18 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
   };
 
   return (
-    <div className="bg-white text-neutral-900 rounded-xl border border-neutral-200 overflow-hidden">
-      <div className="px-5 py-4 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden">
+      <div className="px-5 py-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-neutral-950">
+          <h3 className="text-sm font-bold text-zinc-950">
             Tối ưu hóa &amp; Dự báo Ngân sách
           </h3>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-zinc-500 mt-0.5">
             Phân bổ KKT theo độ ưu tiên · Cắt giảm 0-1 Knapsack tối thiểu thiệt hại · Dự báo tốc độ tiêu 2 mô hình
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 gap-0.5 self-start lg:self-auto">
+        <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 gap-0.5 self-start lg:self-auto">
           {(
             [
               { id: 'allocate', label: 'Phân bổ tối ưu', icon: Sliders },
@@ -152,8 +152,8 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
                 }}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-neutral-950 text-white'
-                    : 'text-neutral-600 hover:text-neutral-950 hover:bg-white'
+                    ? 'bg-[#142423] text-white'
+                    : 'text-zinc-600 hover:text-zinc-950 hover:bg-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -165,15 +165,15 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
       </div>
 
       {actionNotice && (
-        <div className="mx-5 mt-4 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-900 flex items-center justify-between gap-2">
+        <div className="mx-5 mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900 flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
-            <Check className="w-4 h-4 text-blue-600 shrink-0" />
+            <Check className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>{actionNotice}</span>
           </span>
           <button
             type="button"
             onClick={() => setActionNotice(null)}
-            className="text-blue-700 hover:underline cursor-pointer shrink-0"
+            className="text-emerald-700 hover:underline cursor-pointer shrink-0"
           >
             Đóng
           </button>
@@ -184,29 +184,29 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
         {activeTab === 'allocate' && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50/70">
-                <div className="text-[11px] text-neutral-500">Hài lòng tỷ lệ cố định (28/35/22/10/5)</div>
-                <div className="text-lg font-bold font-mono tabular-nums text-neutral-800 mt-0.5">
+              <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70">
+                <div className="text-[11px] text-zinc-500">Hài lòng tỷ lệ cố định (28/35/22/10/5)</div>
+                <div className="text-lg font-bold font-mono tabular-nums text-zinc-800 mt-0.5">
                   {allocResult.fixedSatisfactionScore.toFixed(2)} đ
                 </div>
-                <div className="text-[11px] text-neutral-500 mt-0.5 tabular-nums">
+                <div className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
                   {allocResult.fixedDeficitCategories} hạng mục thiếu hụt so với thực chi
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg border border-blue-200 bg-blue-50/50">
-                <div className="text-[11px] text-blue-800 font-medium">Hài lòng phân bổ tối ưu (KKT)</div>
-                <div className="text-lg font-bold font-mono tabular-nums text-blue-700 mt-0.5">
+              <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60">
+                <div className="text-[11px] text-teal-800 font-medium">Hài lòng phân bổ tối ưu (KKT)</div>
+                <div className="text-lg font-bold font-mono tabular-nums text-teal-800 mt-0.5">
                   {allocResult.optimalSatisfactionScore.toFixed(2)} đ
                 </div>
-                <div className="text-[11px] text-blue-800 mt-0.5 tabular-nums">
+                <div className="text-[11px] text-teal-800 mt-0.5 tabular-nums">
                   {allocResult.satisfactionGainPercent >= 0 ? '+' : ''}
                   {allocResult.satisfactionGainPercent}% hiệu dụng · {allocResult.optimalDeficitCategories} mục thiếu hụt
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-lg border border-neutral-200 bg-white flex flex-col justify-between gap-2">
-                <div className="text-[11px] text-neutral-500">
+              <div className="p-3.5 rounded-xl border border-zinc-200 bg-white flex flex-col justify-between gap-2">
+                <div className="text-[11px] text-zinc-500">
                   Khớp sàn chi đã cam kết ({allocResult.totalCommittedSpent.toLocaleString('vi-VN')} ₫) · {allocResult.runtimeMs} ms
                 </div>
                 <div className="flex items-center gap-2">
@@ -214,14 +214,14 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
                     type="button"
                     disabled={!onApplyTripUpdate || isApplyingAlloc || allocResult.totalBudget <= 0}
                     onClick={() => void handleApplyOptimalAllocations()}
-                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
                   >
                     {isApplyingAlloc ? 'Đang áp dụng...' : 'Áp dụng phân bổ tối ưu'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setWeights({ ...DEFAULT_CATEGORY_PRIORITY_WEIGHTS })}
-                    className="h-8 px-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 font-semibold text-xs transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 font-semibold text-xs transition cursor-pointer whitespace-nowrap"
                   >
                     Đặt lại
                   </button>
@@ -230,15 +230,15 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
             </div>
 
             {allocResult.floorInfeasibleOverBudget && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-[11px] font-semibold text-red-800">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-[11px] font-semibold text-rose-800">
                 Tổng chi cam kết ({allocResult.totalCommittedSpent.toLocaleString('vi-VN')} ₫) đang vượt tổng ngân sách ({allocResult.totalBudget.toLocaleString('vi-VN')} ₫); bộ giải tự động co giãn sàn theo tỷ lệ khả dụng.
               </div>
             )}
 
-            <div className="overflow-x-auto border border-neutral-200 rounded-lg">
+            <div className="overflow-x-auto border border-zinc-200 rounded-xl">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] text-neutral-500">
+                  <tr className="bg-zinc-50 border-b border-zinc-200 text-[11px] text-zinc-500">
                     <th className="py-2.5 px-3 font-semibold">Hạng mục</th>
                     <th className="py-2.5 px-3 font-semibold">Ưu tiên (1–5)</th>
                     <th className="py-2.5 px-3 font-semibold text-right">Đã chi / Cam kết</th>
@@ -247,10 +247,10 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
                     <th className="py-2.5 px-3 font-semibold text-right">Chênh lệch</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100">
+                <tbody className="divide-y divide-zinc-100">
                   {allocResult.rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-neutral-50/70">
-                      <td className="py-2.5 px-3 font-semibold text-neutral-900">
+                    <tr key={row.id} className="hover:bg-zinc-50/70">
+                      <td className="py-2.5 px-3 font-semibold text-zinc-900">
                         {row.shortName}
                       </td>
                       <td className="py-2.5 px-3">
@@ -263,29 +263,29 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
                             aria-label={`Ưu tiên ${row.shortName}`}
                             value={row.priorityWeight}
                             onChange={(e) => handleWeightChange(row.id, Number(e.target.value))}
-                            className="w-20 accent-blue-600 cursor-pointer"
+                            className="w-20 accent-teal-700 cursor-pointer"
                           />
-                          <span className="font-mono font-bold text-neutral-800 w-4 tabular-nums">
+                          <span className="font-mono font-bold text-zinc-800 w-4 tabular-nums">
                             {row.priorityWeight}
                           </span>
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-neutral-700">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-zinc-700">
                         {row.spent.toLocaleString('vi-VN')} ₫
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-neutral-500">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-zinc-500">
                         {row.fixedAllocated.toLocaleString('vi-VN')} ₫
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-blue-700">
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-teal-800">
                         {row.optimalAllocated.toLocaleString('vi-VN')} ₫
                       </td>
                       <td
                         className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
                           row.deltaFromFixed > 0
-                            ? 'text-blue-700'
+                            ? 'text-emerald-700'
                             : row.deltaFromFixed < 0
-                              ? 'text-red-600'
-                              : 'text-neutral-400'
+                              ? 'text-rose-600'
+                              : 'text-zinc-400'
                         }`}
                       >
                         {row.deltaFromFixed > 0 ? '+' : ''}
@@ -302,42 +302,42 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
         {activeTab === 'cut' && (
           <div className="space-y-4">
             {!cutResult.isOverBudget ? (
-              <div className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-neutral-700">
-                <div className="font-bold text-neutral-950">Ngân sách hiện đang nằm trong hạn mức</div>
-                <p className="mt-1 text-neutral-500 tabular-nums">
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-zinc-700">
+                <div className="font-bold text-zinc-950">Ngân sách hiện đang nằm trong hạn mức</div>
+                <p className="mt-1 text-zinc-500 tabular-nums">
                   Tổng chi hiện tại {cutResult.currentSpentBudget.toLocaleString('vi-VN')} ₫ / {cutResult.totalBudget.toLocaleString('vi-VN')} ₫. Bộ giải cắt giảm 0-1 Knapsack sẽ tự động kích hoạt đề xuất ngay khi chi phí dự kiến hoặc hóa đơn vượt hạn mức.
                 </p>
               </div>
             ) : (
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-lg border border-blue-200 bg-blue-50/50 space-y-1">
+                  <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-blue-950">
+                      <span className="font-bold text-teal-950">
                         Phương án Tối ưu (0-1 Knapsack / B&amp;B)
                       </span>
-                      <span className="font-mono text-[11px] font-semibold text-blue-700 tabular-nums">
+                      <span className="font-mono text-[11px] font-semibold text-teal-800 tabular-nums">
                         {cutResult.runtimeMs} ms
                       </span>
                     </div>
-                    <div className="text-neutral-700 tabular-nums">
-                      Cắt giảm <strong className="font-mono text-blue-700">{cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.optimalPlan.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.optimalPlan.preservedUtilityPercent}%</strong> giá trị trải nghiệm
+                    <div className="text-zinc-700 tabular-nums">
+                      Cắt giảm <strong className="font-mono text-teal-800">{cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.optimalPlan.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.optimalPlan.preservedUtilityPercent}%</strong> giá trị trải nghiệm
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-lg border border-neutral-200 bg-neutral-50 space-y-1">
+                  <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-neutral-800">
+                      <span className="font-bold text-zinc-800">
                         Đối chiếu Tham lam (Bỏ đắt nhất trước)
                       </span>
-                      <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
+                      <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
                         Mất {cutResult.greedyBaseline.totalUtilityLost} đ
                       </span>
                     </div>
-                    <div className="text-neutral-600 tabular-nums">
+                    <div className="text-zinc-600 tabular-nums">
                       Cắt giảm <strong className="font-mono">{cutResult.greedyBaseline.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.greedyBaseline.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.greedyBaseline.preservedUtilityPercent}%</strong> giá trị
                       {cutResult.utilitySavedVsGreedy > 0 && (
-                        <span className="text-blue-700 font-semibold">
+                        <span className="text-teal-700 font-semibold">
                           {' '}· Tối ưu giữ lại +{cutResult.utilitySavedVsGreedy} điểm (+{cutResult.preservedGainPercentPoints}%)
                         </span>
                       )}
@@ -346,37 +346,37 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
                 </div>
 
                 {cutResult.optimalPlan.selectedItems.length === 0 ? (
-                  <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-red-800 font-medium">
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 font-medium">
                     Không còn hoạt động chưa hoàn tất nào có chi phí dương để tạm hoãn (chi phí vượt chủ yếu đến từ hóa đơn thực tế hoặc mục đã hoàn tất).
                   </div>
                 ) : (
-                  <div className="border border-neutral-200 rounded-lg overflow-hidden">
-                    <div className="px-4 py-2.5 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-neutral-800 tabular-nums">
+                  <div className="border border-zinc-200 rounded-xl overflow-hidden">
+                    <div className="px-4 py-2.5 bg-zinc-50 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-zinc-800 tabular-nums">
                         Đề xuất chuyển {cutResult.optimalPlan.selectedItems.length} mục sang Chờ duyệt (cần giảm {cutResult.overBudgetAmount.toLocaleString('vi-VN')} ₫)
                       </span>
                       <button
                         type="button"
                         disabled={!onApplyTripUpdate || isApplyingCut}
                         onClick={() => void handleApplyMinimumLossCut()}
-                        className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
+                        className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
                       >
                         {isApplyingCut ? 'Đang áp dụng...' : 'Áp dụng cắt giảm đề xuất'}
                       </button>
                     </div>
-                    <div className="divide-y divide-neutral-100">
+                    <div className="divide-y divide-zinc-100">
                       {cutResult.optimalPlan.selectedItems.map((item) => (
                         <div key={item.activityId} className="px-4 py-2.5 flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="font-semibold text-neutral-900 truncate">
+                            <div className="font-semibold text-zinc-900 truncate">
                               Ngày {item.dayIndex} · {item.title}
                             </div>
-                            <div className="text-[11px] text-neutral-500 truncate">
+                            <div className="text-[11px] text-zinc-500 truncate">
                               {item.location} · Điểm giá trị: {item.utilityScore}
                               {item.highlight ? ' · Điểm nhấn' : ''}
                             </div>
                           </div>
-                          <div className="font-mono font-bold text-red-600 shrink-0 tabular-nums flex items-center gap-1">
+                          <div className="font-mono font-bold text-rose-600 shrink-0 tabular-nums flex items-center gap-1">
                             <ArrowDownRight className="w-3.5 h-3.5" />
                             -{item.cost.toLocaleString('vi-VN')} ₫
                           </div>
@@ -393,21 +393,21 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
         {activeTab === 'forecast' && (
           <div className="space-y-4">
             <div
-              className={`rounded-lg border px-4 py-3 flex items-start gap-2.5 ${
+              className={`rounded-xl border px-4 py-3 flex items-start gap-2.5 ${
                 forecastResult.earlyWarningLevel === 'critical'
-                  ? 'border-red-300 bg-red-50 text-red-950'
+                  ? 'border-rose-200 bg-rose-50 text-rose-950'
                   : forecastResult.earlyWarningLevel === 'watch'
-                    ? 'border-neutral-900 bg-neutral-950 text-neutral-100'
-                    : 'border-neutral-200 bg-neutral-50 text-neutral-900'
+                    ? 'border-amber-200 bg-amber-50 text-amber-950'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-900'
               }`}
             >
               <AlertTriangle
                 className={`w-4 h-4 shrink-0 mt-0.5 ${
                   forecastResult.earlyWarningLevel === 'critical'
-                    ? 'text-red-600'
+                    ? 'text-rose-600'
                     : forecastResult.earlyWarningLevel === 'watch'
-                      ? 'text-red-400'
-                      : 'text-blue-600'
+                      ? 'text-amber-600'
+                      : 'text-teal-700'
                 }`}
               />
               <div>
@@ -425,36 +425,36 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
               {[forecastResult.linearModel, forecastResult.compositeModel].map((m) => (
                 <div
                   key={m.id}
-                  className={`p-3.5 rounded-lg border space-y-1.5 ${
-                    m.id === 'composite' ? 'border-blue-200 bg-blue-50/40' : 'border-neutral-200 bg-white'
+                  className={`p-3.5 rounded-xl border space-y-1.5 ${
+                    m.id === 'composite' ? 'border-teal-200 bg-teal-50/40' : 'border-zinc-200 bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-neutral-950">{m.label}</span>
+                    <span className="font-bold text-zinc-950">{m.label}</span>
                     <span
                       className={`text-[11px] font-semibold tabular-nums ${
                         m.warningLevel === 'critical'
-                          ? 'text-red-600'
+                          ? 'text-rose-600'
                           : m.warningLevel === 'watch'
-                            ? 'text-neutral-900'
-                            : 'text-blue-700'
+                            ? 'text-amber-700'
+                            : 'text-teal-700'
                       }`}
                     >
                       {m.projectedPercentUsed}% dự toán
                     </span>
                   </div>
-                  <div className="text-lg font-bold font-mono tabular-nums text-neutral-950">
+                  <div className="text-lg font-bold font-mono tabular-nums text-zinc-950">
                     {m.projectedTotal.toLocaleString('vi-VN')} ₫
                   </div>
-                  <div className="text-[11px] text-neutral-600 tabular-nums">
+                  <div className="text-[11px] text-zinc-600 tabular-nums">
                     Nhịp chi/ngày: <strong className="font-mono">{m.dailyBurnRate.toLocaleString('vi-VN')} ₫</strong>
                     {' · '}
                     {m.projectedDelta > 0 ? (
-                      <span className="text-red-600 font-semibold">
+                      <span className="text-rose-600 font-semibold">
                         Dự kiến vượt +{m.projectedDelta.toLocaleString('vi-VN')} ₫
                       </span>
                     ) : (
-                      <span className="text-blue-700 font-semibold">
+                      <span className="text-emerald-700 font-semibold">
                         Dự kiến dư {Math.abs(m.projectedDelta).toLocaleString('vi-VN')} ₫
                       </span>
                     )}
@@ -464,33 +464,33 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
               ))}
             </div>
 
-            <div className="overflow-x-auto border border-neutral-200 rounded-lg">
+            <div className="overflow-x-auto border border-zinc-200 rounded-xl">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-neutral-50 border-b border-neutral-200 text-[11px] text-neutral-500">
+                  <tr className="bg-zinc-50 border-b border-zinc-200 text-[11px] text-zinc-500">
                     <th className="py-2 px-3 font-semibold">Ngày</th>
                     <th className="py-2 px-3 font-semibold text-right">Ngoại suy tuyến tính</th>
                     <th className="py-2 px-3 font-semibold text-right">Tổng hợp nhịp độ ({forecastResult.paceMultiplier}x)</th>
                     <th className="py-2 px-3 font-semibold text-right">So với hạn mức tổng</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100">
+                <tbody className="divide-y divide-zinc-100">
                   {forecastResult.daySeries.map((pt) => {
                     const overComposite = pt.budgetLimit > 0 && pt.compositeCumulative > pt.budgetLimit;
                     const ratio = pt.budgetLimit > 0 ? Math.round((pt.compositeCumulative / pt.budgetLimit) * 100) : 0;
                     return (
-                      <tr key={pt.dayIndex} className={pt.dayIndex === forecastResult.elapsedDays ? 'bg-blue-50/50' : ''}>
-                        <td className="py-2 px-3 font-semibold text-neutral-900 tabular-nums">
+                      <tr key={pt.dayIndex} className={pt.dayIndex === forecastResult.elapsedDays ? 'bg-teal-50/50' : ''}>
+                        <td className="py-2 px-3 font-semibold text-zinc-900 tabular-nums">
                           Ngày {pt.dayIndex}
                           {pt.dayIndex === forecastResult.elapsedDays ? ' · Hiện tại' : ''}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono tabular-nums text-neutral-600">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-zinc-600">
                           {pt.linearCumulative.toLocaleString('vi-VN')} ₫
                         </td>
-                        <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${overComposite ? 'text-red-600' : 'text-blue-700'}`}>
+                        <td className={`py-2 px-3 text-right font-mono tabular-nums font-bold ${overComposite ? 'text-rose-600' : 'text-teal-800'}`}>
                           {pt.compositeCumulative.toLocaleString('vi-VN')} ₫
                         </td>
-                        <td className={`py-2 px-3 text-right font-mono tabular-nums ${overComposite ? 'text-red-600 font-bold' : 'text-neutral-500'}`}>
+                        <td className={`py-2 px-3 text-right font-mono tabular-nums ${overComposite ? 'text-rose-600 font-bold' : 'text-zinc-500'}`}>
                           {pt.budgetLimit > 0 ? `${ratio}%` : '—'}
                         </td>
                       </tr>

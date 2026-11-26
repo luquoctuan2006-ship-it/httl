@@ -99,26 +99,33 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-white text-neutral-900 rounded-3xl max-w-md w-full border border-neutral-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="px-6 py-4 bg-neutral-950 border-b-2 border-blue-600 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Tag className="w-4 h-4 text-blue-400" />
-            <h3 className="text-sm font-extrabold">
+    <div className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white text-zinc-900 rounded-2xl max-w-md w-full border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 bg-white border-b border-zinc-200 text-zinc-950 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+              <Tag className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-zinc-950">
               {isEditing ? 'Chỉnh sửa hoạt động' : 'Chi tiết hoạt động lịch trình'}
             </h3>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             {canEdit && onEditActivity && !isEditing && (
               <button
+                type="button"
                 onClick={() => setIsEditing(true)}
-                className="p-1.5 rounded-lg hover:bg-white/15 transition text-white"
+                className="w-8 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 transition text-zinc-600 hover:text-zinc-950 flex items-center justify-center cursor-pointer"
                 title="Sửa thông tin"
               >
-                <Edit3 className="w-4 h-4" />
+                <Edit3 className="w-3.5 h-3.5" />
               </button>
             )}
-            <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 transition text-white">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 transition text-zinc-500 hover:text-zinc-900 flex items-center justify-center cursor-pointer"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -127,20 +134,20 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
         {isEditing ? (
           <form onSubmit={handleSaveEdit} className="p-6 space-y-3.5 max-h-[75vh] overflow-y-auto">
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1">Tên hoạt động</label>
+              <label className="block text-xs font-semibold text-zinc-700 mb-1">Tên hoạt động</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-blue-600" /> Giờ bắt đầu
+                <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-teal-700" /> Giờ bắt đầu
                 </label>
                 <input
                   type="time"
@@ -150,12 +157,12 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
                     setTimeStart(e.target.value);
                     setTimeError(null);
                   }}
-                  className="w-full px-3 py-1.5 rounded-xl border border-neutral-200 text-xs font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-mono focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-blue-600" /> Giờ kết thúc
+                <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-teal-700" /> Giờ kết thúc
                 </label>
                 <input
                   type="time"
@@ -165,20 +172,20 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
                     setTimeEnd(e.target.value);
                     setTimeError(null);
                   }}
-                  className="w-full px-3 py-1.5 rounded-xl border border-neutral-200 text-xs font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-mono focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
                 />
               </div>
             </div>
 
             {timeError && (
-              <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700">
                 {timeError}
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-blue-600" /> Địa điểm
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-teal-700" /> Địa điểm
               </label>
               <PlaceAutocompleteInput
                 value={location}
@@ -191,8 +198,8 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                  <DollarSign className="w-3 h-3 text-blue-600" /> Chi phí (VNĐ)
+                <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                  <DollarSign className="w-3 h-3 text-teal-700" /> Chi phí (VNĐ)
                 </label>
                 <input
                   type="number"
@@ -200,15 +207,15 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
                   step={1}
                   value={cost}
                   onChange={(e) => setCost(e.target.value === '' ? 0 : Number(e.target.value))}
-                  className="w-full px-3 py-1.5 rounded-xl border border-neutral-200 text-xs font-mono font-bold focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none"
+                  className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-mono font-bold focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1">Loại hoạt động</label>
+                <label className="block text-xs font-semibold text-zinc-700 mb-1">Loại hoạt động</label>
                 <select
                   value={type}
                   onChange={(e) => setType(e.target.value as any)}
-                  className="w-full px-3 py-1.5 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none bg-white"
+                  className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none bg-white"
                 >
                   <option value="sightseeing">Tham quan</option>
                   <option value="meal">Ăn uống</option>
@@ -221,14 +228,14 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-neutral-700 mb-1 flex items-center gap-1">
-                <FileText className="w-3 h-3 text-blue-600" /> Ghi chú điều hành
+              <label className="block text-xs font-semibold text-zinc-700 mb-1 flex items-center gap-1">
+                <FileText className="w-3 h-3 text-teal-700" /> Ghi chú điều hành
               </label>
               <textarea
                 rows={2}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-neutral-200 text-xs focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 outline-none resize-none"
+                className="w-full px-3 py-2 rounded-xl border border-zinc-200 text-xs focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 outline-none resize-none"
               />
             </div>
 
@@ -236,13 +243,13 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditing(false)}
-                className="px-4 py-2 text-xs font-bold text-neutral-600 hover:bg-neutral-100 rounded-xl"
+                className="h-9 px-4 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 rounded-xl cursor-pointer"
               >
                 Hủy
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs"
+                className="h-9 px-5 text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white rounded-xl shadow-xs cursor-pointer"
               >
                 Lưu thay đổi
               </button>
@@ -251,81 +258,85 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
         ) : (
           <div className="p-6 space-y-4">
             <div>
-              <div className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded inline-block mb-1.5 border border-blue-200">
+              <div className="text-xs font-mono font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-md inline-block mb-1.5 border border-teal-200 tabular-nums">
                 {activity.timeStart} — {activity.timeEnd}
               </div>
-              <h4 className="text-base font-extrabold text-neutral-950 leading-snug">
+              <h4 className="text-base font-bold text-zinc-950 leading-snug">
                 {activity.title}
               </h4>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 font-medium mt-1">
-                <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500 font-medium mt-1">
+                <MapPin className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span>{activity.location}</span>
                 {activity.coordinates ? (
-                  <span className="text-[10px] font-mono bg-blue-50 text-blue-700 border border-blue-200 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono bg-teal-50 text-teal-800 border border-teal-200 px-1.5 py-0.5 rounded tabular-nums">
                     {activity.coordinates.lat.toFixed(4)}, {activity.coordinates.lng.toFixed(4)}
                   </span>
                 ) : (
-                  <span className="text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded">
                     Chưa có tọa độ
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 text-xs space-y-2">
+            <div className="p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200 text-xs space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-neutral-500 font-medium">Trạng thái hiện tại:</span>
-                <span className="font-bold text-neutral-950 bg-white px-2 py-0.5 rounded border border-neutral-300">
+                <span className="text-zinc-500 font-medium">Trạng thái hiện tại:</span>
+                <span className="font-semibold text-zinc-950 bg-white px-2 py-0.5 rounded border border-zinc-200">
                   {activity.status}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-neutral-500 font-medium">Phân loại:</span>
-                <span className="font-semibold text-neutral-800 text-xs">
+                <span className="text-zinc-500 font-medium">Phân loại:</span>
+                <span className="font-semibold text-zinc-800 text-xs">
                   {ACTIVITY_TYPE_LABELS[activity.type] || activity.type}
                 </span>
               </div>
               {canEdit && activity.cost !== undefined && activity.cost > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-500 font-medium">Chi phí dự toán/thực tế:</span>
-                  <span className="font-mono font-bold text-neutral-950 bg-white px-2 py-0.5 rounded border border-neutral-200 tabular-nums">
+                  <span className="text-zinc-500 font-medium">Chi phí dự toán/thực tế:</span>
+                  <span className="font-mono font-bold text-zinc-950 bg-white px-2 py-0.5 rounded border border-zinc-200 tabular-nums">
                     {activity.cost.toLocaleString('vi-VN')} ₫
                   </span>
                 </div>
               )}
-              <div className="pt-2 border-t border-neutral-200">
-                <span className="text-neutral-500 font-medium block mb-1">Ghi chú điều hành:</span>
-                <p className="text-neutral-700 leading-relaxed font-normal">{activity.details}</p>
+              <div className="pt-2 border-t border-zinc-200">
+                <span className="text-zinc-500 font-medium block mb-1">Ghi chú điều hành:</span>
+                <p className="text-zinc-700 leading-relaxed font-normal">{activity.details}</p>
               </div>
             </div>
 
             {canEdit && onUpdateStatus && (
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
+                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
                   Cập nhật nhanh tiến độ:
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
+                    type="button"
                     onClick={() => { onUpdateStatus(activity.id, 'Hoàn tất'); onClose(); }}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-neutral-950 hover:bg-neutral-800 text-white border border-neutral-950 transition"
+                    className="h-9 px-3 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white transition cursor-pointer"
                   >
                     Đánh dấu Hoàn tất
                   </button>
                   <button
+                    type="button"
                     onClick={() => { onUpdateStatus(activity.id, 'Đang diễn ra'); onClose(); }}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 transition"
+                    className="h-9 px-3 rounded-xl text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition cursor-pointer"
                   >
                     Đang diễn ra
                   </button>
                   <button
+                    type="button"
                     onClick={() => { onUpdateStatus(activity.id, 'Cần xử lý'); onClose(); }}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white border border-red-600 transition"
+                    className="h-9 px-3 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer"
                   >
                     Báo động Cần xử lý
                   </button>
                   <button
+                    type="button"
                     onClick={() => { onUpdateStatus(activity.id, 'Đã xác nhận'); onClose(); }}
-                    className="px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition"
+                    className="h-9 px-3 rounded-xl text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition cursor-pointer"
                   >
                     Đã xác nhận
                   </button>
@@ -333,22 +344,22 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
               </div>
             )}
 
-            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between gap-2 flex-wrap">
+            <div className="pt-2 border-t border-zinc-100 flex items-center justify-between gap-2 flex-wrap">
               {canEdit && onDeleteActivity ? (
                 confirmingDelete ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-bold text-red-700">Xóa hoạt động này?</span>
+                    <span className="text-[11px] font-semibold text-rose-700">Xóa hoạt động này?</span>
                     <button
                       type="button"
                       onClick={handleDelete}
-                      className="px-2.5 py-1 text-xs font-bold bg-red-600 hover:bg-red-700 text-white rounded-lg transition"
+                      className="h-8 px-2.5 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition cursor-pointer"
                     >
                       Xác nhận xóa
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingDelete(false)}
-                      className="px-2.5 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 rounded-lg"
+                      className="h-8 px-2.5 text-xs font-semibold text-zinc-600 hover:bg-zinc-100 rounded-lg cursor-pointer"
                     >
                       Hủy
                     </button>
@@ -357,7 +368,7 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmingDelete(true)}
-                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50 rounded-xl transition"
+                    className="h-8 flex items-center gap-1 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Xóa hoạt động</span>
@@ -366,8 +377,9 @@ export const ActivityDetailModal: React.FC<ActivityDetailModalProps> = ({
               ) : <span />}
 
               <button
+                type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs font-bold bg-neutral-950 text-white rounded-xl hover:bg-neutral-800 transition"
+                className="h-9 px-4 text-xs font-semibold bg-[#142423] text-white rounded-xl hover:bg-[#192B29] transition cursor-pointer"
               >
                 Đóng
               </button>

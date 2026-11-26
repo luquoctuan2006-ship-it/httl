@@ -256,24 +256,25 @@ export const AdminUsersManagementView: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-xs font-bold text-white shadow-2xl animate-fade-in">
-          <CheckCircle2 className="w-4 h-4" />
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl bg-[#142423] border border-[#26403E] px-4 py-3 text-xs font-semibold text-white shadow-2xl animate-fade-in">
+          <CheckCircle2 className="w-4 h-4 text-teal-400" />
           <span>{toastMessage}</span>
         </div>
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-neutral-800 bg-[#090B11] p-6 shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-blue-600/20 text-blue-300 border border-blue-500/40">
-              Quản trị Người dùng & Phân quyền
+          <div className="flex items-center gap-2 text-[11px] font-semibold">
+            <span className="uppercase tracking-wider text-teal-700">
+              Quản trị Người dùng &amp; Phân quyền
             </span>
-            <span className="text-xs text-neutral-400 font-semibold">{users.length} tài khoản</span>
+            <span className="text-zinc-300">·</span>
+            <span className="text-zinc-500 tabular-nums">{users.length} tài khoản</span>
           </div>
-          <h2 className="mt-2 text-2xl font-black text-white">Quản lý Tài khoản & Phân quyền (RBAC)</h2>
-          <p className="mt-1 text-xs text-neutral-400 max-w-xl">
-            Tra cứu danh sách người dùng, Khóa/Mở khóa tài khoản khi có vi phạm, phân chia vai trò và ghi nhận lịch sử thay đổi trên hệ thống.
+          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Quản lý Tài khoản &amp; Phân quyền (RBAC)</h2>
+          <p className="mt-1 text-xs text-zinc-500 max-w-xl">
+            Tra cứu danh sách người dùng, khóa/mở khóa tài khoản khi có vi phạm, phân chia vai trò và kiểm soát quyền truy cập trên hệ thống.
           </p>
         </div>
 
@@ -281,14 +282,14 @@ export const AdminUsersManagementView: React.FC = () => {
           <button
             onClick={() => void fetchUsers(false)}
             disabled={isLoading}
-            className="p-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-neutral-700 transition"
+            className="h-9 w-9 flex items-center justify-center rounded-xl bg-white hover:bg-zinc-50 text-zinc-600 border border-zinc-200 transition cursor-pointer"
             title="Làm mới danh sách"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs shadow-md shadow-blue-950/40 transition active:scale-95"
+            className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Thêm User Mới</span>
@@ -298,44 +299,44 @@ export const AdminUsersManagementView: React.FC = () => {
 
       {/* Dynamic User Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-neutral-800 bg-[#090B11] p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 block">Tổng tài khoản</span>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 block">Tổng tài khoản</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-white tabular-nums">{userStats.total}</span>
-            <span className="text-xs text-neutral-500 tabular-nums">người dùng ({userStats.active} hoạt động)</span>
+            <span className="text-2xl font-bold text-zinc-950 tabular-nums">{userStats.total}</span>
+            <span className="text-xs text-zinc-500 tabular-nums">người dùng ({userStats.active} hoạt động)</span>
           </div>
         </div>
-        <div className="rounded-2xl border border-neutral-800 bg-[#090B11] p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-red-400 block">Quản trị viên (Admin)</span>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 block">Quản trị viên (Admin)</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-red-400 tabular-nums">{userStats.admins}</span>
-            <span className="text-xs text-neutral-500">toàn quyền hệ thống</span>
+            <span className="text-2xl font-bold text-amber-700 tabular-nums">{userStats.admins}</span>
+            <span className="text-xs text-zinc-500">toàn quyền hệ thống</span>
           </div>
         </div>
-        <div className="rounded-2xl border border-neutral-800 bg-[#090B11] p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-400 block">Khách du lịch (User)</span>
+        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 block">Khách du lịch (User)</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-blue-300 tabular-nums">{userStats.tourists}</span>
-            <span className="text-xs text-neutral-500">tài khoản người dùng</span>
+            <span className="text-2xl font-bold text-teal-700 tabular-nums">{userStats.tourists}</span>
+            <span className="text-xs text-zinc-500">tài khoản người dùng</span>
           </div>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-[#090B11] p-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-2xs">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo tên, email, số điện thoại..."
-            className="w-full bg-neutral-900 border border-neutral-700 rounded-xl pl-9 pr-8 py-2 text-xs text-white placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-8 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -347,7 +348,7 @@ export const AdminUsersManagementView: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="bg-neutral-900 border border-neutral-700 text-xs text-neutral-300 rounded-xl px-2.5 py-1.5 font-bold focus:outline-none"
+            className="h-9 bg-white border border-zinc-200 text-xs text-zinc-700 rounded-xl px-2.5 font-semibold focus:outline-none focus:border-teal-700"
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang hoạt động</option>
@@ -355,25 +356,27 @@ export const AdminUsersManagementView: React.FC = () => {
           </select>
 
           {/* Role Filters */}
-          {['all', 'Admin', 'Khách du lịch'].map((r) => (
-            <button
-              key={r}
-              onClick={() => setRoleFilter(r)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${
-                roleFilter === r
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-neutral-900 text-neutral-400 hover:text-white hover:bg-neutral-800 border border-neutral-800'
-              }`}
-            >
-              {r === 'all' ? 'Tất cả vai trò' : r}
-            </button>
-          ))}
+          <div className="inline-flex items-center bg-zinc-100 p-1 rounded-xl gap-1">
+            {['all', 'Admin', 'Khách du lịch'].map((r) => (
+              <button
+                key={r}
+                onClick={() => setRoleFilter(r)}
+                className={`h-7 px-3 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                  roleFilter === r
+                    ? 'bg-[#142423] text-white shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'
+                }`}
+              >
+                {r === 'all' ? 'Tất cả vai trò' : r}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Users Table */}
-      <div className="overflow-hidden rounded-2xl border border-neutral-800 bg-[#090B11] shadow-xl">
-        <div className="hidden md:grid grid-cols-12 gap-3 bg-neutral-900 px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-neutral-400 border-b border-neutral-800">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
+        <div className="hidden md:grid grid-cols-12 gap-3 bg-zinc-50 px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
           <span className="col-span-4">Người dùng</span>
           <span className="col-span-3">Phân quyền (RBAC)</span>
           <span className="col-span-2 text-center">Trạng thái</span>
@@ -381,46 +384,46 @@ export const AdminUsersManagementView: React.FC = () => {
           <span className="col-span-1 text-right">Thao tác</span>
         </div>
 
-        <div className="divide-y divide-neutral-800/70">
+        <div className="divide-y divide-zinc-100">
           {isLoading ? (
             <div className="p-12 text-center space-y-3">
-              <RefreshCw className="w-6 h-6 text-blue-400 animate-spin mx-auto" />
-              <p className="text-xs text-neutral-400 font-semibold">Đang nạp danh sách tài khoản từ hệ thống...</p>
+              <RefreshCw className="w-6 h-6 text-teal-700 animate-spin mx-auto" />
+              <p className="text-xs text-zinc-500 font-semibold">Đang nạp danh sách tài khoản từ hệ thống...</p>
             </div>
           ) : filteredUsers.length === 0 ? (
-            <div className="p-8 text-center text-neutral-400 text-xs">
+            <div className="p-8 text-center text-zinc-500 text-xs">
               Không tìm thấy người dùng phù hợp với điều kiện tìm kiếm.
             </div>
           ) : (
             filteredUsers.map((user) => (
               <div
                 key={user.id}
-                className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-neutral-900/60 transition text-sm"
+                className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-zinc-50/80 transition text-sm"
               >
                 {/* User Info */}
                 <div className="md:col-span-4 flex items-center gap-3">
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                       user.isLocked
-                        ? 'bg-red-950 border border-red-800 text-red-300'
-                        : 'bg-neutral-900 border border-neutral-700 text-blue-300'
+                        ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                        : 'bg-[#142423] border border-[#26403E] text-teal-300'
                     }`}
                   >
                     {user.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <strong className={`font-bold ${user.isLocked ? 'text-neutral-500 line-through' : 'text-white'}`}>
+                      <strong className={`font-bold ${user.isLocked ? 'text-zinc-400 line-through' : 'text-zinc-950'}`}>
                         {user.name}
                       </strong>
                       {user.role === 'Admin' && (
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-red-600/20 text-red-300 border border-red-500/40">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-50 text-amber-800 border border-amber-200">
                           ROOT
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-neutral-400">{user.email}</p>
-                    <p className="text-[11px] text-neutral-500 font-mono">{user.phone}</p>
+                    <p className="text-xs text-zinc-500">{user.email}</p>
+                    <p className="text-[11px] text-zinc-400 font-mono">{user.phone}</p>
                   </div>
                 </div>
 
@@ -430,7 +433,7 @@ export const AdminUsersManagementView: React.FC = () => {
                     value={user.role === 'Admin' ? 'Admin' : 'Khách du lịch'}
                     onChange={(e: any) => handleChangeRole(user.id, e.target.value)}
                     disabled={user.email === 'luquoctuan2006@gmail.com'}
-                    className="w-full max-w-[170px] bg-neutral-900 border border-neutral-700 rounded-xl px-2.5 py-1.5 text-xs text-white font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                    className="w-full max-w-[175px] h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-2.5 text-xs text-zinc-900 font-semibold focus:outline-none focus:border-teal-700 disabled:opacity-50"
                   >
                     <option value="Admin">Admin (Quản trị)</option>
                     <option value="Khách du lịch">Khách du lịch (User)</option>
@@ -440,21 +443,21 @@ export const AdminUsersManagementView: React.FC = () => {
                 {/* Trạng thái khóa */}
                 <div className="md:col-span-2 text-center">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold border ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${
                       user.isLocked
-                        ? 'bg-red-950/80 text-red-300 border-red-800'
-                        : 'bg-blue-950/80 text-blue-300 border-blue-800'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
                     }`}
                   >
-                    <span className={`w-1.5 h-1.5 rounded-full ${user.isLocked ? 'bg-red-400' : 'bg-blue-400'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full ${user.isLocked ? 'bg-rose-600' : 'bg-emerald-600'}`} />
                     {user.isLocked ? 'Đã khóa' : 'Hoạt động'}
                   </span>
                 </div>
 
                 {/* Đăng nhập gần nhất */}
-                <div className="md:col-span-2 text-center text-xs text-neutral-400">
+                <div className="md:col-span-2 text-center text-xs text-zinc-500">
                   <span>{user.lastLogin}</span>
-                  <span className="block text-[10px] text-neutral-500">Tạo: {user.createdAt}</span>
+                  <span className="block text-[10px] text-zinc-400">Tạo: {user.createdAt}</span>
                 </div>
 
                 {/* Thao tác (Khóa / Mở khóa / Xóa) */}
@@ -463,10 +466,10 @@ export const AdminUsersManagementView: React.FC = () => {
                     onClick={() => handleToggleLock(user)}
                     disabled={user.email === 'luquoctuan2006@gmail.com'}
                     title={user.isLocked ? 'Mở khóa tài khoản' : 'Khóa tài khoản này'}
-                    className={`p-2 rounded-xl border text-xs transition font-bold disabled:opacity-30 ${
+                    className={`p-2 rounded-xl border text-xs transition font-semibold disabled:opacity-30 cursor-pointer ${
                       user.isLocked
-                        ? 'bg-blue-600/20 text-blue-300 border-blue-500/40 hover:bg-blue-600/30'
-                        : 'bg-red-600/20 text-red-300 border-red-500/40 hover:bg-red-600/30'
+                        ? 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100'
+                        : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
                     }`}
                   >
                     {user.isLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
@@ -476,13 +479,13 @@ export const AdminUsersManagementView: React.FC = () => {
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => void handleDeleteUser(user.id, user.name)}
-                          className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                          className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-semibold transition cursor-pointer"
                         >
                           Xóa
                         </button>
                         <button
                           onClick={() => setConfirmDeleteUserId(null)}
-                          className="px-2 py-1 rounded-lg bg-neutral-700 hover:bg-neutral-600 text-neutral-200 text-[10px] font-bold transition"
+                          className="px-2 py-1 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-semibold transition cursor-pointer"
                         >
                           Hủy
                         </button>
@@ -491,7 +494,7 @@ export const AdminUsersManagementView: React.FC = () => {
                       <button
                         onClick={() => setConfirmDeleteUserId(user.id)}
                         title="Xóa tài khoản"
-                        className="p-2 rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/50 transition"
+                        className="p-2 rounded-xl border border-zinc-200 bg-white text-zinc-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -502,12 +505,12 @@ export const AdminUsersManagementView: React.FC = () => {
             ))
           )}
           {nextPageToken && (
-            <div className="pt-4 pb-2 flex justify-center">
+            <div className="pt-4 pb-3 flex justify-center">
               <button
                 type="button"
                 onClick={handleLoadMore}
                 disabled={isLoadingMore}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-neutral-700 bg-neutral-900 hover:bg-neutral-800 text-blue-400 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 h-9 px-4 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isLoadingMore ? 'animate-spin' : ''}`} />
                 <span>{isLoadingMore ? 'Đang tải thêm...' : 'Tải thêm người dùng'}</span>
@@ -519,80 +522,80 @@ export const AdminUsersManagementView: React.FC = () => {
 
       {/* Modal: Thêm User mới */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-fade-in">
-          <div className="relative w-full max-w-md rounded-3xl border border-neutral-700 bg-neutral-950 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="relative w-full max-w-md rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-4 text-zinc-900">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200">
               <div className="flex items-center gap-2">
-                <Users className="w-5 h-5 text-blue-400" />
-                <h3 className="font-black text-white text-base">Thêm Người Dùng Mới</h3>
+                <Users className="w-4 h-4 text-teal-700" />
+                <h3 className="font-bold text-zinc-950 text-base">Thêm Người Dùng Mới</h3>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={handleCreateUser} className="space-y-4 text-xs">
               <div>
-                <label className="text-neutral-300 font-bold block mb-1">Họ và Tên *</label>
+                <label className="text-zinc-700 font-semibold block mb-1">Họ và Tên *</label>
                 <input
                   type="text"
                   required
                   placeholder="Ví dụ: Hoàng Minh Nhật"
                   value={newUserForm.name}
                   onChange={(e) => setNewUserForm({ ...newUserForm, name: e.target.value })}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 />
               </div>
 
               <div>
-                <label className="text-neutral-300 font-bold block mb-1">Địa chỉ Email *</label>
+                <label className="text-zinc-700 font-semibold block mb-1">Địa chỉ Email *</label>
                 <input
                   type="email"
                   required
                   placeholder="nhat.hoang@voyager.vn"
                   value={newUserForm.email}
                   onChange={(e) => setNewUserForm({ ...newUserForm, email: e.target.value })}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 />
               </div>
 
               <div>
-                <label className="text-neutral-300 font-bold block mb-1">Số điện thoại</label>
+                <label className="text-zinc-700 font-semibold block mb-1">Số điện thoại</label>
                 <input
                   type="tel"
                   placeholder="0912 345 678"
                   value={newUserForm.phone}
                   onChange={(e) => setNewUserForm({ ...newUserForm, phone: e.target.value })}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 />
               </div>
 
               <div>
-                <label className="text-neutral-300 font-bold block mb-1">Vai trò phân quyền (RBAC)</label>
+                <label className="text-zinc-700 font-semibold block mb-1">Vai trò phân quyền (RBAC)</label>
                 <select
                   value={newUserForm.role}
                   onChange={(e: any) => setNewUserForm({ ...newUserForm, role: e.target.value })}
-                  className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 >
                   <option value="Khách du lịch">Khách du lịch (User)</option>
                   <option value="Admin">Admin (Quản trị viên)</option>
                 </select>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-3">
+              <div className="pt-2 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-bold transition"
+                  className="h-9 px-4 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 font-semibold transition cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-lg shadow-blue-950/40 transition active:scale-95"
+                  className="h-9 flex items-center gap-1.5 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold shadow-xs transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tạo Tài Khoản</span>
@@ -605,40 +608,40 @@ export const AdminUsersManagementView: React.FC = () => {
 
       {/* Modal: Hiển thị Liên kết đặt mật khẩu an toàn */}
       {resetLinkModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 animate-fade-in">
-          <div className="relative w-full max-w-lg rounded-3xl border border-blue-500/30 bg-neutral-950 p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/45 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="relative w-full max-w-lg rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xl space-y-4 text-zinc-900">
+            <div className="flex items-center justify-between pb-3 border-b border-zinc-200">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-blue-400" />
-                <h3 className="font-black text-white text-base">Tạo Tài Khoản Thành Công</h3>
+                <CheckCircle2 className="w-5 h-5 text-emerald-700" />
+                <h3 className="font-bold text-zinc-950 text-base">Tạo Tài Khoản Thành Công</h3>
               </div>
               <button
                 onClick={() => {
                   setResetLinkModal(null);
                   setIsCopied(false);
                 }}
-                className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800 transition"
+                className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 transition cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <p className="text-neutral-300">
-                Tài khoản cho <strong className="text-blue-300">{resetLinkModal.name}</strong> ({resetLinkModal.email}) đã được khởi tạo thành công không cần mật khẩu mặc định.
+              <p className="text-zinc-600">
+                Tài khoản cho <strong className="text-zinc-950">{resetLinkModal.name}</strong> ({resetLinkModal.email}) đã được khởi tạo thành công không cần mật khẩu mặc định.
               </p>
-              <div className="rounded-xl border border-red-500/30 bg-red-600/10 p-3 text-red-200 leading-relaxed">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900 leading-relaxed">
                 Vui lòng sao chép liên kết thiết lập mật khẩu bên dưới và gửi an toàn cho người dùng:
               </div>
 
               <div>
-                <label className="text-neutral-400 font-bold block mb-1">Liên kết đặt mật khẩu:</label>
+                <label className="text-zinc-600 font-semibold block mb-1">Liên kết đặt mật khẩu:</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     readOnly
                     value={resetLinkModal.link}
-                    className="w-full bg-neutral-900 border border-neutral-700 rounded-xl px-3 py-2 text-neutral-200 text-xs font-mono select-all focus:outline-none"
+                    className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-800 text-xs font-mono select-all focus:outline-none"
                   />
                   <button
                     type="button"
@@ -647,7 +650,7 @@ export const AdminUsersManagementView: React.FC = () => {
                       setIsCopied(true);
                       setTimeout(() => setIsCopied(false), 2500);
                     }}
-                    className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold transition cursor-pointer"
+                    className="shrink-0 h-9 flex items-center gap-1.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold transition cursor-pointer"
                   >
                     {isCopied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
                     <span>{isCopied ? 'Đã chép' : 'Sao chép'}</span>
@@ -663,7 +666,7 @@ export const AdminUsersManagementView: React.FC = () => {
                   setResetLinkModal(null);
                   setIsCopied(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-white font-bold transition"
+                className="h-9 px-4 rounded-xl bg-[#142423] hover:bg-[#192B29] text-white font-semibold transition cursor-pointer"
               >
                 Đóng
               </button>

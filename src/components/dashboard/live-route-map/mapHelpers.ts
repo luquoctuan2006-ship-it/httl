@@ -6,13 +6,13 @@ export { getWeatherDescription } from '../../../utils/route/weatherParser';
 export type MapColorMode = 'status' | 'day_cluster';
 
 export const DAY_CLUSTER_PALETTE = [
-  '#2563EB', // Ngày 1 - Blue
-  '#059669', // Ngày 2 - Emerald
+  '#0F766E', // Ngày 1 - Coastal Teal
+  '#047857', // Ngày 2 - Emerald
   '#D97706', // Ngày 3 - Amber
-  '#7C3AED', // Ngày 4 - Violet
-  '#DC2626', // Ngày 5 - Red
-  '#0891B2', // Ngày 6 - Cyan
-  '#4F46E5', // Ngày 7 - Indigo
+  '#0369A1', // Ngày 4 - Sky Slate
+  '#E11D48', // Ngày 5 - Rose
+  '#4F46E5', // Ngày 6 - Indigo
+  '#142423', // Ngày 7 - Pine Slate
 ] as const;
 
 export function getDayClusterColor(dayIndex?: number): string {

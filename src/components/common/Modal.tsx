@@ -27,34 +27,47 @@ export const Modal: React.FC<ModalProps> = ({
   subtitle,
   icon,
   maxWidth = 'md',
-  headerClassName = 'bg-neutral-950 text-white border-b-2 border-blue-600',
+  headerClassName = 'bg-white text-zinc-900 border-b border-zinc-200',
   scrollable = false,
   hideHeader = false,
   children,
 }) => {
   if (!isOpen) return null;
+  const isDarkHeader = headerClassName.includes('text-white');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-[2px] flex items-center justify-center p-4">
       <div
-        className={`bg-white text-neutral-900 rounded-3xl ${MAX_WIDTH_CLASSES[maxWidth]} w-full border border-neutral-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
+        className={`bg-white text-zinc-900 rounded-2xl ${MAX_WIDTH_CLASSES[maxWidth]} w-full border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
           scrollable ? 'max-h-[92vh] flex flex-col' : ''
         }`}
       >
         {!hideHeader && (
-          <div className={`px-6 py-4 flex items-center justify-between gap-3 shrink-0 ${headerClassName}`}>
+          <div className={`px-5 py-4 flex items-center justify-between gap-3 shrink-0 ${headerClassName}`}>
             <div className="flex items-start gap-2.5 min-w-0">
-              {icon && <span className="mt-0.5 shrink-0 text-blue-400">{icon}</span>}
+              {icon && (
+                <span className={`mt-0.5 shrink-0 ${isDarkHeader ? 'text-teal-300' : 'text-teal-700'}`}>
+                  {icon}
+                </span>
+              )}
               <div className="min-w-0">
-                <h3 className="text-sm font-extrabold">{title}</h3>
-                {subtitle && <p className="text-[11px] opacity-85 font-medium mt-0.5 leading-snug">{subtitle}</p>}
+                <h3 className="text-sm font-bold tracking-tight">{title}</h3>
+                {subtitle && (
+                  <p className={`text-xs mt-0.5 leading-snug ${isDarkHeader ? 'text-zinc-300' : 'text-zinc-500'}`}>
+                    {subtitle}
+                  </p>
+                )}
               </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Đóng hộp thoại"
-              className="p-1.5 rounded-lg hover:bg-white/15 transition cursor-pointer"
+              className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 ${
+                isDarkHeader
+                  ? 'text-zinc-300 hover:text-white hover:bg-white/10'
+                  : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100'
+              }`}
             >
               <X className="w-4 h-4" />
             </button>
@@ -87,18 +100,18 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
   onSubmitClick,
   disabled = false,
   cancelDisabled = false,
-  submitVariant = 'blue',
+  submitVariant = 'teal',
   bordered = true,
   align = 'end',
 }) => {
   const submitClasses =
     submitVariant === 'rose' || submitVariant === 'red'
-      ? 'bg-red-600 hover:bg-red-700'
-      : 'bg-blue-600 hover:bg-blue-700';
+      ? 'bg-rose-600 hover:bg-rose-700'
+      : 'bg-teal-700 hover:bg-teal-800';
 
   return (
     <div
-      className={`${bordered ? 'pt-3 border-t border-neutral-100' : 'pt-2'} flex items-center ${
+      className={`${bordered ? 'pt-3 border-t border-zinc-200' : 'pt-2'} flex items-center ${
         align === 'center' ? 'justify-center' : 'justify-end'
       } gap-2`}
     >
@@ -106,7 +119,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
         type="button"
         onClick={onCancel}
         disabled={cancelDisabled}
-        className="px-4 py-2 rounded-xl font-bold text-neutral-600 hover:bg-neutral-100 disabled:opacity-50 cursor-pointer"
+        className="h-9 px-4 rounded-xl border border-zinc-200 bg-white text-xs font-semibold text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 transition"
       >
         {cancelLabel}
       </button>
@@ -114,7 +127,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({
         type={submitType}
         onClick={onSubmitClick}
         disabled={disabled}
-        className={`px-4 py-2 ${submitClasses} text-white rounded-xl font-bold shadow-xs transition disabled:opacity-50 cursor-pointer`}
+        className={`h-9 px-4 ${submitClasses} text-white rounded-xl text-xs font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0`}
       >
         {submitLabel}
       </button>

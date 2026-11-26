@@ -1090,4 +1090,162 @@ export function computeAiPreviewMinLossCut(params: {
   return solveMinimumLossBudgetCut(syntheticTrip, effectiveActivityBudget);
 }
 
+export type CandidateSpatialStatus = 'on_route' | 'central' | 'nearby' | 'far' | 'unlocated';
+
+export interface CandidateSpatialInfo {
+  status: CandidateSpatialStatus;
+  label: string;
+  detailLabel: string;
+  distanceToRouteKm: number | null;
+  distanceToCenterKm: number | null;
+}
+
+function pointToSegmentDistanceKm(
+  point: { lat: number; lng: number },
+  segA: { lat: number; lng: number },
+  segB: { lat: number; lng: number },
+): number {
+  const meanLatRad = (((segA.lat + segB.lat + point.lat) / 3) * Math.PI) / 180;
+  const cosLat = Math.max(0.2, Math.cos(meanLatRad));
+  const ax = segA.lng * cosLat;
+  const ay = segA.lat;
+  const bx = segB.lng * cosLat;
+  const by = segB.lat;
+  const px = point.lng * cosLat;
+  const py = point.lat;
+
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-12) {
+    return haversineDistanceKm(point, segA);
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const proj = {
+    lat: segA.lat + t * (segB.lat - segA.lat),
+    lng: segA.lng + t * (segB.lng - segA.lng),
+  };
+  return haversineDistanceKm(point, proj);
+}
+
+/**
+ * Phân loại vị trí không gian của từng địa điểm gợi ý:
+ * - "Tiện đường": nằm sát hành lang tuyến đi (<= 3.5 km từ đoạn tuyến hoặc được đánh dấu onRoute)
+ * - "Trung tâm": nằm trong bán kính <= 4.5 km quanh tâm điểm đến
+ * - "Lân cận": bán kính <= 15 km quanh trung tâm hoặc <= 10 km từ tuyến
+ * - "Xa trung tâm": > 15 km
+ */
+export function computeCandidateSpatialProximity(params: {
+  candidate: Pick<CandidatePlaceItem, 'coordinates' | 'onRoute'>;
+  routePoints: ReadonlyArray<{ lat: number; lng: number }>;
+  centerPoint?: { lat: number; lng: number } | null;
+}): CandidateSpatialInfo {
+  const { candidate, routePoints, centerPoint } = params;
+  const coords = candidate.coordinates;
+
+  if (!coords || !Number.isFinite(coords.lat) || !Number.isFinite(coords.lng)) {
+    if (candidate.onRoute) {
+      return {
+        status: 'on_route',
+        label: 'Tiện đường',
+        detailLabel: 'Trên hành lang tuyến',
+        distanceToRouteKm: null,
+        distanceToCenterKm: null,
+      };
+    }
+    return {
+      status: 'unlocated',
+      label: 'Chưa rõ tọa độ',
+      detailLabel: 'Theo khu vực gợi ý',
+      distanceToRouteKm: null,
+      distanceToCenterKm: null,
+    };
+  }
+
+  const distanceToCenterKm =
+    centerPoint && Number.isFinite(centerPoint.lat) && Number.isFinite(centerPoint.lng)
+      ? Number(haversineDistanceKm(coords, centerPoint).toFixed(1))
+      : null;
+
+  let minRouteKm: number | null = null;
+  if (routePoints.length >= 2) {
+    let best = Infinity;
+    for (let i = 1; i < routePoints.length; i += 1) {
+      const dist = pointToSegmentDistanceKm(coords, routePoints[i - 1], routePoints[i]);
+      if (dist < best) best = dist;
+    }
+    if (Number.isFinite(best)) {
+      minRouteKm = Number(best.toFixed(1));
+    }
+  } else if (routePoints.length === 1) {
+    minRouteKm = Number(haversineDistanceKm(coords, routePoints[0]).toFixed(1));
+  }
+
+  // Nếu nằm ngay sát trung tâm điểm đến (<= 2.5 km), ưu tiên nhãn "Trung tâm"
+  // trừ khi candidate thực sự là trạm/điểm dừng dọc tuyến ở ngoài điểm đến
+  if (distanceToCenterKm !== null && distanceToCenterKm <= 2.5 && !candidate.onRoute) {
+    return {
+      status: 'central',
+      label: 'Trung tâm',
+      detailLabel: distanceToCenterKm <= 0.4 ? 'Ngay trung tâm' : `Cách tâm ${distanceToCenterKm} km`,
+      distanceToRouteKm: minRouteKm,
+      distanceToCenterKm,
+    };
+  }
+
+  if (candidate.onRoute || (minRouteKm !== null && minRouteKm <= 3.5 && (distanceToCenterKm === null || distanceToCenterKm > 2.5))) {
+    return {
+      status: 'on_route',
+      label: 'Tiện đường',
+      detailLabel:
+        minRouteKm !== null && minRouteKm > 0.3
+          ? `Cách tuyến ${minRouteKm} km`
+          : 'Ngay trên tuyến',
+      distanceToRouteKm: minRouteKm,
+      distanceToCenterKm,
+    };
+  }
+
+  if (distanceToCenterKm !== null && distanceToCenterKm <= 4.5) {
+    return {
+      status: 'central',
+      label: 'Trung tâm',
+      detailLabel: `Cách tâm ${distanceToCenterKm} km`,
+      distanceToRouteKm: minRouteKm,
+      distanceToCenterKm,
+    };
+  }
+
+  if (
+    (distanceToCenterKm !== null && distanceToCenterKm <= 15) ||
+    (minRouteKm !== null && minRouteKm <= 10)
+  ) {
+    const refKm =
+      minRouteKm !== null && (distanceToCenterKm === null || minRouteKm < distanceToCenterKm)
+        ? `Cách tuyến ${minRouteKm} km`
+        : `Cách tâm ${distanceToCenterKm} km`;
+    return {
+      status: 'nearby',
+      label: 'Gần tuyến / tâm',
+      detailLabel: refKm,
+      distanceToRouteKm: minRouteKm,
+      distanceToCenterKm,
+    };
+  }
+
+  return {
+    status: 'far',
+    label: 'Khu vực ngoài tâm',
+    detailLabel:
+      distanceToCenterKm !== null
+        ? `Cách tâm ${distanceToCenterKm} km`
+        : minRouteKm !== null
+          ? `Cách tuyến ${minRouteKm} km`
+          : 'Xa trung tâm',
+    distanceToRouteKm: minRouteKm,
+    distanceToCenterKm,
+  };
+}
+
+
 

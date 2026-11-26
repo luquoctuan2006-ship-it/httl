@@ -5,7 +5,7 @@ import { TimelineSchedule } from "../dashboard/TimelineSchedule";
 import { OfflineIndicator } from "../dashboard/OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
 import { AuthUser } from "../../types/auth";
-import { Compass } from "lucide-react";
+import { AlertTriangle, Bell, Compass, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 const LiveRouteMap = lazy(() =>
   import("../dashboard/LiveRouteMap").then((m) => ({ default: m.LiveRouteMap })),
@@ -28,9 +28,6 @@ const AlertsListModal = lazy(() =>
 const ActivityDetailModal = lazy(() =>
   import("../modals/ActivityDetailModal").then((m) => ({ default: m.ActivityDetailModal })),
 );
-const AdminDashboardView = lazy(() =>
-  import("./AdminDashboardView").then((m) => ({ default: m.AdminDashboardView })),
-);
 const AdminTripsManagementView = lazy(() =>
   import("./AdminTripsManagementView").then((m) => ({ default: m.AdminTripsManagementView })),
 );
@@ -42,7 +39,7 @@ const AdminAIManagementView = lazy(() =>
 );
 
 const AdminPanelFallback = ({ label = "Đang tải phân hệ..." }: { label?: string }) => (
-  <div className="rounded-3xl bg-[#090B11] border border-neutral-800 p-10 text-center text-xs font-semibold text-neutral-400">
+  <div className="rounded-2xl bg-white border border-zinc-200 p-10 text-center text-xs font-semibold text-zinc-500">
     {label}
   </div>
 );
@@ -107,6 +104,7 @@ export function AdminDashboard({
   onAddGuestCompanion,
   onRemoveGuestCompanion,
   onOpenGuestModeWithCode,
+  isMemberRealtimeConnected = false,
 }: {
   trip: TripData | null;
   trips: TripData[];
@@ -163,35 +161,40 @@ export function AdminDashboard({
   onOpenAIOptimize?: () => void;
   onOpenAutoArrange?: () => void;
   onEnsureFullTrip?: (tripId: string) => Promise<TripData | null>;
-  onManageJoinCode?: (action: 'generate' | 'rotate' | 'toggle') => Promise<void>;
+  onManageJoinCode?: (
+    action: 'generate' | 'rotate' | 'toggle' | 'set_expiry',
+    options?: { enabled?: boolean; expiresInMinutes?: number | null; silent?: boolean },
+  ) => Promise<void>;
   onAddGuestCompanion?: (payload: { name: string; phone?: string; specialPreference?: string }) => Promise<void>;
   onRemoveGuestCompanion?: (memberId: string) => Promise<void>;
   onOpenGuestModeWithCode?: (joinCode: string, guestName?: string) => Promise<void>;
+  isMemberRealtimeConnected?: boolean;
 }) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const emptyTripNotice = (
-    <div className="rounded-3xl bg-[#090B11] border border-neutral-800 p-10 text-center space-y-4">
-      <div className="w-12 h-12 rounded-2xl bg-blue-600/15 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto">
+    <div className="rounded-2xl bg-white border border-zinc-200 p-10 text-center space-y-4">
+      <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center mx-auto">
         <Compass className="w-6 h-6" />
       </div>
-      <h3 className="text-lg font-black text-white">Chưa có chuyến đi nào trong hệ thống</h3>
-      <p className="text-xs text-neutral-400 max-w-md mx-auto">
-        Tạo chuyến đi đầu tiên để sắp xếp lịch trình, theo dõi cảnh báo hoặc phân tích dữ liệu hoạch định.
+      <h3 className="text-lg font-bold text-zinc-950">Chưa có chuyến đi nào được chọn</h3>
+      <p className="text-xs text-zinc-500 max-w-md mx-auto">
+        Chọn một chuyến đi trong mục Quản lý chuyến đi hoặc tạo mới để điều phối lịch trình, bản đồ, thành viên và ngân sách.
       </p>
       <button
         type="button"
         onClick={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-        className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition"
+        className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
       >
         + Tạo chuyến đi mới
       </button>
     </div>
   );
 
+  const activeAlertsCount = trip ? (trip.alerts || []).length : 0;
+
   return (
-    <div className="relative flex min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[radial-gradient(circle_at_top_left,#0E172A,#07090F_35%,#05070C_100%)] text-neutral-200 font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(37,99,235,0.14),transparent_42%,rgba(220,38,38,0.10))] pointer-events-none" />
+    <div className="relative flex min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#F5F6F4] text-zinc-900 font-['Plus_Jakarta_Sans',sans-serif]">
       <div className="relative flex min-h-full lg:h-full w-full min-w-0">
       <Sidebar
         currentTab={currentTab}
@@ -201,6 +204,7 @@ export function AdminDashboard({
         onOpenAccount={onOpenAccount}
         onSelectTab={handleSelectTab}
         tripCount={trips.length}
+        hasActiveTrip={Boolean(trip)}
         onOpenAIPlanner={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
         isMobileOpen={isMobileSidebarOpen}
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
@@ -236,9 +240,9 @@ export function AdminDashboard({
           {firebaseStatus === 'error' && (
             <div
               role="status"
-              className="px-4 py-2.5 rounded-xl bg-red-600/10 border border-red-500/35 text-red-300 text-xs font-semibold flex items-center gap-2"
+              className="px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2"
             >
-              <span>⚠️</span>
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
               <span>Không thể đồng bộ cơ sở dữ liệu Firestore Cloud</span>
             </div>
           )}
@@ -249,24 +253,11 @@ export function AdminDashboard({
             </Suspense>
           )}
           {!tripsLoaded && !['users', 'ai'].includes(currentTab) ? (
-            <div className="rounded-3xl bg-[#090B11] border border-neutral-800 p-12 text-center text-sm text-neutral-400">
+            <div className="rounded-2xl bg-white border border-zinc-200 p-12 text-center text-sm text-zinc-500">
               Đang tải dữ liệu hệ thống...
             </div>
           ) : (
             <>
-              {currentTab === 'dashboard' && (
-                trip ? (
-                  <Suspense fallback={<AdminPanelFallback label="Đang tải tổng quan quản trị..." />}>
-                    <AdminDashboardView
-                      trip={trip}
-                      trips={trips}
-                      onNavigate={handleSelectTab}
-                      onOpenAIPlanner={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-                      onOpenAIOptimize={onOpenAIOptimize || (() => setIsAIOptimizeOpen(true))}
-                    />
-                  </Suspense>
-                ) : emptyTripNotice
-              )}
 
               {currentTab === 'trips' && (
                 <Suspense fallback={<AdminPanelFallback label="Đang tải quản lý chuyến đi..." />}>
@@ -295,26 +286,58 @@ export function AdminDashboard({
               {currentTab === 'schedule' && (
                 trip ? (
                   <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h2 className="text-xl font-black text-white">Chi tiết Lịch trình Toàn bộ Hành trình</h2>
-                        <p className="text-xs text-neutral-400 font-medium">
-                          Xem và chỉnh sửa toàn bộ các chặng từ Ngày 1 đến Ngày {trip.totalDays}
+                    <div className="rounded-2xl bg-white border border-zinc-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 className="text-base font-bold text-zinc-950 truncate">
+                          Lịch trình hành trình · {trip.title}
+                        </h2>
+                        <p className="text-xs text-zinc-500 font-medium mt-0.5 tabular-nums truncate">
+                          {trip.originFull} → {trip.destinationFull} · {trip.dates} · {trip.totalDays} ngày · {trip.vehicle}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {onOpenAutoArrange && (
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {canUndo && onUndo && (
                           <button
-                            onClick={onOpenAutoArrange}
-                            className="px-3.5 py-2 bg-gradient-to-r from-blue-600 to-red-600 hover:from-blue-500 hover:to-red-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-950/40 transition flex items-center gap-1.5 cursor-pointer"
-                            title="Tự động kiểm tra xung đột thời gian, sắp xếp lại thứ tự và chèn khoảng đệm di chuyển"
+                            type="button"
+                            onClick={onUndo}
+                            className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
-                            <span>⚡ Tự động xếp lịch</span>
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Hoàn tác</span>
                           </button>
                         )}
                         <button
+                          type="button"
+                          onClick={() => setIsAlertsModalOpen(true)}
+                          className={`h-9 px-3 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                            activeAlertsCount > 0
+                              ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                              : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
+                          }`}
+                        >
+                          <Bell className="w-3.5 h-3.5" />
+                          <span>Cảnh báo</span>
+                          {activeAlertsCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold tabular-nums">
+                              {activeAlertsCount}
+                            </span>
+                          )}
+                        </button>
+                        {onOpenAutoArrange && (
+                          <button
+                            type="button"
+                            onClick={onOpenAutoArrange}
+                            className="h-9 px-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            title="Tự động kiểm tra xung đột thời gian, sắp xếp lại thứ tự và chèn khoảng đệm di chuyển"
+                          >
+                            <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700" />
+                            <span>Tự động xếp lịch</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
                           onClick={() => setIsAddActivityOpen(true)}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-950/40 transition cursor-pointer"
+                          className="h-9 px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                         >
                           + Thêm hoạt động mới
                         </button>
@@ -345,8 +368,8 @@ export function AdminDashboard({
                 trip ? (
                   <div className="space-y-4">
                     <div>
-                      <h2 className="text-xl font-black text-white">Quản lý Bản đồ Tuyến đường & Tiến độ Lịch trình</h2>
-                      <p className="text-xs text-neutral-400 font-medium">
+                      <h2 className="text-lg font-bold text-zinc-950">Quản lý Bản đồ Tuyến đường & Tiến độ Lịch trình</h2>
+                      <p className="text-xs text-zinc-500 font-medium">
                         Hiển thị thứ tự điểm tham quan, khoảng cách và thời gian di chuyển dự kiến trên cung đường {trip.originFull} - {trip.destinationFull}
                       </p>
                     </div>
@@ -377,6 +400,8 @@ export function AdminDashboard({
                       onClearSearch={() => setSearchQuery('')}
                       joinCode={trip.joinCode}
                       joinCodeEnabled={trip.joinCodeEnabled ?? true}
+                      joinCodeExpiresAt={trip.joinCodeExpiresAt ?? null}
+                      isRealtimeSyncActive={isMemberRealtimeConnected}
                       isTripOwner
                       currentUserUid={authUser.id}
                       onManageJoinCode={onManageJoinCode}

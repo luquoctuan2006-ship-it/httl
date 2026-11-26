@@ -1,6 +1,7 @@
 import type { Express, RequestHandler } from 'express';
 import type { TripData } from '../../types/travel';
 import {
+  isJoinCodeExpired,
   isValidJoinCodeFormat,
   normalizeJoinCode,
   sanitizeTripForGuest,
@@ -9,11 +10,44 @@ import { computeRoadRouteLegs } from './routing';
 
 interface GuestRouteDependencies {
   findTripByJoinCode: (joinCode: string) => Promise<TripData | null>;
+  autoLockExpiredJoinCode?: (trip: TripData) => Promise<TripData>;
   rateLimiter: RequestHandler;
 }
 
 export function registerGuestRoutes(app: Express, dependencies: GuestRouteDependencies) {
-  const { findTripByJoinCode, rateLimiter } = dependencies;
+  const { findTripByJoinCode, autoLockExpiredJoinCode, rateLimiter } = dependencies;
+
+  async function validateGuestCodeTrip(joinCode: string) {
+    const trip = await findTripByJoinCode(joinCode);
+    if (!trip) {
+      return {
+        ok: false as const,
+        status: 404,
+        code: 'JOIN_CODE_NOT_FOUND',
+        error: 'Không tìm thấy chuyến đi với mã này. Vui lòng kiểm tra lại với trưởng đoàn hoặc người thân.',
+      };
+    }
+    if (isJoinCodeExpired(trip)) {
+      if (autoLockExpiredJoinCode) {
+        await autoLockExpiredJoinCode(trip);
+      }
+      return {
+        ok: false as const,
+        status: 403,
+        code: 'JOIN_CODE_EXPIRED',
+        error: 'Mã tham gia chuyến đi đã hết thời hạn sử dụng và đã tự động khóa.',
+      };
+    }
+    if (trip.joinCodeEnabled === false) {
+      return {
+        ok: false as const,
+        status: 403,
+        code: 'JOIN_CODE_DISABLED',
+        error: 'Chủ chuyến đi đã tạm khóa quyền vào bằng mã cho chuyến này.',
+      };
+    }
+    return { ok: true as const, trip };
+  }
 
   app.post('/api/guest/access', rateLimiter, async (req, res) => {
     const rawCode = (req.body as { joinCode?: unknown })?.joinCode;
@@ -28,19 +62,15 @@ export function registerGuestRoutes(app: Express, dependencies: GuestRouteDepend
     }
 
     try {
-      const trip = await findTripByJoinCode(joinCode);
-      if (!trip) {
-        return res.status(404).json({
+      const check = await validateGuestCodeTrip(joinCode);
+      if (!check.ok) {
+        return res.status(check.status).json({
           success: false,
-          error: 'Không tìm thấy chuyến đi với mã này. Vui lòng kiểm tra lại với trưởng đoàn hoặc người thân.',
+          code: check.code,
+          error: check.error,
         });
       }
-      if (trip.joinCodeEnabled === false) {
-        return res.status(403).json({
-          success: false,
-          error: 'Chủ chuyến đi đã tạm khóa quyền vào bằng mã cho chuyến này.',
-        });
-      }
+      const { trip } = check;
 
       const guestName =
         typeof rawGuestName === 'string' && rawGuestName.trim()
@@ -69,13 +99,15 @@ export function registerGuestRoutes(app: Express, dependencies: GuestRouteDepend
     }
 
     try {
-      const trip = await findTripByJoinCode(joinCode);
-      if (!trip) {
-        return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi với mã này.' });
+      const check = await validateGuestCodeTrip(joinCode);
+      if (!check.ok) {
+        return res.status(check.status).json({
+          success: false,
+          code: check.code,
+          error: check.error,
+        });
       }
-      if (trip.joinCodeEnabled === false) {
-        return res.status(403).json({ success: false, error: 'Quyền truy cập bằng mã đã bị tạm khóa.' });
-      }
+      const { trip } = check;
       return res.json({
         success: true,
         joinCode: trip.joinCode || joinCode,
@@ -95,9 +127,9 @@ export function registerGuestRoutes(app: Express, dependencies: GuestRouteDepend
     }
 
     try {
-      const trip = await findTripByJoinCode(joinCode);
-      if (!trip || trip.joinCodeEnabled === false) {
-        return res.status(403).json({ success: false, error: 'Mã tham gia không còn hiệu lực.' });
+      const check = await validateGuestCodeTrip(joinCode);
+      if (!check.ok) {
+        return res.status(403).json({ success: false, code: check.code, error: check.error });
       }
       const result = await computeRoadRouteLegs(body.points);
       if (result.status === 400) {

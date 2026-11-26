@@ -1,6 +1,12 @@
 import { Activity, DaySchedule, TripData, Waypoint, TripMember, OperationalAlert, AISuggestion, ExpenseInvoice, RouteStopWeather } from '../../types/travel';
 import { isLegacyHashedCoordinate } from '../route/vietnamGeo';
-import { countPassengerMembers, getMemberInitials, isValidJoinCodeFormat, normalizeJoinCode } from './tripJoinHelpers';
+import {
+  countPassengerMembers,
+  getMemberInitials,
+  isValidJoinCodeFormat,
+  normalizeJoinCode,
+  normalizeJoinCodeExpiresAt,
+} from './tripJoinHelpers';
 
 function createEmptyTripTemplate(overrides?: { id?: string; isSummary?: boolean }): TripData {
   return {
@@ -333,6 +339,7 @@ export function normalizeTripData(value: unknown): TripData {
   const normalizedJoinCode = normalizeJoinCode(candidate.joinCode);
   const joinCode = isValidJoinCodeFormat(normalizedJoinCode) ? normalizedJoinCode : undefined;
   const joinCodeEnabled = typeof candidate.joinCodeEnabled === 'boolean' ? candidate.joinCodeEnabled : true;
+  const joinCodeExpiresAt = normalizeJoinCodeExpiresAt(candidate.joinCodeExpiresAt);
   const participantUids = Array.isArray(candidate.participantUids)
     ? Array.from(
         new Set(
@@ -491,6 +498,7 @@ export function normalizeTripData(value: unknown): TripData {
     ...(typeof candidate.ownerId === 'string' ? { ownerId: candidate.ownerId } : {}),
     ...(joinCode ? { joinCode } : {}),
     joinCodeEnabled,
+    ...(joinCodeExpiresAt !== undefined ? { joinCodeExpiresAt } : {}),
     ...(participantUids.length > 0 ? { participantUids } : {}),
     code,
     title,
@@ -673,6 +681,7 @@ export function normalizeTripSummary(value: unknown, fallbackId?: string): TripD
   const normalizedSummaryJoinCode = normalizeJoinCode(candidate.joinCode);
   const summaryJoinCode = isValidJoinCodeFormat(normalizedSummaryJoinCode) ? normalizedSummaryJoinCode : undefined;
   const summaryJoinCodeEnabled = typeof candidate.joinCodeEnabled === 'boolean' ? candidate.joinCodeEnabled : true;
+  const summaryJoinCodeExpiresAt = normalizeJoinCodeExpiresAt(candidate.joinCodeExpiresAt);
   const summaryParticipantUids = Array.isArray(candidate.participantUids)
     ? Array.from(
         new Set(
@@ -689,6 +698,7 @@ export function normalizeTripSummary(value: unknown, fallbackId?: string): TripD
     ...(typeof candidate.ownerId === 'string' ? { ownerId: candidate.ownerId } : {}),
     ...(summaryJoinCode ? { joinCode: summaryJoinCode } : {}),
     joinCodeEnabled: summaryJoinCodeEnabled,
+    ...(summaryJoinCodeExpiresAt !== undefined ? { joinCodeExpiresAt: summaryJoinCodeExpiresAt } : {}),
     ...(summaryParticipantUids.length > 0 ? { participantUids: summaryParticipantUids } : {}),
     code,
     title,

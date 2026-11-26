@@ -16,6 +16,7 @@ import {
   type SingleFlightQueue,
 } from '../utils/trip/tripSyncHelpers';
 import { computeTripBudgetSummaryFields, syncBudgetAlertsIntoTrip } from '../utils/trip/budgetAlerts';
+import { emitJoinSignal, markAwaitingParticipantSync } from '../services/memberRealtimeSync';
 
 const HAS_EXPLICIT_DATE_REGEX =
   /(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*[–—-]\s*\d{1,2}\s*THG\s*\d{1,2})/i;
@@ -81,6 +82,7 @@ interface UseTripActionsOptions {
   saveQueueRef: MutableRefObject<SingleFlightQueue>;
   lastSavedContentByTripIdRef: MutableRefObject<Record<string, string>>;
   latestServerVersionByTripIdRef: MutableRefObject<Record<string, number>>;
+  publishMemberChange?: (updatedTrip: TripData) => Promise<void>;
   showToast: (
     text: string,
     type?: 'success' | 'error' | 'info',
@@ -118,6 +120,7 @@ export function useTripActions({
   saveQueueRef,
   lastSavedContentByTripIdRef,
   latestServerVersionByTripIdRef,
+  publishMemberChange,
   showToast,
 }: UseTripActionsOptions) {
   const [isAIApplied, setIsAIApplied] = useState<boolean>(false);
@@ -286,6 +289,7 @@ export function useTripActions({
       setCurrentDayIndex(1);
       setIsAIApplied(false);
       setLastOptimizedTripSnapshot(null);
+      void publishMemberChange?.(savedClone);
       showToast(`Đã nhân bản thành tour "${savedClone.title}"!`, 'success');
     } catch (error: any) {
       console.error('Clone trip error:', error);
@@ -712,6 +716,7 @@ export function useTripActions({
           latestServerVersionByTripIdRef.current[tripId] = result.version;
         }
 
+        let syncedNextTrip: TripData | null = null;
         setTrip((prev) => {
           if (!prev || prev.id !== tripId) return prev;
           const prevWasClean = getTripComparableJson(prev) === lastSavedContentByTripIdRef.current[tripId];
@@ -725,11 +730,13 @@ export function useTripActions({
             membersStatus: `${presentCount}/${members.length} đã điểm danh`,
             ...(typeof result.version === 'number' ? { version: result.version } : {}),
           };
+          syncedNextTrip = nextTrip;
           if (prevWasClean) {
             lastSavedContentByTripIdRef.current[tripId] = getTripComparableJson(nextTrip);
           }
           return nextTrip;
         });
+        void publishMemberChange?.(syncedNextTrip || { ...optimisticTrip, ...(typeof result.version === 'number' ? { version: result.version } : {}) });
         showToast(`Đã lưu điểm danh: ${member.name} (${attendanceStatus})`, 'success');
       });
     } catch (error) {
@@ -747,10 +754,13 @@ export function useTripActions({
         return;
       }
       console.warn('PATCH điểm danh thất bại, chuyển sang lưu toàn bộ chuyến đi:', error);
-      await saveTripToFirestore(
+      const saved = await saveTripToFirestore(
         optimisticTrip,
         `Đã lưu điểm danh: ${member.name} (${attendanceStatus})`,
       );
+      if (saved) {
+        void publishMemberChange?.(optimisticTrip);
+      }
     }
   };
 
@@ -827,7 +837,10 @@ export function useTripActions({
       membersOnline: cleanedMembers.filter((m) => m.status === 'online').length,
       telematics,
     };
-    await saveTripToFirestore(updatedTrip, 'Đã cập nhật danh sách thành viên!');
+    const saved = await saveTripToFirestore(updatedTrip, 'Đã cập nhật danh sách thành viên!');
+    if (saved !== false) {
+      void publishMemberChange?.(updatedTrip);
+    }
   };
 
   const handleUpdateTrip = async (updatedTrip: TripData, message?: string) => {
@@ -860,7 +873,7 @@ export function useTripActions({
       setIsAIApplied(false);
       setLastOptimizedTripSnapshot(null);
     }
-    setCurrentTab('dashboard');
+    setCurrentTab('schedule');
   };
 
   const handleApplyGeneratedTrip = async (newTrip: TripData) => {
@@ -887,7 +900,8 @@ export function useTripActions({
     setCurrentDayIndex(1);
     setIsAIApplied(false);
     setLastOptimizedTripSnapshot(null);
-    setCurrentTab('dashboard');
+    setCurrentTab('schedule');
+    void publishMemberChange?.(savedTrip);
     showToast(`Đã tạo chuyến đi ${savedTrip.title} thành công!`, 'success');
   };
 
@@ -911,21 +925,33 @@ export function useTripActions({
       select: true,
       prependIfNew: true,
     });
+    if (authUserId && joinedTrip.ownerId && joinedTrip.ownerId !== authUserId) {
+      markAwaitingParticipantSync(joinedTrip.id, authUserId);
+      void emitJoinSignal(joinedTrip.id, joinedTrip.ownerId, 'joined', authUserId);
+    }
     setIsAIApplied(false);
     setLastOptimizedTripSnapshot(null);
-    setCurrentTab('dashboard');
+    setCurrentTab('schedule');
     showToast(result.message || `Đã tham gia chuyến đi "${joinedTrip.title}" với tư cách Hành khách!`, 'success');
   };
 
-  const handleManageJoinCode = async (action: 'generate' | 'rotate' | 'toggle') => {
+  const handleManageJoinCode = async (
+    action: 'generate' | 'rotate' | 'toggle' | 'set_expiry',
+    options?: { enabled?: boolean; expiresInMinutes?: number | null; silent?: boolean },
+  ) => {
     if (!ensureTripOwner(trip)) return;
     try {
+      const targetEnabled =
+        typeof options?.enabled === 'boolean' ? options.enabled : trip.joinCodeEnabled === false;
       const response = await authenticatedFetch(`/api/trips/${encodeURIComponent(trip.id)}/join-code`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action,
-          ...(action === 'toggle' ? { enabled: trip.joinCodeEnabled === false } : {}),
+          ...(action === 'toggle' ? { enabled: targetEnabled } : {}),
+          ...(options && 'expiresInMinutes' in options
+            ? { expiresInMinutes: options.expiresInMinutes }
+            : {}),
         }),
       });
       const result = await safeJsonResponse(response);
@@ -934,12 +960,25 @@ export function useTripActions({
       }
 
       const updated = applyAuthoritativeTripUpdate(result.trip);
+      void publishMemberChange?.(updated);
+
+      if (options?.silent) {
+        return;
+      }
+
       if (action === 'toggle') {
         showToast(
           updated.joinCodeEnabled === false
-            ? 'Đã tạm khóa mã tham gia chuyến đi.'
+            ? 'Đã khóa mã tham gia chuyến đi.'
             : 'Đã mở lại mã tham gia chuyến đi!',
           'info',
+        );
+      } else if (action === 'set_expiry') {
+        showToast(
+          updated.joinCodeExpiresAt
+            ? 'Đã cập nhật thời hạn tự động khóa mã tham gia.'
+            : 'Đã đặt mã tham gia ở chế độ không giới hạn thời gian.',
+          'success',
         );
       } else {
         showToast(
@@ -950,7 +989,9 @@ export function useTripActions({
         );
       }
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Không thể cập nhật mã mời.', 'error');
+      if (!options?.silent) {
+        showToast(error instanceof Error ? error.message : 'Không thể cập nhật mã mời.', 'error');
+      }
     }
   };
 
@@ -970,7 +1011,8 @@ export function useTripActions({
       throw new Error(result?.error || 'Không thể thêm người thân vào đoàn.');
     }
 
-    applyAuthoritativeTripUpdate(result.trip);
+    const updated = applyAuthoritativeTripUpdate(result.trip);
+    void publishMemberChange?.(updated);
     showToast(result.message || `Đã thêm "${payload.name}" vào danh sách hành khách.`, 'success');
   };
 
@@ -986,7 +1028,8 @@ export function useTripActions({
         throw new Error(result?.error || 'Không thể xóa người thân khỏi đoàn.');
       }
 
-      applyAuthoritativeTripUpdate(result.trip);
+      const updated = applyAuthoritativeTripUpdate(result.trip);
+      void publishMemberChange?.(updated);
       showToast('Đã xóa người thân khỏi danh sách đoàn.', 'info');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Không thể xóa người thân.', 'error');
@@ -997,6 +1040,7 @@ export function useTripActions({
     if (!trip) return;
     try {
       const leavingTripId = trip.id;
+      const ownerId = trip.ownerId;
       const response = await authenticatedFetch(`/api/trips/${encodeURIComponent(leavingTripId)}/leave`, {
         method: 'POST',
       });
@@ -1005,10 +1049,14 @@ export function useTripActions({
         throw new Error(result?.error || 'Không thể rời khỏi chuyến đi.');
       }
 
+      if (authUserId && ownerId && ownerId !== authUserId) {
+        void emitJoinSignal(leavingTripId, ownerId, 'left', authUserId);
+      }
+
       const nextActive = await removeTripFromLocalState(leavingTripId);
       setIsAIApplied(false);
       setLastOptimizedTripSnapshot(null);
-      setCurrentTab(nextActive ? 'dashboard' : 'trips');
+      setCurrentTab(nextActive ? 'schedule' : 'trips');
       showToast(result.message || 'Đã rời khỏi chuyến đi.', 'info');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Không thể rời chuyến đi.', 'error');

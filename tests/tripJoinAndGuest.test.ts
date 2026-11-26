@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import express from 'express';
 import { initialTripData } from './fixtures/mockData';
 import { normalizeTripData, normalizeTripSummary } from '../src/utils/trip/normalizeTripData';
 import type { TripData } from '../src/types/travel';
 import { cloneTripForTemplate } from '../src/utils/trip/tripHelpers';
 import {
   buildGuestInviteUrl,
+  computeJoinCodeExpiresAt,
+  formatJoinCodeRemaining,
   generateTripJoinCode,
   guestTripToReadOnlyTripData,
+  isJoinCodeActive,
+  isJoinCodeExpired,
   isUserTripOwnerOrAdmin,
   isValidJoinCodeFormat,
   normalizeJoinCode,
@@ -25,6 +30,15 @@ import {
   upsertTripForUser,
   type FirestoreDbLike,
 } from '../src/utils/trip/tripRepository';
+import {
+  buildTripMemberSyncPayload,
+  mergeMemberSyncIntoTrip,
+  sanitizeMemberForSync,
+} from '../src/services/memberRealtimeSync';
+import { createInMemoryFirestore } from '../src/server/services/inMemoryFirestore';
+import { createTripStore } from '../src/server/services/tripStore';
+import { registerTripManagementRoutes } from '../src/server/routes/tripManagement';
+import { registerGuestRoutes } from '../src/server/routes/guest';
 
 function createMockDb(initialDocs: Record<string, TripData>): FirestoreDbLike {
   const store = new Map<string, Record<string, unknown>>(
@@ -486,11 +500,220 @@ test('guestSession persists and clears sanitized trip data in localStorage for o
 
     clearStoredGuestSession();
     assert.equal(loadStoredGuestSession(), null);
+
+    // Expired guest session should automatically clear on load
+    const expiredGuestTrip = sanitizeTripForGuest({
+      ...structuredClone(initialTripData),
+      id: 'trip-guest-expired',
+      joinCode: 'EXP999',
+      joinCodeExpiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    saveStoredGuestSession('exp999', 'Khách Hết Hạn', expiredGuestTrip);
+    assert.equal(loadStoredGuestSession(), null);
   } finally {
     if (prevWindow === undefined) {
       delete (globalThis as { window?: unknown }).window;
     } else {
       (globalThis as { window?: unknown }).window = prevWindow;
     }
+  }
+});
+
+test('join code expiration helpers compute, evaluate, and format remaining validity cleanly', () => {
+  const baseMs = Date.UTC(2026, 5, 1, 10, 0, 0);
+  const expiresIso = computeJoinCodeExpiresAt(60, baseMs);
+  assert.equal(expiresIso, new Date(baseMs + 60 * 60_000).toISOString());
+  assert.equal(computeJoinCodeExpiresAt(null, baseMs), null);
+
+  assert.equal(isJoinCodeExpired(expiresIso, baseMs + 59 * 60_000), false);
+  assert.equal(isJoinCodeExpired(expiresIso, baseMs + 60 * 60_000), true);
+  assert.equal(isJoinCodeExpired(null, baseMs + 999_999), false);
+
+  const activeTrip = { joinCode: 'ABC123', joinCodeEnabled: true, joinCodeExpiresAt: expiresIso };
+  assert.equal(isJoinCodeActive(activeTrip, baseMs + 10_000), true);
+  assert.equal(isJoinCodeActive(activeTrip, baseMs + 61 * 60_000), false);
+
+  assert.equal(formatJoinCodeRemaining(null, baseMs), 'Không giới hạn');
+  assert.equal(formatJoinCodeRemaining(expiresIso, baseMs + 61 * 60_000), 'Đã hết hạn');
+  assert.equal(formatJoinCodeRemaining(expiresIso, baseMs + 58 * 60_000), 'Còn 02:00');
+});
+
+test('memberRealtimeSync strips PII phone from Firestore payloads and preserves local phones on merge', () => {
+  const source: TripData = {
+    ...structuredClone(initialTripData),
+    id: 'trip-sync-1',
+    ownerId: 'owner-uid-1',
+    joinCode: 'SYN123',
+    joinCodeEnabled: true,
+    joinCodeExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    participantUids: ['pax-uid-2'],
+    version: 4,
+    members: [
+      {
+        id: 'mem-owner',
+        name: 'Trưởng đoàn A',
+        avatar: 'TA',
+        role: 'Trưởng đoàn',
+        phone: '0901112223',
+        status: 'online',
+        attendanceStatus: 'Có mặt',
+        uid: 'owner-uid-1',
+        memberType: 'account',
+      },
+      {
+        id: 'mem-pax',
+        name: 'Thành viên B',
+        avatar: 'TB',
+        role: 'Khách du lịch',
+        phone: '0909998887',
+        status: 'online',
+        attendanceStatus: 'Chưa điểm danh',
+        uid: 'pax-uid-2',
+        memberType: 'account',
+      },
+    ],
+  };
+
+  const sanitizedItem = sanitizeMemberForSync(source.members[0]);
+  assert.equal((sanitizedItem as unknown as Record<string, unknown>).phone, undefined);
+
+  const syncPayload = buildTripMemberSyncPayload(source, 'owner-uid-1');
+  assert.ok(syncPayload);
+  assert.equal(JSON.stringify(syncPayload).includes('0901112223'), false);
+  assert.equal(JSON.stringify(syncPayload).includes('0909998887'), false);
+  assert.deepEqual(syncPayload.participantUids, ['pax-uid-2']);
+  assert.equal(syncPayload.joinCode, 'SYN123');
+
+  // Simulate participant toggling attendance from remote device
+  const remoteSync = {
+    ...syncPayload,
+    members: syncPayload.members.map((m) =>
+      m.id === 'mem-pax' ? { ...m, attendanceStatus: 'Có mặt' as const } : m,
+    ),
+    membersStatus: '2/2 đã điểm danh',
+    updatedByUid: 'pax-uid-2',
+  };
+
+  const merged = mergeMemberSyncIntoTrip(source, remoteSync);
+  assert.equal(merged.members.find((m) => m.id === 'mem-pax')?.attendanceStatus, 'Có mặt');
+  // Local phone numbers remain intact
+  assert.equal(merged.members.find((m) => m.id === 'mem-owner')?.phone, '0901112223');
+  assert.equal(merged.members.find((m) => m.id === 'mem-pax')?.phone, '0909998887');
+});
+
+test('join-code expiration automatically locks joinCode across owner, participant join, and guest endpoints', async () => {
+  const firestore = createInMemoryFirestore();
+  const store = createTripStore(() => firestore);
+
+  const tripId = 'trip-exp-test-1';
+  const expiredAt = new Date(Date.now() - 120_000).toISOString();
+  const baseTrip: TripData = {
+    ...structuredClone(initialTripData),
+    id: tripId,
+    ownerId: 'owner-1',
+    joinCode: 'EXP123',
+    joinCodeEnabled: true,
+    joinCodeExpiresAt: expiredAt,
+    participantUids: [],
+    version: 1,
+    members: [
+      {
+        id: 'mem-owner-1',
+        name: 'Chủ Tour',
+        avatar: 'CT',
+        role: 'Trưởng đoàn',
+        phone: '0901234567',
+        status: 'online',
+        attendanceStatus: 'Có mặt',
+        uid: 'owner-1',
+        memberType: 'account',
+      },
+    ],
+  };
+  await store.createTripDoc(baseTrip);
+
+  const app = express();
+  app.use(express.json());
+  let activeUid = 'pax-2';
+  registerTripManagementRoutes(app, {
+    requireAuth: (req, _res, next) => {
+      (req as express.Request & { authUser?: Record<string, unknown> }).authUser = {
+        uid: activeUid,
+        name: activeUid === 'owner-1' ? 'Chủ Tour' : 'Hành Khách Hai',
+        email: `${activeUid}@example.com`,
+      };
+      next();
+    },
+    requireFirestore: () => firestore,
+    listTripsForUser: store.listTripsForUser,
+    loadUserTrips: store.loadUserTrips,
+    getTripById: store.getTripById,
+    findTripByJoinCode: store.findTripByJoinCode,
+    autoLockExpiredJoinCode: store.autoLockExpiredJoinCode,
+    generateUniqueJoinCode: store.generateUniqueJoinCode,
+    createTripDoc: store.createTripDoc,
+    deleteTripDoc: store.deleteTripDoc,
+    recordAuditLog: async () => {},
+  });
+  registerGuestRoutes(app, {
+    findTripByJoinCode: store.findTripByJoinCode,
+    autoLockExpiredJoinCode: store.autoLockExpiredJoinCode,
+    rateLimiter: (_req, _res, next) => next(),
+  });
+
+  const server = app.listen(0);
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : 0;
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Guest access rejects expired code and auto-locks trip
+    const guestRes = await fetch(`${baseUrl}/api/guest/access`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ joinCode: 'EXP123', guestName: 'Cô Lan' }),
+    });
+    assert.equal(guestRes.status, 403);
+    const guestBody = (await guestRes.json()) as { code?: string };
+    assert.equal(guestBody.code, 'JOIN_CODE_EXPIRED');
+
+    const afterGuestTrip = await store.getTripById(tripId);
+    assert.equal(afterGuestTrip?.joinCodeEnabled, false);
+
+    // 2. Owner sets fresh 60-minute expiry & re-enables code
+    activeUid = 'owner-1';
+    const renewRes = await fetch(`${baseUrl}/api/trips/${tripId}/join-code`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'set_expiry', expiresInMinutes: 60 }),
+    });
+    assert.equal(renewRes.status, 200);
+    const renewBody = (await renewRes.json()) as { trip?: TripData };
+    assert.equal(renewBody.trip?.joinCodeEnabled, true);
+    assert.ok(renewBody.trip?.joinCodeExpiresAt && !isJoinCodeExpired(renewBody.trip));
+
+    // Guest GET now succeeds
+    const okGuestRes = await fetch(`${baseUrl}/api/guest/trip?code=EXP123`);
+    assert.equal(okGuestRes.status, 200);
+
+    // 3. Simulate code expiry again and verify POST /api/trips/join rejects + auto-locks
+    await firestore.collection('trips').doc(tripId).set(
+      { ...afterGuestTrip, joinCodeEnabled: true, joinCodeExpiresAt: expiredAt },
+      { merge: true },
+    );
+    activeUid = 'pax-2';
+    const joinRes = await fetch(`${baseUrl}/api/trips/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ joinCode: 'EXP123' }),
+    });
+    assert.equal(joinRes.status, 403);
+    const joinBody = (await joinRes.json()) as { code?: string };
+    assert.equal(joinBody.code, 'JOIN_CODE_EXPIRED');
+
+    const lockedTrip = await store.getTripById(tripId);
+    assert.equal(lockedTrip?.joinCodeEnabled, false);
+  } finally {
+    server.close();
   }
 });

@@ -24,38 +24,44 @@ export const AlertsListModal: React.FC<AlertsListModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-      <div className="bg-white text-neutral-900 rounded-3xl max-w-xl w-full border border-neutral-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="px-6 py-4 bg-neutral-950 border-b-2 border-red-600 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-red-500" />
-            <h3 className="text-sm font-extrabold">Trung tâm Cảnh báo Vận hành Thời gian thực</h3>
+    <div className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white text-zinc-900 rounded-2xl max-w-xl w-full border border-zinc-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        <div className="px-6 py-4 bg-white border-b border-zinc-200 text-zinc-950 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4" />
+            </div>
+            <h3 className="text-sm font-bold text-zinc-950">Trung tâm Cảnh báo Vận hành Thời gian thực</h3>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/15 transition">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-500 hover:text-zinc-900 flex items-center justify-center transition cursor-pointer"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="p-6 space-y-3.5 max-h-[65vh] overflow-y-auto">
           {alerts.length === 0 ? (
-            <div className="text-center py-8 text-neutral-500 text-xs">
-              <CheckCircle className="w-8 h-8 text-blue-600 mx-auto mb-2" />
+            <div className="text-center py-8 text-zinc-500 text-xs">
+              <CheckCircle className="w-8 h-8 text-emerald-700 mx-auto mb-2" />
               Tất cả các tuyến đường, lịch trình và ngân sách đang trong ngưỡng an toàn! Không có cảnh báo mới.
             </div>
           ) : (
             alerts.map((alert) => (
               <div
                 key={alert.id}
-                className="p-4 rounded-2xl border border-neutral-200 bg-neutral-50 hover:bg-white transition flex items-start justify-between gap-3"
+                className="p-4 rounded-2xl border border-zinc-200 bg-zinc-50 hover:bg-white transition flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-3">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                       alert.category === 'weather'
-                        ? 'bg-blue-100 text-blue-700'
+                        ? 'bg-teal-50 text-teal-700 border-teal-200'
                         : alert.category === 'budget' || alert.category === 'schedule'
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-neutral-950 text-white'
+                          ? 'bg-rose-50 text-rose-600 border-rose-200'
+                          : 'bg-[#142423] text-white border-[#26403E]'
                     }`}
                   >
                     {alert.category === 'weather' ? (
@@ -70,17 +76,18 @@ export const AlertsListModal: React.FC<AlertsListModalProps> = ({
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h4 className="text-xs font-bold text-neutral-950">{alert.title}</h4>
-                      <span className="text-[10px] text-neutral-400 font-medium">{alert.timeAgo}</span>
+                      <h4 className="text-xs font-bold text-zinc-950">{alert.title}</h4>
+                      <span className="text-[10px] text-zinc-400 font-medium">{alert.timeAgo}</span>
                     </div>
-                    <p className="text-xs text-neutral-600 mt-1 leading-relaxed">{alert.description}</p>
+                    <p className="text-xs text-zinc-600 mt-1 leading-relaxed">{alert.description}</p>
                   </div>
                 </div>
 
                 {onDismissAlert && (
                   <button
+                    type="button"
                     onClick={() => onDismissAlert(alert.id)}
-                    className="px-2.5 py-1 text-[11px] font-bold text-neutral-600 hover:text-neutral-950 bg-white border border-neutral-200 rounded-lg hover:bg-neutral-100 shrink-0"
+                    className="h-8 px-2.5 text-[11px] font-semibold text-zinc-700 hover:text-zinc-950 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-100 shrink-0 cursor-pointer whitespace-nowrap"
                   >
                     Đã giải quyết
                   </button>
@@ -90,14 +97,14 @@ export const AlertsListModal: React.FC<AlertsListModalProps> = ({
           )}
         </div>
 
-        <div className="p-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-between flex-wrap gap-2">
+        <div className="p-4 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             {onScanAlerts && (
               <button
                 type="button"
                 onClick={onScanAlerts}
                 disabled={isScanningAlerts}
-                className="px-3 py-1.5 text-xs font-bold text-blue-700 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="h-8 px-3 text-xs font-semibold text-teal-800 hover:text-teal-900 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isScanningAlerts ? 'animate-spin' : ''}`} />
                 <span>Quét lại cảnh báo</span>
@@ -105,16 +112,18 @@ export const AlertsListModal: React.FC<AlertsListModalProps> = ({
             )}
             {onTriggerAI && (
               <button
+                type="button"
                 onClick={onTriggerAI}
-                className="text-xs font-bold text-red-600 hover:text-red-700 flex items-center gap-1.5"
+                className="h-8 px-3 text-xs font-semibold text-teal-700 hover:text-teal-800 hover:bg-teal-50 rounded-xl flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <span>Tối ưu lại lịch trình</span>
               </button>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-bold bg-neutral-950 text-white rounded-xl hover:bg-neutral-800 transition"
+            className="h-9 px-4 text-xs font-semibold bg-[#142423] text-white rounded-xl hover:bg-[#192B29] transition cursor-pointer"
           >
             Đóng
           </button>

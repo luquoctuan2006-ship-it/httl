@@ -120,6 +120,7 @@ export interface TripData {
   ownerId?: string; // uid của người tạo chuyến (do server gán, client không được đổi)
   joinCode?: string; // Mã mời tham gia chuyến đi (chủ chuyến quản lý)
   joinCodeEnabled?: boolean; // Cho phép dùng mã để tham gia hay tạm khóa
+  joinCodeExpiresAt?: string | null; // Thời điểm hết hạn mã mời (ISO timestamp, null = không giới hạn)
   participantUids?: string[]; // Danh sách uid tài khoản HK đã tham gia qua mã
   isSummary?: boolean; // true khi chỉ tải dữ liệu tóm tắt cho danh sách chuyến đi
   code: string; // "VN-1024"
@@ -193,6 +194,7 @@ export interface TripData {
 export interface GuestTripData {
   id: string;
   joinCode: string;
+  joinCodeExpiresAt?: string | null;
   code: string;
   title: string;
   status: TripData['status'];
