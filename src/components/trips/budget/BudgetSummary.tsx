@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, Download, Edit3, Plus, Printer, Sliders } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Download, Plus, Printer, Sliders } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import type { BudgetCategory } from './types';
 
@@ -94,24 +94,6 @@ export function BudgetSummary(props: BudgetSummaryProps) {
           </button>
 
           <span aria-hidden="true" className="hidden sm:block w-px h-5 mx-0.5 bg-zinc-200" />
-
-          <button
-            type="button"
-            onClick={onOpenEditAllocations}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-          >
-            <Sliders className="w-3.5 h-3.5 text-zinc-600" />
-            <span>Phân bổ 5 hạng mục</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenEditBudget}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-          >
-            <Edit3 className="w-3.5 h-3.5 text-zinc-600" />
-            <span>Sửa hạn mức</span>
-          </button>
 
           <button
             type="button"

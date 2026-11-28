@@ -8,8 +8,6 @@ import {
   ExternalLink,
   MapPin,
   Navigation2,
-  Route,
-  SlidersHorizontal,
 } from 'lucide-react';
 import type { RouteStopWeather } from '../../../types/travel';
 import {
@@ -29,18 +27,6 @@ interface RouteStopsPanelProps {
   onFocusStop: (stop: RouteStopItem) => void;
   onChangeStopStatus?: (stop: RouteStopItem, nextStatus: RouteStopStatus) => void;
   onOpenStopActivity?: (stop: RouteStopItem) => void;
-  tspPreview?: {
-    originalKm: number;
-    optimizedKm: number;
-    savedKm: number;
-    savedPercent: number;
-    savedMinutes?: number;
-    matrixSource?: 'osrm-table' | 'road-estimate';
-    showBeforeAfterCompare: boolean;
-    onToggleBeforeAfterCompare: () => void;
-    isApplying: boolean;
-    onApply: () => void;
-  };
   osrmSyncAction?: {
     osrmKm: number;
     currentTripKm: number;
@@ -74,7 +60,6 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
   onFocusStop,
   onChangeStopStatus,
   onOpenStopActivity,
-  tspPreview,
   osrmSyncAction,
 }) => {
   const {
@@ -127,45 +112,7 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
         </div>
       </div>
 
-      {/* TSP Optimization & OSRM Distance Sync Banners */}
-      {tspPreview && (
-        <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 text-xs text-teal-950 min-w-0">
-            <Route className="w-4 h-4 text-teal-700 shrink-0" />
-            <span>
-              Bộ giải <strong>TSPTW / Exact DP ({tspPreview.matrixSource === 'osrm-table' ? 'Ma trận OSRM' : 'Ước tính ×1.3'})</strong> tìm thấy lộ trình ngắn hơn:{' '}
-              <span className="line-through text-zinc-500 font-mono tabular-nums">{tspPreview.originalKm} km</span>{' '}
-              ➔ <strong className="text-teal-800 font-mono tabular-nums">{tspPreview.optimizedKm} km</strong>{' '}
-              <span className="font-bold text-emerald-700 font-mono tabular-nums">
-                (tiết kiệm {tspPreview.savedKm} km · {tspPreview.savedPercent}%
-                {tspPreview.savedMinutes && tspPreview.savedMinutes > 0 ? ` · ~${tspPreview.savedMinutes} phút` : ''})
-              </span>
-            </span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={tspPreview.onToggleBeforeAfterCompare}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
-                tspPreview.showBeforeAfterCompare
-                  ? 'border-teal-700 bg-white text-teal-800'
-                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-              }`}
-            >
-              {tspPreview.showBeforeAfterCompare ? 'Đang phủ 2 tuyến Trước/Sau' : 'So sánh trên bản đồ'}
-            </button>
-            <button
-              type="button"
-              onClick={tspPreview.onApply}
-              disabled={tspPreview.isApplying}
-              className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-semibold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>{tspPreview.isApplying ? 'Đang sắp xếp...' : 'Sắp xếp lộ trình tối ưu'}</span>
-            </button>
-          </div>
-        </div>
-      )}
+      {/* OSRM Distance Sync Banner */}
 
       {osrmSyncAction && (
         <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-800">

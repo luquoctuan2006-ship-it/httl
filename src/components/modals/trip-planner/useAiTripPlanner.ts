@@ -101,6 +101,9 @@ export function useAiTripPlanner({
   const needsMatrixScheduleSyncRef = useRef(false);
   const aiStartDateRef = useRef(aiStartDate);
   aiStartDateRef.current = aiStartDate;
+  const aiDestinationRef = useRef(aiDestination);
+  aiDestinationRef.current = aiDestination;
+  const prevCorridorStopNamesRef = useRef<Set<string>>(new Set());
   const isApplyingRef = useRef(false);
 
   const clearAiPolling = () => {
@@ -130,6 +133,76 @@ export function useAiTripPlanner({
         : [],
     [aiOrigin, aiDestination, aiOriginCoordinates, aiDestinationCoordinates],
   );
+
+  useEffect(() => {
+    const nextNames = new Set(corridorStops.map((stop) => normalizeVietnameseText(stop.name)));
+    const prevNames = prevCorridorStopNamesRef.current;
+    if (prevNames.size > 0) {
+      setSelectedStopNames((prev) =>
+        prev.filter((stopName) => {
+          const norm = normalizeVietnameseText(stopName);
+          return !prevNames.has(norm) || nextNames.has(norm);
+        }),
+      );
+    }
+    prevCorridorStopNamesRef.current = nextNames;
+  }, [corridorStops]);
+
+  const handleSetAiDestination: React.Dispatch<React.SetStateAction<string>> = (nextVal) => {
+    const prevDest = aiDestinationRef.current;
+    const resolved = typeof nextVal === 'function' ? nextVal(prevDest) : nextVal;
+    const prevNorm = normalizeVietnameseText(prevDest);
+    const nextNorm = normalizeVietnameseText(resolved);
+    const switchedToDifferentDest =
+      Boolean(prevNorm) &&
+      (!nextNorm ||
+        (prevNorm.length >= 2 &&
+          nextNorm.length >= 2 &&
+          !nextNorm.includes(prevNorm) &&
+          !prevNorm.includes(nextNorm)));
+
+    aiDestinationRef.current = resolved;
+    setAiDestination(resolved);
+    if (switchedToDifferentDest) {
+      setSelectedStopNames([]);
+      setCustomStopInput('');
+    }
+  };
+
+  const resetAiForm = () => {
+    const defaultOrigin = 'TP. Hồ Chí Minh';
+    const defaultOriginCoord = lookupCoordinates(defaultOrigin);
+    const freshStartDate = getTodayISODate();
+
+    setAiOrigin(defaultOrigin);
+    setAiOriginCoordinates(
+      defaultOriginCoord ? { lat: defaultOriginCoord.lat, lng: defaultOriginCoord.lng } : undefined,
+    );
+    aiDestinationRef.current = '';
+    setAiDestination('');
+    setAiDestinationCoordinates(undefined);
+    setAiDays(3);
+    aiStartDateRef.current = freshStartDate;
+    setAiStartDateState(freshStartDate);
+    setAiBudget(BUDGET_PRESETS[1].label);
+    setAiBudgetAmount(BUDGET_PRESETS[1].amountVnd);
+    setAiPlanningMethod('balanced');
+    setAiTransportMode('auto');
+    setSelectedStopNames([]);
+    setCustomStopInput('');
+    prevCorridorStopNamesRef.current = new Set();
+    setAiTravelStyle('Văn hóa, Di sản & Ẩm thực bản địa');
+    setAiGroupType('Đoàn gia đình & bạn bè (15 người)');
+    setAiPreferences(
+      'Ưu tiên điểm tham quan mát mẻ buổi trưa, ẩm thực địa phương đặc sắc, hành trình di chuyển hợp lý',
+    );
+    setAiGeneratedPlan(null);
+    setEditablePlan(null);
+    setPreviewMatrix(null);
+    setTtdpSolveMeta(null);
+    setAiJobStatus(null);
+    needsMatrixScheduleSyncRef.current = false;
+  };
 
   const memberCount = useMemo(() => parseGroupSize(aiGroupType), [aiGroupType]);
 
@@ -241,8 +314,9 @@ export function useAiTripPlanner({
       setEditablePlan((prev) => {
         if (!prev) return prev;
         let syncedDays = prev.days;
-        if (needsMatrixScheduleSyncRef.current && matrix.source === 'osrm-table') {
-          needsMatrixScheduleSyncRef.current = false;
+        const shouldSyncSchedule = needsMatrixScheduleSyncRef.current;
+        needsMatrixScheduleSyncRef.current = false;
+        if (shouldSyncSchedule && matrix.source === 'osrm-table') {
           const postMatrixValidation = validateEditablePlanDays(prev.days, currentRules, matrix);
           if (aiPlanningMethod === 'shortest_route' || postMatrixValidation.totalErrors > 0) {
             syncedDays = prev.days.map((day) => {
@@ -399,6 +473,7 @@ export function useAiTripPlanner({
   };
 
   const handleGenerateAI = async () => {
+    const shouldForceRefresh = Boolean(aiGeneratedPlan || editablePlan);
     setErrorMsg(null);
     setSuccessMsg(null);
     setAiGeneratedPlan(null);
@@ -437,6 +512,7 @@ export function useAiTripPlanner({
           travelStyle: aiTravelStyle,
           groupType: aiGroupType,
           preferences: aiPreferences,
+          forceRefresh: shouldForceRefresh,
         }),
       });
       if (aiPollRunIdRef.current !== runId) return;
@@ -524,6 +600,7 @@ export function useAiTripPlanner({
   };
 
   const handleToggleActivitySelected = (dayIndex: number, activityId: string) => {
+    needsMatrixScheduleSyncRef.current = false;
     setErrorMsg(null);
     setEditablePlan((prev) => {
       if (!prev) return prev;
@@ -560,6 +637,7 @@ export function useAiTripPlanner({
   };
 
   const handleToggleCandidateOption = (candidate: CandidatePlaceItem, targetDayIndex: number) => {
+    needsMatrixScheduleSyncRef.current = false;
     setErrorMsg(null);
     if (!editablePlan) return;
     const result = toggleCandidateOptionInPlan(editablePlan, candidate, targetDayIndex);
@@ -584,6 +662,7 @@ export function useAiTripPlanner({
   };
 
   const handleChangeCandidateDay = (candidate: CandidatePlaceItem, targetDayIndex: number) => {
+    needsMatrixScheduleSyncRef.current = false;
     setErrorMsg(null);
     setEditablePlan((prev) => {
       if (!prev) return prev;
@@ -608,6 +687,7 @@ export function useAiTripPlanner({
 
   const handleOptimizePreviewWithTsp = () => {
     if (!editablePlan) return;
+    needsMatrixScheduleSyncRef.current = false;
     let totalSaved = 0;
     let anyChanged = false;
     let totalViolations = 0;
@@ -657,6 +737,7 @@ export function useAiTripPlanner({
 
   const handleRunTtdpCandidateSolver = () => {
     if (!editablePlan) return;
+    needsMatrixScheduleSyncRef.current = false;
     setErrorMsg(null);
     const solved = solveTtdpCandidateSelection({
       candidates: editablePlan.candidatePlaces,
@@ -709,6 +790,7 @@ export function useAiTripPlanner({
 
   const handleApplyMinLossBudgetCut = () => {
     if (!editablePlan || !minLossBudgetCut || minLossBudgetCut.optimalPlan.selectedItems.length === 0) return;
+    needsMatrixScheduleSyncRef.current = false;
     const dropSet = new Set(minLossBudgetCut.optimalPlan.selectedItems.map((item) => item.activityId));
     setEditablePlan((prev) => {
       if (!prev) return prev;
@@ -887,9 +969,7 @@ export function useAiTripPlanner({
       const { trip: budgetSyncedTrip } = syncBudgetAlertsIntoTrip(newTrip);
 
       await onApplyPlan(budgetSyncedTrip);
-      setAiGeneratedPlan(null);
-      setEditablePlan(null);
-      setAiJobStatus(null);
+      resetAiForm();
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu chuyến đi.');
@@ -905,7 +985,7 @@ export function useAiTripPlanner({
     aiOriginCoordinates,
     setAiOriginCoordinates,
     aiDestination,
-    setAiDestination,
+    setAiDestination: handleSetAiDestination,
     aiDestinationCoordinates,
     setAiDestinationCoordinates,
     aiDays,

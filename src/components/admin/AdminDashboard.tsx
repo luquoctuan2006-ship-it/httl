@@ -5,7 +5,7 @@ import { TimelineSchedule } from "../dashboard/TimelineSchedule";
 import { OfflineIndicator } from "../dashboard/OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
 import { AuthUser } from "../../types/auth";
-import { AlertTriangle, Bell, Compass, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Bell, Compass, RotateCcw } from "lucide-react";
 
 const LiveRouteMap = lazy(() =>
   import("../dashboard/LiveRouteMap").then((m) => ({ default: m.LiveRouteMap })),
@@ -15,9 +15,6 @@ const MembersView = lazy(() =>
 );
 const BudgetView = lazy(() =>
   import("../trips/BudgetView").then((m) => ({ default: m.BudgetView })),
-);
-const AIOptimizeModal = lazy(() =>
-  import("../modals/AIOptimizeModal").then((m) => ({ default: m.AIOptimizeModal })),
 );
 const AddActivityModal = lazy(() =>
   import("../modals/AddActivityModal").then((m) => ({ default: m.AddActivityModal })),
@@ -63,8 +60,6 @@ export function AdminDashboard({
   onLogout,
   onOpenAccount,
   setIsAIPlannerOpen,
-  isAIOptimizeOpen,
-  setIsAIOptimizeOpen,
   isAddActivityOpen,
   setIsAddActivityOpen,
   isAlertsModalOpen,
@@ -72,7 +67,6 @@ export function AdminDashboard({
   selectedActivity,
   setSelectedActivity,
   handleSelectTab,
-  handleApplyAIOptimization,
   handleAddActivity,
   handleUpdateActivityStatus,
   handleDeleteActivity,
@@ -97,8 +91,7 @@ export function AdminDashboard({
   cachedAt = null,
   onRetryOfflineSync,
   onOpenAIPlanner,
-  onOpenAIOptimize,
-  onOpenAutoArrange,
+  onOpenScheduleOptimize,
   onEnsureFullTrip,
   onManageJoinCode,
   onAddGuestCompanion,
@@ -124,8 +117,6 @@ export function AdminDashboard({
   onLogout: () => void;
   onOpenAccount?: () => void;
   setIsAIPlannerOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  isAIOptimizeOpen: boolean;
-  setIsAIOptimizeOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isAddActivityOpen: boolean;
   setIsAddActivityOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isAlertsModalOpen: boolean;
@@ -133,7 +124,6 @@ export function AdminDashboard({
   selectedActivity: Activity | null;
   setSelectedActivity: React.Dispatch<React.SetStateAction<Activity | null>>;
   handleSelectTab: (tab: string) => void;
-  handleApplyAIOptimization: (actionTitle?: string, actionReason?: string, costSaved?: string, recommendationData?: any) => void;
   handleAddActivity: (newAct: Activity, targetDayIndex?: number) => void;
   handleUpdateActivityStatus: (id: string, newStatus: Activity['status']) => void;
   handleDeleteActivity: (id: string) => void;
@@ -158,8 +148,7 @@ export function AdminDashboard({
   cachedAt?: string | null;
   onRetryOfflineSync?: () => void;
   onOpenAIPlanner?: () => void;
-  onOpenAIOptimize?: () => void;
-  onOpenAutoArrange?: () => void;
+  onOpenScheduleOptimize?: (tab?: 'arrange' | 'ai') => void;
   onEnsureFullTrip?: (tripId: string) => Promise<TripData | null>;
   onManageJoinCode?: (
     action: 'generate' | 'rotate' | 'toggle' | 'set_expiry',
@@ -323,17 +312,6 @@ export function AdminDashboard({
                             </span>
                           )}
                         </button>
-                        {onOpenAutoArrange && (
-                          <button
-                            type="button"
-                            onClick={onOpenAutoArrange}
-                            className="h-9 px-3.5 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                            title="Tự động kiểm tra xung đột thời gian, sắp xếp lại thứ tự và chèn khoảng đệm di chuyển"
-                          >
-                            <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700" />
-                            <span>Tự động xếp lịch</span>
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => setIsAddActivityOpen(true)}
@@ -358,7 +336,7 @@ export function AdminDashboard({
                       onAddDay={handleAddDay}
                       onDeleteDay={handleDeleteDay}
                       onUpdateDayNote={handleUpdateDayNote}
-                      onOpenAutoArrange={onOpenAutoArrange}
+                      onOpenOptimize={onOpenScheduleOptimize ? () => onOpenScheduleOptimize('arrange') : undefined}
                     />
                   </div>
                 ) : emptyTripNotice
@@ -375,6 +353,7 @@ export function AdminDashboard({
                     </div>
                     <Suspense fallback={<AdminPanelFallback label="Đang tải bản đồ tuyến đường..." />}>
                       <LiveRouteMap
+                        key={trip.id}
                         trip={trip}
                         onSelectWaypoint={onSelectWaypoint}
                         onUpdateTrip={handleUpdateTrip}
@@ -432,19 +411,6 @@ export function AdminDashboard({
         </main>
       </div>
 
-      {trip && isAIOptimizeOpen && (
-        <Suspense fallback={null}>
-          <AIOptimizeModal
-            isOpen={isAIOptimizeOpen}
-            onClose={() => setIsAIOptimizeOpen(false)}
-            trip={trip}
-            onApplyChanges={handleApplyAIOptimization}
-            isApplied={isAIApplied}
-            onUndo={onUndo}
-            canUndo={canUndo}
-          />
-        </Suspense>
-      )}
       {trip && isAddActivityOpen && (
         <Suspense fallback={null}>
           <AddActivityModal
@@ -464,14 +430,14 @@ export function AdminDashboard({
             onClose={() => setIsAlertsModalOpen(false)}
             alerts={trip.alerts}
             onDismissAlert={handleDismissAlert}
-            onTriggerAI={() => {
-              setIsAlertsModalOpen(false);
-              if (onOpenAIOptimize) {
-                onOpenAIOptimize();
-              } else {
-                setIsAIOptimizeOpen(true);
-              }
-            }}
+            onTriggerAI={
+              onOpenScheduleOptimize
+                ? () => {
+                    setIsAlertsModalOpen(false);
+                    onOpenScheduleOptimize('ai');
+                  }
+                : undefined
+            }
             onScanAlerts={onScanAlerts}
             isScanningAlerts={isScanningAlerts}
           />

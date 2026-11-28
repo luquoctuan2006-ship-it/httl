@@ -4,17 +4,13 @@ import {
   ArrowDownRight,
   Check,
   Scissors,
-  Sliders,
   TrendingUp,
 } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
-import { computeTripBudgetSummaryFields, type BudgetCategoryId } from '../../../utils/trip/budgetAlerts';
+import { computeTripBudgetSummaryFields } from '../../../utils/trip/budgetAlerts';
 import {
-  DEFAULT_CATEGORY_PRIORITY_WEIGHTS,
   forecastTripSpending,
-  optimizeCategoryAllocations,
   solveMinimumLossBudgetCut,
-  type CategoryPriorityWeights,
 } from '../../../utils/trip/budgetOptimizer';
 
 interface BudgetOptimizationPanelProps {
@@ -23,24 +19,16 @@ interface BudgetOptimizationPanelProps {
   isAdmin?: boolean;
 }
 
-type OptimizerTab = 'allocate' | 'cut' | 'forecast';
+type OptimizerTab = 'forecast' | 'cut';
 
 export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = ({
   trip,
   onApplyTripUpdate,
 }) => {
-  const [activeTab, setActiveTab] = useState<OptimizerTab>('allocate');
-  const [weights, setWeights] = useState<CategoryPriorityWeights>(() => ({
-    ...DEFAULT_CATEGORY_PRIORITY_WEIGHTS,
-  }));
-  const [isApplyingAlloc, setIsApplyingAlloc] = useState(false);
+  const [activeTab, setActiveTab] = useState<OptimizerTab>('forecast');
   const [isApplyingCut, setIsApplyingCut] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const allocResult = useMemo(
-    () => optimizeCategoryAllocations(trip, weights),
-    [trip, weights],
-  );
   const cutResult = useMemo(
     () => solveMinimumLossBudgetCut(trip),
     [trip],
@@ -50,28 +38,8 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
     [trip],
   );
 
-  const handleWeightChange = (id: BudgetCategoryId, value: number) => {
-    setWeights((prev) => ({
-      ...prev,
-      [id]: Math.max(1, Math.min(5, Math.round(value))),
-    }));
-  };
-
-  const handleApplyOptimalAllocations = async () => {
-    if (!onApplyTripUpdate || isApplyingAlloc || allocResult.totalBudget <= 0) return;
-    setIsApplyingAlloc(true);
-    setActionNotice(null);
-    try {
-      const updatedTrip: TripData = {
-        ...trip,
-        customCategoryAllocations: { ...allocResult.optimalAllocations },
-      };
-      await onApplyTripUpdate(updatedTrip);
-      setActionNotice('Đã áp dụng phân bổ ngân sách tối ưu vào 5 hạng mục.');
-    } finally {
-      setIsApplyingAlloc(false);
-    }
-  };
+  const effectiveTab: OptimizerTab =
+    activeTab === 'cut' && !cutResult.isOverBudget ? 'forecast' : activeTab;
 
   const handleApplyMinimumLossCut = async () => {
     if (!onApplyTripUpdate || isApplyingCut || cutResult.optimalPlan.selectedItems.length === 0) {
@@ -107,7 +75,7 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
       };
       await onApplyTripUpdate(updatedTrip);
       setActionNotice(
-        `Đã chuyển ${cutIds.size} hoạt động sang Chờ duyệt, cắt giảm ${cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫ với mức thiệt hại trải nghiệm tối thiểu.`,
+        `Đã chuyển ${cutIds.size} hoạt động sang Chờ duyệt, cắt giảm ${cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫ với mức ảnh hưởng trải nghiệm tối thiểu.`,
       );
     } finally {
       setIsApplyingCut(false);
@@ -119,49 +87,50 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
       <div className="px-5 py-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-zinc-950">
-            Tối ưu hóa &amp; Dự báo Ngân sách
+            Dự báo Chi tiêu &amp; Cảnh báo Sớm
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
-            Phân bổ KKT theo độ ưu tiên · Cắt giảm 0-1 Knapsack tối thiểu thiệt hại · Dự báo tốc độ tiêu 2 mô hình
+            {cutResult.isOverBudget
+              ? 'Theo dõi nhịp độ chi tiêu và gợi ý cắt giảm tối thiểu ảnh hưởng khi vượt ngân sách'
+              : 'Ước lượng tốc độ chi tiêu theo ngày và phát hiện hạng mục có nguy cơ vượt hạn mức'}
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 gap-0.5 self-start lg:self-auto">
-          {(
-            [
-              { id: 'allocate', label: 'Phân bổ tối ưu', icon: Sliders },
-              {
-                id: 'cut',
-                label: cutResult.isOverBudget
-                  ? `Cắt giảm (${cutResult.optimalPlan.selectedItems.length})`
-                  : 'Cắt giảm chi phí',
-                icon: Scissors,
-              },
-              { id: 'forecast', label: 'Dự báo & Cảnh báo', icon: TrendingUp },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setActiveTab(tab.id);
-                  setActionNotice(null);
-                }}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-[#142423] text-white'
-                    : 'text-zinc-600 hover:text-zinc-950 hover:bg-white'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {cutResult.isOverBudget && (
+          <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 gap-0.5 self-start lg:self-auto">
+            {(
+              [
+                { id: 'forecast', label: 'Dự báo & Cảnh báo', icon: TrendingUp },
+                {
+                  id: 'cut',
+                  label: `Gợi ý cắt giảm (${cutResult.optimalPlan.selectedItems.length})`,
+                  icon: Scissors,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = effectiveTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setActionNotice(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'bg-[#142423] text-white'
+                      : 'text-zinc-600 hover:text-zinc-950 hover:bg-white'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {actionNotice && (
@@ -181,216 +150,87 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
       )}
 
       <div className="p-5 text-xs">
-        {activeTab === 'allocate' && (
+        {effectiveTab === 'cut' && cutResult.isOverBudget && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70">
-                <div className="text-[11px] text-zinc-500">Hài lòng tỷ lệ cố định (28/35/22/10/5)</div>
-                <div className="text-lg font-bold font-mono tabular-nums text-zinc-800 mt-0.5">
-                  {allocResult.fixedSatisfactionScore.toFixed(2)} đ
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-teal-950">
+                    Phương án Tối ưu
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold text-teal-800 tabular-nums">
+                    {cutResult.runtimeMs} ms
+                  </span>
                 </div>
-                <div className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
-                  {allocResult.fixedDeficitCategories} hạng mục thiếu hụt so với thực chi
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60">
-                <div className="text-[11px] text-teal-800 font-medium">Hài lòng phân bổ tối ưu (KKT)</div>
-                <div className="text-lg font-bold font-mono tabular-nums text-teal-800 mt-0.5">
-                  {allocResult.optimalSatisfactionScore.toFixed(2)} đ
-                </div>
-                <div className="text-[11px] text-teal-800 mt-0.5 tabular-nums">
-                  {allocResult.satisfactionGainPercent >= 0 ? '+' : ''}
-                  {allocResult.satisfactionGainPercent}% hiệu dụng · {allocResult.optimalDeficitCategories} mục thiếu hụt
+                <div className="text-zinc-700 tabular-nums">
+                  Cắt giảm <strong className="font-mono text-teal-800">{cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.optimalPlan.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.optimalPlan.preservedUtilityPercent}%</strong> giá trị trải nghiệm
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-xl border border-zinc-200 bg-white flex flex-col justify-between gap-2">
-                <div className="text-[11px] text-zinc-500">
-                  Khớp sàn chi đã cam kết ({allocResult.totalCommittedSpent.toLocaleString('vi-VN')} ₫) · {allocResult.runtimeMs} ms
+              <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-zinc-800">
+                    So với cách bỏ mục đắt nhất
+                  </span>
+                  <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                    Mất {cutResult.greedyBaseline.totalUtilityLost} đ
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={!onApplyTripUpdate || isApplyingAlloc || allocResult.totalBudget <= 0}
-                    onClick={() => void handleApplyOptimalAllocations()}
-                    className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
-                  >
-                    {isApplyingAlloc ? 'Đang áp dụng...' : 'Áp dụng phân bổ tối ưu'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWeights({ ...DEFAULT_CATEGORY_PRIORITY_WEIGHTS })}
-                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 font-semibold text-xs transition cursor-pointer whitespace-nowrap"
-                  >
-                    Đặt lại
-                  </button>
+                <div className="text-zinc-600 tabular-nums">
+                  Cắt giảm <strong className="font-mono">{cutResult.greedyBaseline.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.greedyBaseline.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.greedyBaseline.preservedUtilityPercent}%</strong> giá trị
+                  {cutResult.utilitySavedVsGreedy > 0 && (
+                    <span className="text-teal-700 font-semibold">
+                      {' '}· Giữ lại thêm +{cutResult.utilitySavedVsGreedy} điểm (+{cutResult.preservedGainPercentPoints}%)
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
 
-            {allocResult.floorInfeasibleOverBudget && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-[11px] font-semibold text-rose-800">
-                Tổng chi cam kết ({allocResult.totalCommittedSpent.toLocaleString('vi-VN')} ₫) đang vượt tổng ngân sách ({allocResult.totalBudget.toLocaleString('vi-VN')} ₫); bộ giải tự động co giãn sàn theo tỷ lệ khả dụng.
-              </div>
-            )}
-
-            <div className="overflow-x-auto border border-zinc-200 rounded-xl">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-zinc-50 border-b border-zinc-200 text-[11px] text-zinc-500">
-                    <th className="py-2.5 px-3 font-semibold">Hạng mục</th>
-                    <th className="py-2.5 px-3 font-semibold">Ưu tiên (1–5)</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Đã chi / Cam kết</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Cố định (%)</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Đề xuất tối ưu</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Chênh lệch</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {allocResult.rows.map((row) => (
-                    <tr key={row.id} className="hover:bg-zinc-50/70">
-                      <td className="py-2.5 px-3 font-semibold text-zinc-900">
-                        {row.shortName}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="range"
-                            min={1}
-                            max={5}
-                            step={1}
-                            aria-label={`Ưu tiên ${row.shortName}`}
-                            value={row.priorityWeight}
-                            onChange={(e) => handleWeightChange(row.id, Number(e.target.value))}
-                            className="w-20 accent-teal-700 cursor-pointer"
-                          />
-                          <span className="font-mono font-bold text-zinc-800 w-4 tabular-nums">
-                            {row.priorityWeight}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-zinc-700">
-                        {row.spent.toLocaleString('vi-VN')} ₫
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums text-zinc-500">
-                        {row.fixedAllocated.toLocaleString('vi-VN')} ₫
-                      </td>
-                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold text-teal-800">
-                        {row.optimalAllocated.toLocaleString('vi-VN')} ₫
-                      </td>
-                      <td
-                        className={`py-2.5 px-3 text-right font-mono tabular-nums font-semibold ${
-                          row.deltaFromFixed > 0
-                            ? 'text-emerald-700'
-                            : row.deltaFromFixed < 0
-                              ? 'text-rose-600'
-                              : 'text-zinc-400'
-                        }`}
-                      >
-                        {row.deltaFromFixed > 0 ? '+' : ''}
-                        {row.deltaFromFixed.toLocaleString('vi-VN')} ₫
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'cut' && (
-          <div className="space-y-4">
-            {!cutResult.isOverBudget ? (
-              <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-zinc-700">
-                <div className="font-bold text-zinc-950">Ngân sách hiện đang nằm trong hạn mức</div>
-                <p className="mt-1 text-zinc-500 tabular-nums">
-                  Tổng chi hiện tại {cutResult.currentSpentBudget.toLocaleString('vi-VN')} ₫ / {cutResult.totalBudget.toLocaleString('vi-VN')} ₫. Bộ giải cắt giảm 0-1 Knapsack sẽ tự động kích hoạt đề xuất ngay khi chi phí dự kiến hoặc hóa đơn vượt hạn mức.
-                </p>
+            {cutResult.optimalPlan.selectedItems.length === 0 ? (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 font-medium">
+                Không còn hoạt động chưa hoàn tất nào có chi phí dương để tạm hoãn (chi phí vượt chủ yếu đến từ hóa đơn thực tế hoặc mục đã hoàn tất).
               </div>
             ) : (
-              <>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl border border-teal-200 bg-teal-50/60 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-teal-950">
-                        Phương án Tối ưu (0-1 Knapsack / B&amp;B)
-                      </span>
-                      <span className="font-mono text-[11px] font-semibold text-teal-800 tabular-nums">
-                        {cutResult.runtimeMs} ms
-                      </span>
-                    </div>
-                    <div className="text-zinc-700 tabular-nums">
-                      Cắt giảm <strong className="font-mono text-teal-800">{cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.optimalPlan.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.optimalPlan.preservedUtilityPercent}%</strong> giá trị trải nghiệm
-                    </div>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-zinc-800">
-                        Đối chiếu Tham lam (Bỏ đắt nhất trước)
-                      </span>
-                      <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-                        Mất {cutResult.greedyBaseline.totalUtilityLost} đ
-                      </span>
-                    </div>
-                    <div className="text-zinc-600 tabular-nums">
-                      Cắt giảm <strong className="font-mono">{cutResult.greedyBaseline.totalSavedVnd.toLocaleString('vi-VN')} ₫</strong> ({cutResult.greedyBaseline.selectedItems.length} hoạt động) · Bảo toàn <strong className="font-mono">{cutResult.greedyBaseline.preservedUtilityPercent}%</strong> giá trị
-                      {cutResult.utilitySavedVsGreedy > 0 && (
-                        <span className="text-teal-700 font-semibold">
-                          {' '}· Tối ưu giữ lại +{cutResult.utilitySavedVsGreedy} điểm (+{cutResult.preservedGainPercentPoints}%)
-                        </span>
-                      )}
-                    </div>
-                  </div>
+              <div className="border border-zinc-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-2.5 bg-zinc-50 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-zinc-800 tabular-nums">
+                    Đề xuất chuyển {cutResult.optimalPlan.selectedItems.length} mục sang Chờ duyệt (cần giảm {cutResult.overBudgetAmount.toLocaleString('vi-VN')} ₫)
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!onApplyTripUpdate || isApplyingCut}
+                    onClick={() => void handleApplyMinimumLossCut()}
+                    className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
+                  >
+                    {isApplyingCut ? 'Đang áp dụng...' : 'Áp dụng cắt giảm đề xuất'}
+                  </button>
                 </div>
-
-                {cutResult.optimalPlan.selectedItems.length === 0 ? (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-rose-800 font-medium">
-                    Không còn hoạt động chưa hoàn tất nào có chi phí dương để tạm hoãn (chi phí vượt chủ yếu đến từ hóa đơn thực tế hoặc mục đã hoàn tất).
-                  </div>
-                ) : (
-                  <div className="border border-zinc-200 rounded-xl overflow-hidden">
-                    <div className="px-4 py-2.5 bg-zinc-50 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-zinc-800 tabular-nums">
-                        Đề xuất chuyển {cutResult.optimalPlan.selectedItems.length} mục sang Chờ duyệt (cần giảm {cutResult.overBudgetAmount.toLocaleString('vi-VN')} ₫)
-                      </span>
-                      <button
-                        type="button"
-                        disabled={!onApplyTripUpdate || isApplyingCut}
-                        onClick={() => void handleApplyMinimumLossCut()}
-                        className="h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap"
-                      >
-                        {isApplyingCut ? 'Đang áp dụng...' : 'Áp dụng cắt giảm đề xuất'}
-                      </button>
-                    </div>
-                    <div className="divide-y divide-zinc-100">
-                      {cutResult.optimalPlan.selectedItems.map((item) => (
-                        <div key={item.activityId} className="px-4 py-2.5 flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="font-semibold text-zinc-900 truncate">
-                              Ngày {item.dayIndex} · {item.title}
-                            </div>
-                            <div className="text-[11px] text-zinc-500 truncate">
-                              {item.location} · Điểm giá trị: {item.utilityScore}
-                              {item.highlight ? ' · Điểm nhấn' : ''}
-                            </div>
-                          </div>
-                          <div className="font-mono font-bold text-rose-600 shrink-0 tabular-nums flex items-center gap-1">
-                            <ArrowDownRight className="w-3.5 h-3.5" />
-                            -{item.cost.toLocaleString('vi-VN')} ₫
-                          </div>
+                <div className="divide-y divide-zinc-100">
+                  {cutResult.optimalPlan.selectedItems.map((item) => (
+                    <div key={item.activityId} className="px-4 py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-zinc-900 truncate">
+                          Ngày {item.dayIndex} · {item.title}
                         </div>
-                      ))}
+                        <div className="text-[11px] text-zinc-500 truncate">
+                          {item.location} · Điểm giá trị: {item.utilityScore}
+                          {item.highlight ? ' · Điểm nhấn' : ''}
+                        </div>
+                      </div>
+                      <div className="font-mono font-bold text-rose-600 shrink-0 tabular-nums flex items-center gap-1">
+                        <ArrowDownRight className="w-3.5 h-3.5" />
+                        -{item.cost.toLocaleString('vi-VN')} ₫
+                      </div>
                     </div>
-                  </div>
-                )}
-              </>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         )}
 
-        {activeTab === 'forecast' && (
+        {effectiveTab === 'forecast' && (
           <div className="space-y-4">
             <div
               className={`rounded-xl border px-4 py-3 flex items-start gap-2.5 ${

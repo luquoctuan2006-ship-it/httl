@@ -43,8 +43,8 @@ const UserDashboard = lazy(() =>
 const TripPlannerModal = lazy(() =>
   import('./components/modals/TripPlannerModal').then((m) => ({ default: m.TripPlannerModal })),
 );
-const AutoArrangeModal = lazy(() =>
-  import('./components/modals/AutoArrangeModal').then((m) => ({ default: m.AutoArrangeModal })),
+const ScheduleOptimizeModal = lazy(() =>
+  import('./components/modals/ScheduleOptimizeModal').then((m) => ({ default: m.ScheduleOptimizeModal })),
 );
 const EditTripModal = lazy(() =>
   import('./components/modals/EditTripModal').then((m) => ({ default: m.EditTripModal })),
@@ -78,8 +78,10 @@ export default function App() {
   // Modals & toast state
   const [isAIPlannerOpen, setIsAIPlannerOpen] = useState<boolean>(false);
   const [plannerInitialTab, setPlannerInitialTab] = useState<'traditional' | 'ai'>('traditional');
-  const [isAutoArrangeOpen, setIsAutoArrangeOpen] = useState<boolean>(false);
-  const [isAIOptimizeOpen, setIsAIOptimizeOpen] = useState<boolean>(false);
+  const [scheduleOptimizeModal, setScheduleOptimizeModal] = useState<{
+    open: boolean;
+    tab: 'arrange' | 'ai';
+  }>({ open: false, tab: 'arrange' });
   const [isAddActivityOpen, setIsAddActivityOpen] = useState<boolean>(false);
   const [isAlertsModalOpen, setIsAlertsModalOpen] = useState<boolean>(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState<boolean>(false);
@@ -194,8 +196,7 @@ export default function App() {
     setIsEditTripModalOpen,
     setIsAIPlannerOpen,
     setPlannerInitialTab,
-    setIsAutoArrangeOpen,
-    setIsAIOptimizeOpen,
+    setScheduleOptimizeModal,
     saveTripToFirestore: persistence.saveTripToFirestore,
     executeTripPut: persistence.executeTripPut,
     fetchServerTripSnapshot: persistence.fetchServerTripSnapshot,
@@ -477,8 +478,6 @@ export default function App() {
     onLogout: persistence.handleLogout,
     onOpenAccount: () => setIsAccountModalOpen(true),
     setIsAIPlannerOpen,
-    isAIOptimizeOpen,
-    setIsAIOptimizeOpen,
     isAddActivityOpen,
     setIsAddActivityOpen,
     isAlertsModalOpen,
@@ -498,7 +497,11 @@ export default function App() {
     handleUpdateTrip: actions.handleUpdateTrip,
     handleDismissAlert: actions.handleDismissAlert,
     handleUpdateTripBudget: actions.handleUpdateTripBudget,
-    canUndo: Boolean(actions.lastOptimizedTripSnapshot),
+    canUndo: Boolean(
+      actions.lastOptimizedTripSnapshot &&
+        persistence.trip &&
+        actions.lastOptimizedTripSnapshot.id === persistence.trip.id,
+    ),
     onUndo: actions.handleUndoOptimization,
     onOpenEditTripModal: actions.handleOpenEditTripModal,
     onDeleteTrip: actions.handleDeleteTrip,
@@ -510,8 +513,7 @@ export default function App() {
     cachedAt: persistence.cachedAt,
     onRetryOfflineSync: () => void persistence.syncPendingOfflineTrips(true),
     onOpenAIPlanner: actions.handleOpenAIPlanner,
-    onOpenAIOptimize: actions.handleOpenAIOptimize,
-    onOpenAutoArrange: actions.handleOpenAutoArrange,
+    onOpenScheduleOptimize: actions.handleOpenScheduleOptimize,
     onManageJoinCode: actions.handleManageJoinCode,
     onAddGuestCompanion: actions.handleAddGuestCompanion,
     onRemoveGuestCompanion: actions.handleRemoveGuestCompanion,
@@ -563,16 +565,25 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Modal Tự động Xếp lịch & Cân bằng thời gian — chỉ mount khi mở */}
-      {isAutoArrangeOpen && persistence.trip && persistence.trip.days.length > 0 && (
+      {/* Modal Tối ưu Lịch trình Hợp nhất (Thuật toán + AI) — chỉ mount khi mở */}
+      {scheduleOptimizeModal.open && persistence.trip && (
         <Suspense fallback={null}>
-          <AutoArrangeModal
-            isOpen={isAutoArrangeOpen}
-            onClose={() => setIsAutoArrangeOpen(false)}
+          <ScheduleOptimizeModal
+            isOpen={scheduleOptimizeModal.open}
+            initialTab={scheduleOptimizeModal.tab}
+            onClose={() => setScheduleOptimizeModal((prev) => ({ ...prev, open: false }))}
             currentDay={persistence.trip.days.find((d) => d.dayIndex === currentDayIndex) || persistence.trip.days[0]}
             trip={persistence.trip}
             onApplyDay={actions.handleApplyAutoArrangeDay}
             onApplyTrip={actions.handleApplyAutoArrangeTrip}
+            onApplyChanges={actions.handleApplyAIOptimization}
+            isApplied={actions.isAIApplied}
+            onUndo={actions.handleUndoOptimization}
+            canUndo={Boolean(
+              actions.lastOptimizedTripSnapshot &&
+                persistence.trip &&
+                actions.lastOptimizedTripSnapshot.id === persistence.trip.id,
+            )}
           />
         </Suspense>
       )}

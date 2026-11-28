@@ -1,5 +1,5 @@
 import React from 'react';
-import { Map, RefreshCw, Maximize2 } from 'lucide-react';
+import { Map, RefreshCw } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import { formatTravelDuration, type RouteProgressSummary } from '../../../utils/route/routeProgress';
 
@@ -19,7 +19,6 @@ interface LiveMapHeaderProps {
   setColorMode: React.Dispatch<React.SetStateAction<MapColorMode>>;
   isRefreshingWeather: boolean;
   handleFetchLiveWeather: () => Promise<void>;
-  handleFitRoute: () => void;
 }
 
 export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
@@ -37,7 +36,6 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
     setColorMode,
     isRefreshingWeather,
     handleFetchLiveWeather,
-    handleFitRoute,
   } = props;
 
   const routeSourceLabel = isRoutingLoading
@@ -66,15 +64,6 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <button
-            type="button"
-            onClick={handleFitRoute}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-            title="Thu gọn để xem toàn bộ tuyến đường trên bản đồ"
-          >
-            <Maximize2 className="w-3.5 h-3.5 text-teal-700" />
-            <span>Toàn tuyến</span>
-          </button>
 
           <button
             type="button"

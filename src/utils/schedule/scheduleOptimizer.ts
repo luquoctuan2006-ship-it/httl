@@ -306,7 +306,7 @@ export function buildRuleBasedScheduleOptimization(payload: any): any {
             status: 'Đã xác nhận',
           },
         ],
-        resolvedAlertIds: resolvedIds.length > 0 ? resolvedIds : ['alt-1', 'alt-3'],
+        resolvedAlertIds: resolvedIds,
       });
     }
   }

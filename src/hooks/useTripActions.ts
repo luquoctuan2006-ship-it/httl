@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { authenticatedFetch, safeJsonResponse } from '../api';
 import { normalizeTripData } from '../utils/trip/normalizeTripData';
 import type { Activity, DaySchedule, TripData, TripMember, Waypoint } from '../types/travel';
@@ -16,6 +16,7 @@ import {
   type SingleFlightQueue,
 } from '../utils/trip/tripSyncHelpers';
 import { computeTripBudgetSummaryFields, syncBudgetAlertsIntoTrip } from '../utils/trip/budgetAlerts';
+import { detectScheduleAndWeatherAlerts } from '../utils/schedule/alertDetector';
 import { emitJoinSignal, markAwaitingParticipantSync } from '../services/memberRealtimeSync';
 
 const HAS_EXPLICIT_DATE_REGEX =
@@ -56,8 +57,7 @@ interface UseTripActionsOptions {
   setIsEditTripModalOpen: (open: boolean) => void;
   setIsAIPlannerOpen: (open: boolean) => void;
   setPlannerInitialTab: (tab: 'traditional' | 'ai') => void;
-  setIsAutoArrangeOpen: (open: boolean) => void;
-  setIsAIOptimizeOpen: (open: boolean) => void;
+  setScheduleOptimizeModal: Dispatch<SetStateAction<{ open: boolean; tab: 'arrange' | 'ai' }>>;
   saveTripToFirestore: (updatedTrip: TripData, successMessage?: string) => Promise<void | boolean>;
   executeTripPut: (
     candidateTrip: TripData,
@@ -107,8 +107,7 @@ export function useTripActions({
   setIsEditTripModalOpen,
   setIsAIPlannerOpen,
   setPlannerInitialTab,
-  setIsAutoArrangeOpen,
-  setIsAIOptimizeOpen,
+  setScheduleOptimizeModal,
   saveTripToFirestore,
   executeTripPut,
   fetchServerTripSnapshot,
@@ -125,6 +124,12 @@ export function useTripActions({
 }: UseTripActionsOptions) {
   const [isAIApplied, setIsAIApplied] = useState<boolean>(false);
   const [lastOptimizedTripSnapshot, setLastOptimizedTripSnapshot] = useState<TripData | null>(null);
+  const lastOptimizedTripSnapshotRef = useRef<TripData | null>(null);
+
+  const updateOptimizationSnapshot = (snapshot: TripData | null) => {
+    lastOptimizedTripSnapshotRef.current = snapshot;
+    setLastOptimizedTripSnapshot(snapshot);
+  };
 
   const ensureTripOwner = (targetTrip: TripData | null | undefined): targetTrip is TripData => {
     if (!targetTrip) return false;
@@ -136,15 +141,16 @@ export function useTripActions({
   };
 
   const handleUndoOptimization = async () => {
+    const snapshot = lastOptimizedTripSnapshotRef.current;
     if (!ensureTripOwner(trip)) return;
-    if (!lastOptimizedTripSnapshot || lastOptimizedTripSnapshot.id !== trip.id) {
-      setLastOptimizedTripSnapshot(null);
+    if (!snapshot || snapshot.id !== trip.id) {
+      updateOptimizationSnapshot(null);
       setIsAIApplied(false);
       showToast('Không có phương án nào để hoàn tác', 'info');
       return;
     }
-    const previous = structuredClone(lastOptimizedTripSnapshot);
-    setLastOptimizedTripSnapshot(null);
+    const previous = structuredClone(snapshot);
+    updateOptimizationSnapshot(null);
     setIsAIApplied(false);
     setTrip(previous);
     await saveTripToFirestore(previous, 'Đã hoàn tác phương án tối ưu thành công!');
@@ -227,7 +233,7 @@ export function useTripActions({
       if (trip?.id === tripId) {
         setSelectedActivity(null);
         setIsAIApplied(false);
-        setLastOptimizedTripSnapshot(null);
+        updateOptimizationSnapshot(null);
         if (nextTrips.length > 0) {
           const candidate = nextTrips[0];
           const resolvedFallback = candidate.isSummary ? await ensureFullTrip(candidate) : candidate;
@@ -288,7 +294,7 @@ export function useTripActions({
       setTrip(savedClone);
       setCurrentDayIndex(1);
       setIsAIApplied(false);
-      setLastOptimizedTripSnapshot(null);
+      updateOptimizationSnapshot(null);
       void publishMemberChange?.(savedClone);
       showToast(`Đã nhân bản thành tour "${savedClone.title}"!`, 'success');
     } catch (error: any) {
@@ -324,32 +330,13 @@ export function useTripActions({
     setIsAIPlannerOpen(true);
   };
 
-  const handleOpenAutoArrange = () => {
+  const handleOpenScheduleOptimize = (tab: 'arrange' | 'ai' = 'arrange') => {
     if (!ensureTripOwner(trip)) return;
-    if (!trip.days || trip.days.length === 0) {
+    if (tab === 'arrange' && (!trip.days || trip.days.length === 0)) {
       showToast('Chuyến đi chưa có ngày lịch trình nào để sắp xếp tự động.', 'info');
       return;
     }
-    setIsAutoArrangeOpen(true);
-  };
-
-  const handleApplyAutoArrangeDay = async (updatedDay: DaySchedule, message: string) => {
-    if (!ensureTripOwner(trip)) return;
-    const stats = recomputeTripActivityStats(
-      trip.days.map((d) => (d.dayIndex === updatedDay.dayIndex ? updatedDay : d)),
-    );
-    const updatedTrip = syncTripRouteMetadata({ ...trip, ...stats });
-    await saveTripToFirestore(updatedTrip, message);
-  };
-
-  const handleApplyAutoArrangeTrip = async (updatedTrip: TripData, message: string) => {
-    if (!ensureTripOwner(updatedTrip)) return;
-    await saveTripToFirestore(syncTripRouteMetadata(updatedTrip), message);
-  };
-
-  const handleOpenAIOptimize = () => {
-    if (!ensureTripOwner(trip)) return;
-    setIsAIOptimizeOpen(true);
+    setScheduleOptimizeModal({ open: true, tab });
   };
 
   const commitScheduleTripMutation = async (
@@ -357,6 +344,7 @@ export function useTripActions({
     options?: {
       successMessage?: string;
       warnBudgetExceeded?: boolean;
+      rescanScheduleAlerts?: boolean;
       beforeSave?: () => void;
     },
   ) => {
@@ -365,16 +353,56 @@ export function useTripActions({
       ...routeSynced,
       ...computeTripBudgetSummaryFields(routeSynced),
     };
-    const { trip: updatedTrip, newlyTriggeredAlerts } = syncBudgetAlertsIntoTrip(withBudget);
+    const withScheduleAlerts: TripData = options?.rescanScheduleAlerts
+      ? {
+          ...withBudget,
+          alerts: detectScheduleAndWeatherAlerts(withBudget),
+        }
+      : withBudget;
+    const { trip: updatedTrip, newlyTriggeredAlerts } = syncBudgetAlertsIntoTrip(withScheduleAlerts);
     options?.beforeSave?.();
-    await saveTripToFirestore(updatedTrip, options?.successMessage);
+    const saved = await saveTripToFirestore(updatedTrip, options?.successMessage);
     if (options?.warnBudgetExceeded) {
       const overAlert = newlyTriggeredAlerts.find((a) => a.severity === 'error');
       if (overAlert) {
         showToast(`Cảnh báo: ${overAlert.title}`, 'error');
       }
     }
-    return updatedTrip;
+    return { updatedTrip, saved: saved !== false };
+  };
+
+  const handleApplyAutoArrangeDay = async (updatedDay: DaySchedule, message: string) => {
+    if (!ensureTripOwner(trip)) return;
+    const snapshot = structuredClone(trip);
+    const stats = recomputeTripActivityStats(
+      trip.days.map((d) => (d.dayIndex === updatedDay.dayIndex ? updatedDay : d)),
+    );
+    const { saved } = await commitScheduleTripMutation(
+      { ...trip, ...stats },
+      { rescanScheduleAlerts: true },
+    );
+    if (saved) {
+      updateOptimizationSnapshot(snapshot);
+      setIsAIApplied(false);
+      showToast(message, 'success', 'Hoàn tác', () => void handleUndoOptimization());
+    }
+  };
+
+  const handleApplyAutoArrangeTrip = async (updatedTrip: TripData, message: string) => {
+    if (!ensureTripOwner(updatedTrip)) return;
+    const snapshot = trip && trip.id === updatedTrip.id ? structuredClone(trip) : null;
+    const { saved } = await commitScheduleTripMutation(updatedTrip, {
+      rescanScheduleAlerts: true,
+    });
+    if (saved) {
+      updateOptimizationSnapshot(snapshot);
+      setIsAIApplied(false);
+      if (snapshot) {
+        showToast(message, 'success', 'Hoàn tác', () => void handleUndoOptimization());
+      } else {
+        showToast(message, 'success');
+      }
+    }
   };
 
   const handleApplyAIOptimization = async (
@@ -384,7 +412,7 @@ export function useTripActions({
     recommendationData?: any,
   ) => {
     if (!ensureTripOwner(trip)) return;
-    setLastOptimizedTripSnapshot(structuredClone(trip));
+    updateOptimizationSnapshot(structuredClone(trip));
 
     const targetDayIndex =
       recommendationData?.targetDayIndex ??
@@ -875,7 +903,7 @@ export function useTripActions({
     setCurrentDayIndex(resolvedTrip.currentDay || 1);
     if (resolvedTrip.id !== trip?.id) {
       setIsAIApplied(false);
-      setLastOptimizedTripSnapshot(null);
+      updateOptimizationSnapshot(null);
     }
     setCurrentTab('schedule');
   };
@@ -903,7 +931,7 @@ export function useTripActions({
     setTrip(savedTrip);
     setCurrentDayIndex(1);
     setIsAIApplied(false);
-    setLastOptimizedTripSnapshot(null);
+    updateOptimizationSnapshot(null);
     setCurrentTab('schedule');
     void publishMemberChange?.(savedTrip);
     showToast(`Đã tạo chuyến đi ${savedTrip.title} thành công!`, 'success');
@@ -934,7 +962,7 @@ export function useTripActions({
       void emitJoinSignal(joinedTrip.id, joinedTrip.ownerId, 'joined', authUserId);
     }
     setIsAIApplied(false);
-    setLastOptimizedTripSnapshot(null);
+    updateOptimizationSnapshot(null);
     setCurrentTab('schedule');
     showToast(result.message || `Đã tham gia chuyến đi "${joinedTrip.title}" với tư cách Hành khách!`, 'success');
   };
@@ -1059,7 +1087,7 @@ export function useTripActions({
 
       const nextActive = await removeTripFromLocalState(leavingTripId);
       setIsAIApplied(false);
-      setLastOptimizedTripSnapshot(null);
+      updateOptimizationSnapshot(null);
       setCurrentTab(nextActive ? 'schedule' : 'trips');
       showToast(result.message || 'Đã rời khỏi chuyến đi.', 'info');
     } catch (error) {
@@ -1078,10 +1106,9 @@ export function useTripActions({
     handleSelectWaypoint,
     handleOpenTraditionalPlanner,
     handleOpenAIPlanner,
-    handleOpenAutoArrange,
+    handleOpenScheduleOptimize,
     handleApplyAutoArrangeDay,
     handleApplyAutoArrangeTrip,
-    handleOpenAIOptimize,
     handleApplyAIOptimization,
     handleAddActivity,
     handleAddDay,

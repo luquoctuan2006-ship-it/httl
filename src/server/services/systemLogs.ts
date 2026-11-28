@@ -38,6 +38,7 @@ const AI_LOG_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 function formatVietnameseTime(date: Date): string {
   return date.toLocaleString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
     hour: '2-digit',
     minute: '2-digit',
     day: '2-digit',

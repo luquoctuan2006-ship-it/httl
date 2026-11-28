@@ -583,18 +583,20 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                   <button
                     type="button"
                     onClick={onRunTtdpCandidateSolver}
+                    title="Tự động chọn tổ hợp điểm phù hợp ngân sách và sắp tuyến đường tối ưu"
                     className="h-8 px-2.5 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Compass className="w-3 h-3 text-teal-300" />
-                    <span>Chọn tối ưu (Knapsack + TSPTW)</span>
+                    <span>Tối ưu điểm &amp; Lộ trình</span>
                   </button>
                   <button
                     type="button"
                     onClick={onOptimizePreviewWithTsp}
+                    title="Giữ nguyên các điểm bạn đã chọn và chỉ sắp lại thứ tự đi ngắn nhất"
                     className="h-8 px-2.5 rounded-lg bg-white hover:bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Route className="w-3 h-3" />
-                    <span>Sắp tuyến (TSPTW)</span>
+                    <span>Chỉ sắp lại thứ tự</span>
                   </button>
                 </div>
               </div>

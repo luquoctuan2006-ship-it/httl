@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Calendar,
   Check,
+  ChevronDown,
   Clock,
   Compass,
   Loader2,
@@ -103,8 +104,17 @@ export const AiPlannerSetupSidebar: React.FC<AiPlannerSetupSidebarProps> = ({
   hasGeneratedPlan,
   onGenerateAI,
 }) => {
+  const [showAdvancedMethod, setShowAdvancedMethod] = useState(false);
+
   const perPersonBudget =
     memberCount > 0 && aiBudgetAmount > 0 ? Math.round(aiBudgetAmount / memberCount) : 0;
+
+  const matchedPreset = BUDGET_PRESETS.find((p) => p.amountVnd === aiBudgetAmount);
+  const selectedPresetValue = matchedPreset ? matchedPreset.label : 'custom';
+  const activeMethodLabel =
+    PLANNING_METHODS.find((m) => m.id === aiPlanningMethod)?.label ?? 'Cân bằng tổng thể';
+  const activeTransportLabel =
+    TRANSPORT_MODES.find((t) => t.id === aiTransportMode)?.label ?? 'Tự động theo số khách';
 
   return (
     <div className="space-y-3 text-xs">
@@ -248,64 +258,85 @@ export const AiPlannerSetupSidebar: React.FC<AiPlannerSetupSidebarProps> = ({
         </div>
       </div>
 
-      {/* Khối 2: Phương pháp & Di chuyển */}
-      <div className="p-3.5 rounded-xl border border-zinc-200 bg-zinc-50/70 space-y-2.5">
-        <div className="flex items-center justify-between pb-2 border-b border-zinc-200">
-          <h4 className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700 shrink-0" />
-            <span>2. Phương pháp &amp; Di chuyển</span>
-          </h4>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-[11px] font-semibold text-zinc-700">Phương pháp tối ưu lịch trình:</label>
-          <div className="grid grid-cols-1 gap-1.5">
-            {PLANNING_METHODS.map((method) => {
-              const active = aiPlanningMethod === method.id;
-              return (
-                <button
-                  key={method.id}
-                  type="button"
-                  onClick={() => setAiPlanningMethod(method.id)}
-                  className={`px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
-                    active
-                      ? 'bg-[#142423] text-white border-[#142423]'
-                      : 'bg-white text-zinc-800 border-zinc-200 hover:border-teal-400'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-[11px]">{method.label}</span>
-                    {active && <Check className="w-3.5 h-3.5 text-teal-300 shrink-0" />}
-                  </div>
-                  <p
-                    className={`text-[10px] mt-0.5 leading-snug ${
-                      active ? 'text-zinc-300' : 'text-zinc-500'
-                    }`}
-                  >
-                    {method.shortDesc}
-                  </p>
-                </button>
-              );
-            })}
+      {/* Khối 2: Tùy chọn nâng cao (Phương pháp & Di chuyển) */}
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowAdvancedMethod((v) => !v)}
+          className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left hover:bg-zinc-100/70 transition cursor-pointer"
+          aria-expanded={showAdvancedMethod}
+        >
+          <div className="min-w-0">
+            <h4 className="text-xs font-bold text-zinc-900 flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+              <span>2. Phương pháp &amp; Di chuyển</span>
+            </h4>
+            {!showAdvancedMethod && (
+              <p className="text-[11px] text-zinc-500 mt-0.5 truncate">
+                {activeMethodLabel} · {activeTransportLabel}
+              </p>
+            )}
           </div>
-        </div>
+          <ChevronDown
+            className={`w-4 h-4 text-zinc-500 shrink-0 transition-transform ${
+              showAdvancedMethod ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
 
-        <div className="pt-1.5 border-t border-zinc-200">
-          <label className="block text-[11px] font-semibold text-zinc-700 mb-1">
-            Phương thức di chuyển:
-          </label>
-          <select
-            value={aiTransportMode}
-            onChange={(e) => setAiTransportMode(e.target.value as TransportModeId)}
-            className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold outline-none focus:border-teal-700"
-          >
-            {TRANSPORT_MODES.map((mode) => (
-              <option key={mode.id} value={mode.id}>
-                {mode.label} · {mode.shortDesc}
-              </option>
-            ))}
-          </select>
-        </div>
+        {showAdvancedMethod && (
+          <div className="px-3.5 pb-3.5 pt-2 border-t border-zinc-200 space-y-2.5">
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-zinc-700">Phương pháp tối ưu lịch trình:</label>
+              <div className="grid grid-cols-1 gap-1.5">
+                {PLANNING_METHODS.map((method) => {
+                  const active = aiPlanningMethod === method.id;
+                  return (
+                    <button
+                      key={method.id}
+                      type="button"
+                      onClick={() => setAiPlanningMethod(method.id)}
+                      className={`px-2.5 py-2 rounded-lg border text-left transition cursor-pointer ${
+                        active
+                          ? 'bg-[#142423] text-white border-[#142423]'
+                          : 'bg-white text-zinc-800 border-zinc-200 hover:border-teal-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[11px]">{method.label}</span>
+                        {active && <Check className="w-3.5 h-3.5 text-teal-300 shrink-0" />}
+                      </div>
+                      <p
+                        className={`text-[10px] mt-0.5 leading-snug ${
+                          active ? 'text-zinc-300' : 'text-zinc-500'
+                        }`}
+                      >
+                        {method.shortDesc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="pt-1.5 border-t border-zinc-200">
+              <label className="block text-[11px] font-semibold text-zinc-700 mb-1">
+                Phương thức di chuyển:
+              </label>
+              <select
+                value={aiTransportMode}
+                onChange={(e) => setAiTransportMode(e.target.value as TransportModeId)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-semibold outline-none focus:border-teal-700"
+              >
+                {TRANSPORT_MODES.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
+                    {mode.label} · {mode.shortDesc}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Khối 3: Ngân sách ban đầu & Đoàn */}
@@ -324,10 +355,14 @@ export const AiPlannerSetupSidebar: React.FC<AiPlannerSetupSidebarProps> = ({
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-[11px] font-semibold text-zinc-700 mb-1">Mức tham chiếu</label>
+            <label className="block text-[11px] font-semibold text-zinc-700 mb-1">Mức gợi ý nhanh</label>
             <select
-              value={aiBudget}
-              onChange={(e) => onSelectBudgetPreset(e.target.value)}
+              value={selectedPresetValue}
+              onChange={(e) => {
+                if (e.target.value !== 'custom') {
+                  onSelectBudgetPreset(e.target.value);
+                }
+              }}
               className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 text-xs font-medium focus:border-teal-700 outline-none bg-white"
             >
               {BUDGET_PRESETS.map((preset) => (
@@ -335,6 +370,9 @@ export const AiPlannerSetupSidebar: React.FC<AiPlannerSetupSidebarProps> = ({
                   {preset.label}
                 </option>
               ))}
+              {!matchedPreset && (
+                <option value="custom">Tùy chỉnh ({aiBudget || 'Theo số nhập'})</option>
+              )}
             </select>
           </div>
 

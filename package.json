@@ -16,7 +16,7 @@
     "test:emulator": "tsx --test tests/serverRoutes.emulator.test.ts"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
+    "@google/genai": "^2.29.1",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
     "cross-env": "^10.1.0",

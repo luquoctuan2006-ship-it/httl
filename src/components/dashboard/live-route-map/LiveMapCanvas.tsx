@@ -10,13 +10,6 @@ interface LiveMapCanvasProps {
   progress: RouteProgressSummary;
   colorMode: MapColorMode;
   dayClusters: DayClusterSummary[];
-  compareOverlaySummary?: {
-    active: boolean;
-    originalKm: number;
-    optimizedKm: number;
-    savedKm: number;
-    savedMinutes: number;
-  };
   mapContainerRef: React.RefObject<HTMLDivElement | null>;
   weatherNotice: string | null;
   setWeatherNotice: React.Dispatch<React.SetStateAction<string | null>>;
@@ -32,7 +25,6 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
     progress,
     colorMode,
     dayClusters,
-    compareOverlaySummary,
     mapContainerRef,
     weatherNotice,
     setWeatherNotice,
@@ -100,43 +92,22 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
           </div>
         )}
 
-        {/* Top-Left Compact Legend for Before/After Overlay or Day Spatial Clusters */}
-        {(compareOverlaySummary?.active || (colorMode === 'day_cluster' && dayClusters.length > 0)) && (
-          <div className="absolute top-4 left-4 z-10 bg-white/95 border border-zinc-200 rounded-xl px-3 py-2 text-[11px] shadow-md max-w-[260px] space-y-1.5">
-            {compareOverlaySummary?.active && (
-              <div className="space-y-1">
-                <div className="font-bold text-zinc-950">Đối chiếu tuyến Trước / Sau</div>
-                <div className="flex items-center gap-2 text-zinc-700 tabular-nums">
-                  <span className="inline-block w-4 border-t-2 border-dashed border-rose-600" />
-                  <span>Gốc: {compareOverlaySummary.originalKm} km</span>
-                </div>
-                <div className="flex items-center gap-2 text-teal-800 font-semibold tabular-nums">
-                  <span className="inline-block w-4 border-t-2 border-teal-700" />
-                  <span>
-                    Tối ưu: {compareOverlaySummary.optimizedKm} km (-{compareOverlaySummary.savedKm} km
-                    {compareOverlaySummary.savedMinutes > 0 ? ` · -${compareOverlaySummary.savedMinutes}p` : ''})
+        {/* Top-Left Compact Legend for Day Spatial Clusters */}
+        {colorMode === 'day_cluster' && dayClusters.length > 0 && (
+          <div className="absolute top-4 left-4 z-10 bg-white/95 border border-zinc-200 rounded-xl px-3 py-2 text-[11px] shadow-md max-w-[260px] space-y-1">
+            <div className="font-bold text-zinc-950">Cụm địa lý theo ngày</div>
+            <div className="space-y-0.5">
+              {dayClusters.map((c) => (
+                <div key={c.dayIndex} className="flex items-center justify-between gap-2 text-zinc-700 tabular-nums">
+                  <span className="flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
+                    <span className="font-semibold">Ngày {c.dayIndex}</span>
+                    <span className="text-zinc-400">({c.stopCount})</span>
                   </span>
+                  <span className="font-mono text-[10px] text-zinc-500">R {c.intraClusterSpreadKm} km</span>
                 </div>
-              </div>
-            )}
-
-            {colorMode === 'day_cluster' && dayClusters.length > 0 && (
-              <div className={compareOverlaySummary?.active ? 'pt-1.5 border-t border-zinc-100 space-y-1' : 'space-y-1'}>
-                <div className="font-bold text-zinc-950">Cụm địa lý theo ngày</div>
-                <div className="space-y-0.5">
-                  {dayClusters.map((c) => (
-                    <div key={c.dayIndex} className="flex items-center justify-between gap-2 text-zinc-700 tabular-nums">
-                      <span className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.color }} />
-                        <span className="font-semibold">Ngày {c.dayIndex}</span>
-                        <span className="text-zinc-400">({c.stopCount})</span>
-                      </span>
-                      <span className="font-mono text-[10px] text-zinc-500">R {c.intraClusterSpreadKm} km</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         )}
 

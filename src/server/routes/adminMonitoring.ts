@@ -10,7 +10,7 @@ interface AdminMonitoringDependencies {
   requireAdmin: RequestHandler;
   requireFirestore: () => Firestore;
   getGeminiSettings: () => { model: string; temperature: number; maxTokens: number };
-  generateWithGemini: (prompt: string, userActor: string) => Promise<{ text?: string }>;
+  generateWithGemini: (prompt: string, userActor: string) => Promise<{ text?: string; resolvedModel?: string }>;
   recordAuditLog: (user: string, action: string) => Promise<void>;
 }
 
@@ -49,26 +49,30 @@ export function registerAdminMonitoringRoutes(app: Express, dependencies: AdminM
   app.post('/api/admin/test-ai', requireAuth, requireAdmin, async (req: AuthenticatedRequest, res) => {
     const actor = req.authUser?.email || 'Admin';
     const start = Date.now();
+    const configuredModel = getGeminiSettings().model;
     try {
-      const model = getGeminiSettings().model;
-      const prompt = 'Hãy trả về một phản hồi JSON đơn giản xác nhận hệ thống Voyager hoạt động tốt: {"status": "ok", "message": "Kết nối Gemini API thành công", "model": "' + model + '"}';
+      const prompt = 'Hãy trả về một phản hồi JSON đơn giản xác nhận hệ thống Voyager hoạt động tốt: {"status": "ok", "message": "Kết nối Gemini API thành công", "model": "' + configuredModel + '"}';
       const result = await generateWithGemini(prompt, actor);
+      const output = typeof result.text === 'string' ? result.text.trim() : '';
+      if (!output) {
+        throw new Error('Gemini không trả về nội dung phản hồi.');
+      }
+      const actualModel = result.resolvedModel || configuredModel;
       const latency = `${((Date.now() - start) / 1000).toFixed(2)}s`;
-      recordAuditLog(actor, `Kiểm tra kết nối AI thành công qua ${model} (Độ trễ: ${latency})`);
+      recordAuditLog(actor, `Kiểm tra kết nối AI thành công qua ${actualModel} (Độ trễ: ${latency})`);
       return res.json({
         success: true,
-        model,
+        model: actualModel,
         latency,
-        output: result.text || 'OK',
+        output,
       });
     } catch (error: unknown) {
       const latency = `${((Date.now() - start) / 1000).toFixed(2)}s`;
       const errMsg = error instanceof Error ? error.message : String(error);
-      const model = getGeminiSettings().model;
-      recordAuditLog(actor, `Kiểm tra kết nối AI thất bại qua ${model}: ${errMsg}`);
+      recordAuditLog(actor, `Kiểm tra kết nối AI thất bại qua ${configuredModel}: ${errMsg}`);
       return res.status(502).json({
         success: false,
-        model,
+        model: configuredModel,
         latency,
         error: errMsg || 'Lỗi khi gọi AI',
       });

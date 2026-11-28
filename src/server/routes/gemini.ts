@@ -53,7 +53,9 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
       groupType,
       preferences,
       startLocation,
+      forceRefresh,
     } = req.body;
+    const bypassCache = forceRefresh === true;
     const normalizedDays = Number.parseInt(days, 10);
     if (!Number.isInteger(normalizedDays) || normalizedDays < 2 || normalizedDays > 7) {
       return res.status(400).json({
@@ -74,7 +76,7 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
           .map((s) => s.trim().slice(0, 60))
           .slice(0, 10)
       : [];
-    const cacheKey = createGeminiCacheKey('generate-itinerary', {
+    const sanitizedPayload = {
       promptVersion: 6,
       startLocation: trimmedStart,
       destination: trimmedDest || 'Đà Lạt',
@@ -99,8 +101,9 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
       preferences: typeof preferences === 'string' && preferences.trim()
         ? preferences.trim().slice(0, 180)
         : 'Tránh nắng gắt buổi trưa',
-    }, req.authUser?.uid);
-    const cachedResult = getCachedGeminiResult(cacheKey);
+    };
+    const cacheKey = createGeminiCacheKey('generate-itinerary', sanitizedPayload, req.authUser?.uid);
+    const cachedResult = bypassCache ? undefined : getCachedGeminiResult(cacheKey);
   
     if (cachedResult !== undefined) {
       return res.json({ success: true, data: cachedResult, cached: true });
@@ -108,7 +111,7 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
   
     const userActor = req.authUser?.email || 'Người dùng';
     try {
-      const job = await createGeminiJob('generate-itinerary', req.body, req.authUser!.uid, userActor, cacheKey);
+      const job = await createGeminiJob('generate-itinerary', sanitizedPayload, req.authUser!.uid, userActor, cacheKey);
       return res.status(202).json({ success: true, jobId: job.id, job: { id: job.id, status: job.status, progress: job.progress } });
     } catch (err: unknown) {
       if (err instanceof ActiveGeminiJobLimitError) {
@@ -140,8 +143,11 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
       return res.status(400).json({ success: false, error: 'Thiếu dữ liệu chuyến đi (currentTrip.days) để tối ưu lịch trình.' });
     }
   
+    const bypassCache = Boolean(
+      req.body && typeof req.body === 'object' && (req.body as Record<string, unknown>).forceRefresh === true,
+    );
     const cacheKey = createGeminiCacheKey('optimize-schedule', payload, req.authUser?.uid);
-    const cachedResult = getCachedGeminiResult(cacheKey);
+    const cachedResult = bypassCache ? undefined : getCachedGeminiResult(cacheKey);
     if (cachedResult !== undefined) {
       return res.json({ success: true, data: cachedResult, cached: true });
     }

@@ -521,6 +521,7 @@ export const GuestTripView: React.FC<GuestTripViewProps> = ({
             }
           >
             <LiveRouteMap
+              key={readOnlyTrip.id}
               trip={readOnlyTrip}
               readOnly
               guestJoinCode={joinCode}

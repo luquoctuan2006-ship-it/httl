@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Calendar,
-  Clock,
   Plus,
   Coffee,
   Landmark,
@@ -38,8 +37,7 @@ interface TimelineScheduleProps {
   onAddDay?: () => void;
   onDeleteDay?: (dayIndex: number) => void;
   onUpdateDayNote?: (dayIndex: number, note: string) => void;
-  onOpenAutoArrange?: () => void;
-  onOpenAIOptimize?: () => void;
+  onOpenOptimize?: () => void;
 }
 
 export const TimelineSchedule: React.FC<TimelineScheduleProps> = ({
@@ -57,8 +55,7 @@ export const TimelineSchedule: React.FC<TimelineScheduleProps> = ({
   onAddDay,
   onDeleteDay,
   onUpdateDayNote,
-  onOpenAutoArrange,
-  onOpenAIOptimize,
+  onOpenOptimize,
 }) => {
   const currentDay = days.find((d) => d.dayIndex === currentDayIndex) || days[0] || {
     dayIndex: 1,
@@ -257,26 +254,15 @@ export const TimelineSchedule: React.FC<TimelineScheduleProps> = ({
             </button>
           </div>
 
-          {onOpenAutoArrange && (
+          {onOpenOptimize && (
             <button
               type="button"
-              onClick={onOpenAutoArrange}
+              onClick={onOpenOptimize}
               className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-              title="Loại bỏ chồng chéo giờ và cân bằng thời gian di chuyển"
-            >
-              <Clock className="w-3.5 h-3.5 text-teal-700" />
-              <span>Xếp lịch</span>
-            </button>
-          )}
-
-          {onOpenAIOptimize && (
-            <button
-              type="button"
-              onClick={onOpenAIOptimize}
-              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              title="Sắp xếp giờ/lộ trình TSPTW và đề xuất tối ưu theo cảnh báo AI"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-teal-700" />
-              <span>Tối ưu</span>
+              <span>Tối ưu lịch trình</span>
             </button>
           )}
 

@@ -10,7 +10,6 @@ import { isBudgetAlert } from "../../utils/trip/budgetAlerts";
 import { countUnreadAlerts, getSeenAlertIds, markAlertsAsSeen } from "../../utils/schedule/seenAlerts";
 import {
   Bell,
-  Calendar,
   CalendarPlus,
   Compass,
   KeyRound,
@@ -29,9 +28,6 @@ const MembersView = lazy(() =>
 );
 const BudgetView = lazy(() =>
   import("../trips/BudgetView").then((m) => ({ default: m.BudgetView })),
-);
-const AIOptimizeModal = lazy(() =>
-  import("../modals/AIOptimizeModal").then((m) => ({ default: m.AIOptimizeModal })),
 );
 const AddActivityModal = lazy(() =>
   import("../modals/AddActivityModal").then((m) => ({ default: m.AddActivityModal })),
@@ -78,15 +74,11 @@ export function UserDashboard({
   handleUpdateMembers,
   handleUpdateTrip,
   setIsAIPlannerOpen,
-  isAIOptimizeOpen,
-  setIsAIOptimizeOpen,
   isAddActivityOpen,
   setIsAddActivityOpen,
   isAlertsModalOpen,
   setIsAlertsModalOpen,
   handleDismissAlert,
-  isAIApplied,
-  handleApplyAIOptimization,
   handleAddActivity,
   handleUpdateTripBudget,
   canUndo,
@@ -101,8 +93,7 @@ export function UserDashboard({
   cachedAt = null,
   onRetryOfflineSync,
   onOpenAIPlanner,
-  onOpenAIOptimize,
-  onOpenAutoArrange,
+  onOpenScheduleOptimize,
   onOpenTraditionalPlanner,
   onOpenJoinModal,
   onManageJoinCode,
@@ -140,20 +131,11 @@ export function UserDashboard({
   handleUpdateMembers: (members: TripMember[]) => Promise<void>;
   handleUpdateTrip: (trip: TripData, message?: string) => Promise<void | boolean>;
   setIsAIPlannerOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  isAIOptimizeOpen: boolean;
-  setIsAIOptimizeOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isAddActivityOpen: boolean;
   setIsAddActivityOpen: React.Dispatch<React.SetStateAction<boolean>>;
   isAlertsModalOpen: boolean;
   setIsAlertsModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   handleDismissAlert: (id: string) => void;
-  isAIApplied: boolean;
-  handleApplyAIOptimization: (
-    actionTitle?: string,
-    actionReason?: string,
-    costSaved?: string,
-    recommendationData?: any,
-  ) => void;
   handleAddActivity: (newAct: Activity, targetDayIndex?: number) => void;
   handleUpdateTripBudget: (updated: TripData) => Promise<void | boolean>;
   canUndo?: boolean;
@@ -170,8 +152,7 @@ export function UserDashboard({
   cachedAt?: string | null;
   onRetryOfflineSync?: () => void;
   onOpenAIPlanner?: () => void;
-  onOpenAIOptimize?: () => void;
-  onOpenAutoArrange?: () => void;
+  onOpenScheduleOptimize?: (tab?: "arrange" | "ai") => void;
   onOpenTraditionalPlanner?: () => void;
   onOpenJoinModal?: () => void;
   onManageJoinCode?: (
@@ -234,19 +215,11 @@ export function UserDashboard({
       <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
         <button
           type="button"
-          onClick={onOpenTraditionalPlanner || onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
+          onClick={onOpenAIPlanner || onOpenTraditionalPlanner || (() => setIsAIPlannerOpen(true))}
           className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <CalendarPlus className="w-4 h-4" />
           <span>Tạo chuyến đi đầu tiên</span>
-        </button>
-        <button
-          type="button"
-          onClick={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-          className="h-9 px-4 rounded-xl bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 font-semibold text-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
-        >
-          <Calendar className="w-4 h-4 text-teal-700" />
-          <span>Lập lịch tự động</span>
         </button>
         {onOpenJoinModal && (
           <button
@@ -432,9 +405,10 @@ export function UserDashboard({
                       onAddDay={isTripOwner ? handleAddDay : undefined}
                       onDeleteDay={isTripOwner ? handleDeleteDay : undefined}
                       onUpdateDayNote={isTripOwner ? handleUpdateDayNote : undefined}
-                      onOpenAutoArrange={isTripOwner ? onOpenAutoArrange : undefined}
-                      onOpenAIOptimize={
-                        isTripOwner ? onOpenAIOptimize || (() => setIsAIOptimizeOpen(true)) : undefined
+                      onOpenOptimize={
+                        isTripOwner && onOpenScheduleOptimize
+                          ? () => onOpenScheduleOptimize("arrange")
+                          : undefined
                       }
                     />
                   </div>
@@ -444,6 +418,7 @@ export function UserDashboard({
                   <div className="w-full min-w-0">
                     <Suspense fallback={<TabLoadingFallback label="Đang tải bản đồ tuyến đường..." />}>
                       <LiveRouteMap
+                        key={trip.id}
                         trip={trip}
                         onSelectWaypoint={onSelectWaypoint}
                         onUpdateTrip={isTripOwner ? handleUpdateTrip : undefined}
@@ -514,19 +489,6 @@ export function UserDashboard({
           </main>
         </div>
 
-        {trip && isTripOwner && isAIOptimizeOpen && (
-          <Suspense fallback={null}>
-            <AIOptimizeModal
-              isOpen={isAIOptimizeOpen}
-              onClose={() => setIsAIOptimizeOpen(false)}
-              trip={trip}
-              onApplyChanges={handleApplyAIOptimization}
-              isApplied={isAIApplied}
-              onUndo={onUndo}
-              canUndo={canUndo}
-            />
-          </Suspense>
-        )}
         {trip && isTripOwner && isAddActivityOpen && (
           <Suspense fallback={null}>
             <AddActivityModal
@@ -547,14 +509,10 @@ export function UserDashboard({
               alerts={visibleTripAlerts}
               onDismissAlert={isTripOwner ? handleDismissAlert : undefined}
               onTriggerAI={
-                isTripOwner
+                isTripOwner && onOpenScheduleOptimize
                   ? () => {
                       setIsAlertsModalOpen(false);
-                      if (onOpenAIOptimize) {
-                        onOpenAIOptimize();
-                      } else {
-                        setIsAIOptimizeOpen(true);
-                      }
+                      onOpenScheduleOptimize("ai");
                     }
                   : undefined
               }

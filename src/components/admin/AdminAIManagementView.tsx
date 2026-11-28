@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Compass,
-  FileText,
   RefreshCw,
   Sliders,
 } from 'lucide-react';
@@ -25,15 +24,13 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
   trip,
   isAIApplied = false,
 }) => {
-  const [modelChoice, setModelChoice] = useState('gemini-3.5-flash');
+  const [modelChoice, setModelChoice] = useState('gemini-4-hydrogen');
   const [availableModels, setAvailableModels] = useState<Array<{ id: string; label: string }>>([
-    { id: 'gemini-3.5-flash', label: 'gemini-3.5-flash (Khuyến nghị)' },
+    { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen (Khuyến nghị)' },
     { id: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite (Nhanh & kinh tế)' },
-    { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash' },
-    { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
   ]);
   const [temperature, setTemperature] = useState('0.55');
-  const [maxTokens, setMaxTokens] = useState('4000');
+  const [maxTokens, setMaxTokens] = useState('16000');
   const [systemPrompt, setSystemPrompt] = useState(
     'Bạn là chuyên gia điều phối tour du lịch cao cấp tại Việt Nam. Khi lập kế hoạch, hãy tối ưu hóa tuyến đường di chuyển hợp lý nhất, tôn trọng giờ mở cửa địa điểm và phân bổ chi phí minh bạch.'
   );
@@ -121,7 +118,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         body: JSON.stringify({
           aiModel: modelChoice,
           temperature: parseFloat(temperature) || 0.55,
-          maxTokens: parseInt(maxTokens, 10) || 4000,
+          maxTokens: parseInt(maxTokens, 10) || 16000,
           systemPrompt,
         }),
       });
@@ -162,7 +159,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         setTestResult({
           success: false,
           latency: data.latency || 'N/A',
-          model: modelChoice,
+          model: data.model || modelChoice,
           message: data.error || 'Lỗi phản hồi từ Gemini API',
         });
         showToast('Ping AI thất bại!');
@@ -292,18 +289,25 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
               <div>
                 <div className="flex justify-between items-center mb-1">
                   <label className="text-zinc-700 font-semibold">Temperature</label>
-                  <span className="font-mono text-teal-700 font-bold tabular-nums">{temperature}</span>
+                  <span className="font-mono text-teal-700 font-bold tabular-nums">
+                    {modelChoice.startsWith('gemini-4') ? 'Tự động' : temperature}
+                  </span>
                 </div>
                 <input
                   type="range"
                   min="0.1"
                   max="1.0"
                   step="0.05"
+                  disabled={modelChoice.startsWith('gemini-4')}
                   value={temperature}
                   onChange={(e) => setTemperature(e.target.value)}
-                  className="w-full accent-teal-700"
+                  className="w-full accent-teal-700 disabled:opacity-45 disabled:cursor-not-allowed"
                 />
-                <span className="text-[10px] text-zinc-500 block">Thấp = Chính xác cao; Cao = Sáng tạo</span>
+                <span className="text-[10px] text-zinc-500 block">
+                  {modelChoice.startsWith('gemini-4')
+                    ? 'Gemini 4 tự cân chỉnh suy luận (không dùng temperature).'
+                    : 'Thấp = Chính xác cao; Cao = Sáng tạo'}
+                </span>
               </div>
 
               <div>
@@ -340,16 +344,25 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
           </div>
         </div>
 
-        {/* Khối Theo dõi Kết quả Lập lịch & Hiệu quả (7 cols) */}
+        {/* Khối Hợp nhất: Nhật ký & Đánh giá Hiệu quả AI Thực tế (7 cols) */}
         <div className="lg:col-span-7 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-zinc-100 gap-2">
             <h3 className="font-bold text-zinc-950 text-sm flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-teal-700" />
-              Đánh giá Hiệu quả Lập lịch AI Thực tế
+              Nhật ký &amp; Đánh giá Hiệu quả AI Thực tế
             </h3>
-            <span className="text-xs text-zinc-500">
-              Độ tin cậy TB: <strong className="text-emerald-700 font-mono tabular-nums">{avgReliability}</strong> · Độ trễ TB: <strong className="text-amber-700 font-mono tabular-nums">{avgLatencyStr}</strong>
-            </span>
+            <div className="flex items-center gap-3 text-xs text-zinc-500">
+              <span>
+                Độ tin cậy TB: <strong className="text-emerald-700 font-mono tabular-nums">{avgReliability}</strong> · Độ trễ TB: <strong className="text-amber-700 font-mono tabular-nums">{avgLatencyStr}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={fetchAIConfig}
+                className="text-zinc-500 hover:text-zinc-950 flex items-center gap-1 font-semibold cursor-pointer"
+              >
+                <RefreshCw className="w-3 h-3" /> Làm mới
+              </button>
+            </div>
           </div>
 
           {aiRequests.length === 0 ? (
@@ -357,10 +370,11 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
               <Bot className="w-8 h-8 text-teal-700 mx-auto opacity-85" />
               <p className="text-zinc-900 text-sm font-bold">Chưa có nhật ký chạy AI nào từ máy chủ</p>
               <p className="text-zinc-500 text-xs max-w-md mx-auto">
-                Hệ thống sẽ tự động trích xuất các lượt chạy AI thực tế (tạo tour, tối ưu hành trình, ping kết nối) ngay khi có tác vụ phát sinh.
+                Hệ thống sẽ tự động ghi nhận các lượt chạy AI thực tế (tạo tour, tối ưu hành trình, ping kết nối) ngay khi có tác vụ phát sinh.
               </p>
               <div className="flex items-center justify-center gap-2 pt-1">
                 <button
+                  type="button"
                   onClick={handleTestAICall}
                   disabled={isTesting}
                   className="h-9 px-3 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-semibold transition cursor-pointer"
@@ -369,6 +383,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                 </button>
                 {onOpenAIPlanner && (
                   <button
+                    type="button"
                     onClick={onOpenAIPlanner}
                     className="h-9 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer"
                   >
@@ -378,7 +393,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
               </div>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
               {aiRequests.map((req, idx) => {
                 const latencyNum = parseFloat(String(req.latency || '1.0').replace('s', ''));
                 const isSuccess = req.status === 'Hoàn thành' || !req.status || req.status === 'success';
@@ -407,13 +422,13 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-rose-50 text-rose-700 border-rose-200'
                       }`}>
-                        Độ tin cậy: {confidence}
+                        {req.status || 'Hoàn thành'} · {confidence}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2">
                       <div className="rounded-lg bg-white p-2 text-zinc-600 border border-zinc-200">
-                        Độ trễ phản hồi: <strong className="text-teal-700 font-mono tabular-nums">{req.latency || 'N/A'}</strong>
+                        Độ trễ: <strong className="text-teal-700 font-mono tabular-nums">{req.latency || 'N/A'}</strong>
                       </div>
                       <div className="rounded-lg bg-white p-2 text-zinc-600 border border-zinc-200 truncate">
                         Mô hình: <strong className="text-zinc-900 font-mono">{req.model || modelChoice}</strong>
@@ -437,79 +452,35 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         </div>
       </div>
 
-      {/* Nhật ký Yêu cầu AI & Theo dõi Lỗi */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Requests Log (8 cols) */}
-        <div className="lg:col-span-8 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
-          <div className="bg-zinc-50 px-6 py-3.5 border-b border-zinc-200 flex justify-between items-center text-xs">
-            <div className="flex items-center gap-2">
-              <FileText className="w-4 h-4 text-teal-700" />
-              <strong className="text-zinc-950 font-bold uppercase tracking-wider">Nhật ký Yêu cầu AI Thực tế (Requests Log)</strong>
-            </div>
-            <button
-              onClick={fetchAIConfig}
-              className="text-zinc-500 hover:text-zinc-950 flex items-center gap-1 font-semibold cursor-pointer"
-            >
-              <RefreshCw className="w-3 h-3" /> Làm mới
-            </button>
-          </div>
-          <div className="divide-y divide-zinc-100 text-xs">
-            {aiRequests.length === 0 ? (
-              <div className="p-6 text-center text-zinc-500">Chưa có lịch sử gọi AI nào trên máy chủ.</div>
-            ) : (
-              aiRequests.map((req) => (
-                <div key={req.id} className="p-4 flex items-center justify-between hover:bg-zinc-50/80 transition">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-teal-700 font-bold">{req.id}</span>
-                      <strong className="text-zinc-950">{req.user}</strong>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-zinc-100 text-zinc-700 border border-zinc-200">
-                        {req.model || modelChoice}
-                      </span>
-                      <span className="text-[10px] text-zinc-400 font-mono">{req.time}</span>
-                    </div>
-                    <p className="text-zinc-600 mt-1 line-clamp-1">{req.prompt}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      {req.status}
-                    </span>
-                    <span className="block text-[10px] text-zinc-500 font-mono mt-0.5 tabular-nums">{req.latency}</span>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Error Monitor (4 cols) */}
-        <div className="lg:col-span-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-3">
+      {/* Error Monitor */}
+      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-bold text-xs uppercase tracking-wider text-rose-700 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4" />
             Giám sát Lỗi API &amp; Hạn mức
           </h4>
           <p className="text-[11px] text-zinc-500">Theo dõi các lỗi timeout hoặc phân tích JSON để khắc phục kịp thời.</p>
+        </div>
 
-          <div className="space-y-2 text-xs">
-            {aiErrors.length === 0 ? (
-              <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 text-center">
-                Chưa ghi nhận lỗi AI nào.
-              </div>
-            ) : (
-              aiErrors.map((err) => (
-                <div key={err.id || err.code} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-zinc-800 space-y-1">
-                  <div className="flex justify-between items-center">
-                    <strong className="font-mono text-rose-700">{err.code}</strong>
-                    <span className="text-[10px] text-zinc-500">{err.time}</span>
-                  </div>
-                  <p className="text-[11px] text-zinc-600">{err.detail}</p>
-                  <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white text-teal-700 border border-teal-200">
-                    Đã tự động khắc phục
-                  </span>
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 text-xs">
+          {aiErrors.length === 0 ? (
+            <div className="col-span-full p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 text-center">
+              Chưa ghi nhận lỗi AI nào.
+            </div>
+          ) : (
+            aiErrors.map((err) => (
+              <div key={err.id || err.code} className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-zinc-800 space-y-1">
+                <div className="flex justify-between items-center">
+                  <strong className="font-mono text-rose-700">{err.code}</strong>
+                  <span className="text-[10px] text-zinc-500">{err.time}</span>
                 </div>
-              ))
-            )}
-          </div>
+                <p className="text-[11px] text-zinc-600">{err.detail}</p>
+                <span className="inline-block px-1.5 py-0.5 rounded text-[9px] font-semibold bg-white text-teal-700 border border-teal-200">
+                  Đã tự động khắc phục
+                </span>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Edit3, Eye, Link2, Plus, Receipt, Tag, Trash2 } from 'lucide-react';
+import { Calendar, Edit3, Eye, Link2, Receipt, Tag, Trash2 } from 'lucide-react';
 import { MAX_INVOICES_PER_TRIP } from '../../../utils/trip/normalizeTripData';
 import type { Activity, ExpenseInvoice, TripData } from '../../../types/travel';
 import { Modal, ModalFooter } from '../../common/Modal';
@@ -100,19 +100,6 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
               <span>Chi phí hoạt động theo lịch trình ({expenseActivities.length})</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={onCreateInvoice}
-            className={`h-9 flex items-center gap-1.5 px-3.5 rounded-xl text-xs font-semibold shadow-xs transition cursor-pointer whitespace-nowrap shrink-0 ${
-              invoiceLimitReached
-                ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                : 'bg-teal-700 hover:bg-teal-800 text-white'
-            }`}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{invoiceLimitReached ? `Đã đủ ${MAX_INVOICES_PER_TRIP} hóa đơn` : 'Thêm hóa đơn/phiếu chi'}</span>
-          </button>
         </div>
 
         {/* Tab 1: Real Invoices & Receipts */}

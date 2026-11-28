@@ -15,8 +15,6 @@ interface UseLiveRouteMapOptions {
   dayFilter: number | 'all';
   stops: RouteStopItem[];
   colorMode?: MapColorMode;
-  optimizedOverlayStops?: RouteStopItem[];
-  showBeforeAfterCompare?: boolean;
   stopForecasts?: RouteStopWeather[];
   selectedStopKey: string | null;
   onSelectStop?: (stop: RouteStopItem) => void;
@@ -190,8 +188,6 @@ export function useLiveRouteMap({
   dayFilter,
   stops,
   colorMode = 'status',
-  optimizedOverlayStops,
-  showBeforeAfterCompare = false,
   stopForecasts,
   selectedStopKey,
   onSelectStop,
@@ -215,17 +211,6 @@ export function useLiveRouteMap({
       ),
     [stops],
   );
-
-  const locatedOptimizedStops = useMemo(
-    () =>
-      (optimizedOverlayStops || []).filter(
-        (s): s is LocatedRouteStop =>
-          s.hasCoordinates && typeof s.lat === 'number' && typeof s.lng === 'number',
-      ),
-    [optimizedOverlayStops],
-  );
-
-  const compareActive = Boolean(showBeforeAfterCompare && locatedOptimizedStops.length >= 2);
 
   // 1. Initialize Leaflet map & persistent LayerGroups once; always remove map on unmount
   useEffect(() => {
@@ -269,20 +254,14 @@ export function useLiveRouteMap({
   // 2. Draw route segments & distance pills (supports Before/After compare overlay & Day Cluster colors)
   const routeDrawSignature = useMemo(
     () =>
-      `${colorMode}|${compareActive ? 1 : 0}|` +
+      `${colorMode}|` +
       locatedStops
         .map(
           (s) =>
             `${s.id}:${s.order}:${s.status}:${s.dayIndex ?? 1}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.distanceFromPrevKm}:${s.travelMinutesFromPrev}:${s.legSource || 'est'}:${s.legCoordinates?.length || 0}`,
         )
-        .join('|') +
-      (compareActive
-        ? '::OPT::' +
-          locatedOptimizedStops
-            .map((s) => `${s.id}:${s.lat.toFixed(5)},${s.lng.toFixed(5)}:${s.legCoordinates?.length || 0}`)
-            .join('|')
-        : ''),
-    [locatedStops, locatedOptimizedStops, colorMode, compareActive],
+        .join('|'),
+    [locatedStops, colorMode],
   );
 
   useEffect(() => {
@@ -292,52 +271,6 @@ export function useLiveRouteMap({
 
     routeLayer.clearLayers();
     labelLayer.clearLayers();
-
-    if (compareActive) {
-      // Tuyến gốc (Trước tối ưu): nét đứt đỏ mờ để dễ đối chiếu
-      for (let i = 1; i < locatedStops.length; i += 1) {
-        const prev = locatedStops[i - 1];
-        const curr = locatedStops[i];
-        const hasOsrmPath =
-          curr.legSource === 'osrm' &&
-          Array.isArray(curr.legCoordinates) &&
-          curr.legCoordinates.length >= 2;
-        const origCoords: [number, number][] = hasOsrmPath
-          ? curr.legCoordinates!
-          : [
-              [prev.lat, prev.lng],
-              [curr.lat, curr.lng],
-            ];
-        L.polyline(origCoords, {
-          color: '#E11D48',
-          weight: 3.5,
-          opacity: 0.65,
-          dashArray: '6, 6',
-        }).addTo(routeLayer);
-      }
-
-      // Tuyến sau tối ưu (OSRM / TTDP): nét liền Coastal Teal phía trên
-      for (let i = 1; i < locatedOptimizedStops.length; i += 1) {
-        const prev = locatedOptimizedStops[i - 1];
-        const curr = locatedOptimizedStops[i];
-        const hasOsrmPath =
-          curr.legSource === 'osrm' &&
-          Array.isArray(curr.legCoordinates) &&
-          curr.legCoordinates.length >= 2;
-        const optCoords: [number, number][] = hasOsrmPath
-          ? curr.legCoordinates!
-          : [
-              [prev.lat, prev.lng],
-              [curr.lat, curr.lng],
-            ];
-        L.polyline(optCoords, {
-          color: '#0F766E',
-          weight: 4.5,
-          opacity: 0.92,
-        }).addTo(routeLayer);
-      }
-      return;
-    }
 
     for (let i = 1; i < locatedStops.length; i += 1) {
       const prev = locatedStops[i - 1];
