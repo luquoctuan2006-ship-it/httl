@@ -55,10 +55,12 @@ export function buildManualTrip({
   const cleanOrigin = origin.trim() || 'Điểm khởi hành';
   const cleanDestination = destination.trim() || 'Điểm đến';
   const stamp = Date.now();
+  const safeCalculatedCost = Number.isFinite(totalCalculatedCost) && totalCalculatedCost >= 0 ? totalCalculatedCost : 0;
   const budgetNum =
-    typeof budgetEstimated === 'number' && budgetEstimated > 0
+    typeof budgetEstimated === 'number' && Number.isFinite(budgetEstimated) && budgetEstimated > 0
       ? budgetEstimated
-      : Math.max(totalCalculatedCost * 1.2, 10000000);
+      : Math.max(safeCalculatedCost * 1.2, 10000000);
+  const resolvedTotalDays = manualDays.length || Math.max(1, totalDays);
 
   const enrichedDays: DaySchedule[] = manualDays.map((day, idx) => {
     const dayIndex = idx + 1;
@@ -93,7 +95,7 @@ export function buildManualTrip({
     origin: originCoordinates || null,
     destination: destinationCoordinates || null,
   });
-  const estimatedKm = computeEstimatedRouteKm(dynamicWaypoints, totalDays * 75);
+  const estimatedKm = computeEstimatedRouteKm(dynamicWaypoints, resolvedTotalDays * 75);
   const members = buildMembers(membersCount, owner, `trip-manual-${stamp}`);
   const membersOnline = members.filter((m) => m.status === 'online').length;
   const resolvedActivitiesCount = enrichedDays.reduce((sum, d) => sum + d.activities.length, 0) || totalActivitiesCount;
@@ -105,16 +107,16 @@ export function buildManualTrip({
     code: tripCode.trim().toUpperCase() || `VN-${Math.floor(100 + Math.random() * 900)}`,
     title: cleanTitle,
     status: 'Chuẩn bị',
-    dates: buildTripDatesLabel(startDate, enrichedDays.length || totalDays),
+    dates: buildTripDatesLabel(startDate, resolvedTotalDays),
     origin: cleanOrigin.slice(0, 3).toUpperCase(),
     originFull: cleanOrigin,
     destination: cleanDestination.slice(0, 3).toUpperCase(),
     destinationFull: cleanDestination,
-    destinationsCount: dynamicWaypoints.length || totalDays,
+    destinationsCount: dynamicWaypoints.length || resolvedTotalDays,
     totalKm: estimatedKm,
     vehicle,
     currentDay: 1,
-    totalDays: enrichedDays.length || totalDays,
+    totalDays: resolvedTotalDays,
     totalActivities: resolvedActivitiesCount,
     confirmedActivities: resolvedConfirmedCount,
     pendingActivities: resolvedPendingCount,

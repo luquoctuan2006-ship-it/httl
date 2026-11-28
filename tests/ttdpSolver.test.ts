@@ -561,3 +561,121 @@ test('solveTtdpCandidateSelection giới hạn số khách sạn theo số ngày
   assert.match(solved.modelAssumptions, /Mô hình chọn điểm đơn giản hóa/i);
 });
 
+test('solveTtdpCandidateSelection không chọn trùng 2 khách sạn cùng điểm đến ngay cả trên chuyến đi nhiều ngày', () => {
+  const candidates: CandidatePlaceItem[] = [
+    {
+      id: 'h-chau-doc-1',
+      name: 'Nhà nghỉ Bình Minh',
+      category: 'hotel',
+      categoryGroup: 'hotel',
+      location: 'Châu Đốc, An Giang',
+      estimatedCost: 1_500_000,
+      openHours: '14:00 - 22:00',
+      suggestedDay: 1,
+      description: 'Nhà nghỉ tiết kiệm',
+      reason: 'Giá tốt',
+      onRoute: false,
+      coordinates: { lat: 10.7067, lng: 105.1167 },
+    },
+    {
+      id: 'h-chau-doc-2',
+      name: 'Victoria Nui Sam Lodge',
+      category: 'hotel',
+      categoryGroup: 'hotel',
+      location: 'Núi Sam, Châu Đốc, An Giang',
+      estimatedCost: 5_500_000,
+      openHours: '14:00 - 22:00',
+      suggestedDay: 1,
+      description: 'Khu nghỉ dưỡng cao cấp',
+      reason: 'View đẹp',
+      onRoute: false,
+      coordinates: { lat: 10.678, lng: 105.085 },
+    },
+    {
+      id: 's-mieu',
+      name: 'Miếu Bà Chúa Xứ',
+      category: 'sightseeing',
+      categoryGroup: 'sightseeing',
+      location: 'Núi Sam, Châu Đốc, An Giang',
+      estimatedCost: 0,
+      openHours: '06:00 - 21:00',
+      suggestedDay: 2,
+      description: 'Điểm tâm linh nổi tiếng',
+      reason: 'Trung tâm Châu Đốc',
+      onRoute: false,
+      coordinates: { lat: 10.6805, lng: 105.0875 },
+    },
+  ];
+
+  const days: EditableAiDay[] = [1, 2, 3].map((dayIndex) => ({
+    dayIndex,
+    dateLabel: `T7 0${dayIndex}`,
+    dayName: 'T7',
+    dateNum: dayIndex,
+    fullDate: `T7, 0${dayIndex}/12/2026`,
+    confirmedCount: 0,
+    pendingCount: 0,
+    activities: [],
+  }));
+
+  const solved = solveTtdpCandidateSelection({
+    candidates,
+    days,
+    budgetTargetVnd: 35_000_000,
+    planningMethod: 'balanced',
+    rules: parseRules(null),
+  });
+
+  const pickedHotels = solved.selectedCandidateIds.filter(
+    (id) => id === 'h-chau-doc-1' || id === 'h-chau-doc-2',
+  );
+  assert.equal(pickedHotels.length, 1);
+  assert.equal(solved.totalHardViolations, 0);
+});
+
+test('solveDayScheduleOptimal không bao giờ tạo giờ kẹp vô hiệu 23:59–23:59 dù khoảng cách liên tỉnh quá lớn', () => {
+  const day: DaySchedule = {
+    dayIndex: 1,
+    dateLabel: 'T7 28',
+    dayName: 'T7',
+    dateNum: 28,
+    fullDate: 'T7, 28/11/2026',
+    confirmedCount: 2,
+    pendingCount: 0,
+    activities: [
+      {
+        id: 'nb',
+        timeStart: '09:00',
+        timeEnd: '10:00',
+        title: 'Nhà hàng Ninh Bình',
+        location: 'Ninh Bình',
+        status: 'Đã xác nhận',
+        type: 'meal',
+        details: '',
+        coordinates: { lat: 20.2506, lng: 105.9745 },
+      },
+      {
+        id: 'ag',
+        timeStart: '14:00',
+        timeEnd: '15:00',
+        title: 'Nhà nghỉ Bình Minh',
+        location: 'Châu Đốc, An Giang',
+        status: 'Đã xác nhận',
+        type: 'hotel',
+        details: 'Nhận phòng',
+        coordinates: { lat: 10.7067, lng: 105.1167 },
+      },
+    ],
+  };
+
+  const res = solveDayScheduleOptimal(day, {
+    algorithm: 'exact_dp',
+    rules: parseRules(null),
+  });
+  for (const act of res.updatedDay.activities) {
+    assert.notEqual(`${act.timeStart}-${act.timeEnd}`, '23:59-23:59');
+    assert.ok(act.timeStart < act.timeEnd, `Expected timeStart < timeEnd, got ${act.timeStart}-${act.timeEnd}`);
+  }
+});
+
+

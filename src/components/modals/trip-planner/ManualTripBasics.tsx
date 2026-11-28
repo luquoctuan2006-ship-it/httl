@@ -137,7 +137,10 @@ export function ManualTripBasics(props: ManualTripBasicsProps) {
                         onChange={(e) => onUpdateTotalDays(Number(e.target.value))}
                         className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-bold outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700"
                       >
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14].map((d) => (
+                        {Array.from(
+                          { length: Math.max(15, Math.min(30, totalDays || 1)) },
+                          (_, idx) => idx + 1,
+                        ).map((d) => (
                           <option key={d} value={d}>
                             {d} ngày ({d > 1 ? `${d - 1} đêm` : 'trong ngày'})
                           </option>
@@ -170,7 +173,12 @@ export function ManualTripBasics(props: ManualTripBasicsProps) {
                       min={1}
                       max={100}
                       value={membersCount}
-                      onChange={(e) => setMembersCount(Math.max(1, Number(e.target.value)))}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setMembersCount(
+                          Number.isFinite(val) ? Math.min(100, Math.max(1, Math.round(val))) : 1,
+                        );
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 tabular-nums"
                     />
                   </div>
@@ -184,9 +192,14 @@ export function ManualTripBasics(props: ManualTripBasicsProps) {
                       min={0}
                       step={1}
                       value={budgetEstimated}
-                      onChange={(e) =>
-                        setBudgetEstimated(e.target.value === '' ? '' : Number(e.target.value))
-                      }
+                      onChange={(e) => {
+                        if (e.target.value === '') {
+                          setBudgetEstimated('');
+                          return;
+                        }
+                        const val = Number(e.target.value);
+                        setBudgetEstimated(Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0);
+                      }}
                       placeholder="VD: 30000000"
                       className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 tabular-nums"
                     />

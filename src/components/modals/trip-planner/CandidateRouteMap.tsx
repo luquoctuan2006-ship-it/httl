@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Maximize2, Minus, Plus, Route, Target } from 'lucide-react';
 import { escapeHtml } from '../../dashboard/live-route-map/mapHelpers';
+import { haversineDistanceKm } from '../../../utils/route/routeProgress';
 import { normalizeVietnameseText } from '../../../utils/route/vietnamGeo';
 import type {
   CandidateCategoryGroup,
@@ -45,12 +46,21 @@ interface CandidateRouteMapProps {
 
 type MapZoomScope = 'destination' | 'full_route';
 
-const CATEGORY_COLORS: Record<CandidateCategoryGroup, { fill: string; short: string; label: string }> = {
-  hotel: { fill: '#0F766E', short: 'KS', label: 'Khách sạn' },
-  meal: { fill: '#D97706', short: 'Ăn', label: 'Quán ăn' },
-  sightseeing: { fill: '#059669', short: 'Chơi', label: 'Tham quan' },
-  transport: { fill: '#142423', short: 'Xe', label: 'Di chuyển' },
+const CATEGORY_COLORS: Record<
+  CandidateCategoryGroup,
+  { fill: string; border: string; softBg: string; short: string; label: string }
+> = {
+  hotel: { fill: '#0F766E', border: '#0F766E', softBg: '#CCFBF1', short: 'KS', label: 'Khách sạn' },
+  meal: { fill: '#B45309', border: '#D97706', softBg: '#FEF3C7', short: 'Ăn', label: 'Quán ăn' },
+  sightseeing: { fill: '#047857', border: '#059669', softBg: '#D1FAE5', short: 'Chơi', label: 'Tham quan' },
+  transport: { fill: '#142423', border: '#142423', softBg: '#E4E4E7', short: 'Xe', label: 'Di chuyển' },
 };
+
+function shortenMapPlaceLabel(name: string, maxLen = 16): string {
+  const clean = String(name || '').trim();
+  if (clean.length <= maxLen) return clean;
+  return `${clean.slice(0, maxLen - 1).trim()}…`;
+}
 
 function isFiniteCoord(pt?: { lat: number; lng: number } | null): pt is { lat: number; lng: number } {
   return Boolean(
@@ -215,30 +225,30 @@ export const CandidateRouteMap: React.FC<CandidateRouteMapProps> = ({
       }).addTo(baseLayer);
     }
 
-    // Điểm xuất phát (XP)
+    // Điểm xuất phát (XP) — chữ tối rõ nét trên nền trắng viền đậm
     if (validOrigin) {
       const originIcon = L.divIcon({
         className: 'cand-map-pin',
-        html: `<div style="background:#142423;color:#FFFFFF;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(20,36,35,0.35);white-space:nowrap;transform:translate(-50%,-50%);">XP</div>`,
-        iconSize: [28, 20],
-        iconAnchor: [14, 10],
+        html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#FFFFFF;color:#142423;font-size:10px;font-weight:800;padding:3px 7px;border-radius:7px;border:2px solid #142423;box-shadow:0 2px 8px rgba(20,36,35,0.28);white-space:nowrap;transform:translate(-50%,-50%);"><span style="width:7px;height:7px;border-radius:9999px;background:#142423;display:inline-block;"></span><span>Xuất phát</span></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       });
       L.marker([validOrigin.lat, validOrigin.lng], { icon: originIcon })
-        .bindPopup(`<div style="font-size:12px;"><strong>Điểm xuất phát</strong><br/>${escapeHtml(originName)}</div>`)
+        .bindPopup(`<div style="font-size:12px;color:#09090B;"><strong>Điểm xuất phát</strong><br/>${escapeHtml(originName)}</div>`)
         .addTo(baseLayer);
     }
 
-    // Tâm điểm đến (Đích)
+    // Tâm điểm đến (Đích) — chữ tối đậm dễ đọc trên nền hồng nhạt viền đỏ
     if (validDest) {
       const destIcon = L.divIcon({
         className: 'cand-map-pin',
-        html: `<div style="background:#E11D48;color:#FFFFFF;font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px;border:2px solid #FFFFFF;box-shadow:0 2px 6px rgba(225,29,72,0.35);white-space:nowrap;transform:translate(-50%,-50%);">Tâm</div>`,
-        iconSize: [34, 20],
-        iconAnchor: [17, 10],
+        html: `<div style="display:inline-flex;align-items:center;gap:4px;background:#FFF1F2;color:#881337;font-size:10px;font-weight:800;padding:3px 7px;border-radius:7px;border:2px solid #E11D48;box-shadow:0 2px 8px rgba(136,19,55,0.24);white-space:nowrap;transform:translate(-50%,-50%);"><span style="width:7px;height:7px;border-radius:9999px;background:#E11D48;display:inline-block;"></span><span>Tâm điểm đến</span></div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0],
       });
       L.marker([validDest.lat, validDest.lng], { icon: destIcon })
         .bindPopup(
-          `<div style="font-size:12px;"><strong>Điểm đến chính (Trung tâm)</strong><br/>${escapeHtml(destinationName)}</div>`,
+          `<div style="font-size:12px;color:#09090B;"><strong>Điểm đến chính (Trung tâm)</strong><br/>${escapeHtml(destinationName)}</div>`,
         )
         .addTo(baseLayer);
     }
@@ -250,7 +260,7 @@ export const CandidateRouteMap: React.FC<CandidateRouteMapProps> = ({
         const isPicked = selectedNorms.has(normalizeVietnameseText(stop.name));
         const icon = L.divIcon({
           className: 'cand-corridor-pin',
-          html: `<div style="background:${isPicked ? '#0F766E' : '#FFFFFF'};color:${isPicked ? '#FFFFFF' : '#18181B'};border:2px solid ${isPicked ? '#115E59' : '#71717A'};font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;box-shadow:0 2px 6px rgba(20,36,35,0.2);white-space:nowrap;transform:translate(-50%,-50%);cursor:pointer;">${escapeHtml(stop.name)}</div>`,
+          html: `<div style="display:inline-flex;align-items:center;gap:4px;background:${isPicked ? '#CCFBF1' : '#FFFFFF'};color:#09090B;border:${isPicked ? '2px solid #0F766E' : '1.5px solid #52525B'};font-size:10px;font-weight:800;padding:2px 7px;border-radius:7px;box-shadow:0 2px 6px rgba(20,36,35,0.2);white-space:nowrap;transform:translate(-50%,-50%);cursor:pointer;"><span style="width:6px;height:6px;border-radius:9999px;background:${isPicked ? '#0F766E' : '#71717A'};display:inline-block;"></span><span>${escapeHtml(stop.name)}</span></div>`,
           iconSize: [0, 0],
           iconAnchor: [0, 0],
         });
@@ -304,31 +314,40 @@ export const CandidateRouteMap: React.FC<CandidateRouteMapProps> = ({
       const isHovered = hoveredCandidateId === candidate.id;
       const isHighlighted = isFocused || isHovered;
 
-      const bg = isSelected ? meta.fill : '#FFFFFF';
-      const fg = isSelected ? '#FFFFFF' : meta.fill;
-      const borderColor = isSelected ? '#FFFFFF' : meta.fill;
+      const bg = isSelected ? meta.softBg : '#FFFFFF';
+      const borderColor = isSelected ? meta.border : '#52525B';
+      const borderWidth = isSelected || isHighlighted ? '2px' : '1.5px';
       const ring = isHighlighted
-        ? '0 0 0 4px rgba(15, 118, 110, 0.32), 0 6px 12px rgba(20, 36, 35, 0.35)'
-        : '0 2px 6px rgba(20, 36, 35, 0.25)';
+        ? '0 0 0 4px rgba(15, 118, 110, 0.32), 0 6px 14px rgba(20, 36, 35, 0.34)'
+        : '0 2px 7px rgba(20, 36, 35, 0.22)';
+      const showShortName = isSelected || isHighlighted || locatedCandidates.length <= 12;
+      const shortName = shortenMapPlaceLabel(candidate.name, isHighlighted ? 20 : 14);
 
       const icon = L.divIcon({
         className: 'cand-place-marker',
         html: `<div style="
+          display:inline-flex;
+          align-items:center;
+          gap:4px;
           background:${bg};
-          color:${fg};
-          border:2px solid ${borderColor};
+          color:#09090B;
+          border:${borderWidth} solid ${borderColor};
           border-radius:8px;
-          padding:${isHighlighted ? '3px 7px' : '2px 5px'};
-          font-size:${isHighlighted ? '11px' : '10px'};
+          padding:${isHighlighted ? '3px 7px' : '2px 6px'};
+          font-size:10px;
           font-weight:800;
-          line-height:1.1;
+          line-height:1.15;
           white-space:nowrap;
           box-shadow:${ring};
-          opacity:${isSelected || isHighlighted ? 1 : 0.9};
-          transform:translate(-50%,-50%) scale(${isHighlighted ? 1.12 : 1});
+          opacity:${isSelected || isHighlighted ? 1 : 0.95};
+          transform:translate(-50%,-50%) scale(${isHighlighted ? 1.08 : 1});
           transition:transform 0.12s ease;
           cursor:pointer;
-        ">${escapeHtml(meta.short)}</div>`,
+        ">
+          <span style="width:7px;height:7px;border-radius:9999px;background:${meta.border};display:inline-block;flex-shrink:0;"></span>
+          <span style="color:${meta.fill};font-weight:900;">${escapeHtml(meta.short)}</span>
+          ${showShortName ? `<span style="color:#09090B;font-weight:700;">${escapeHtml(shortName)}</span>` : ''}
+        </div>`,
         iconSize: [0, 0],
         iconAnchor: [0, 0],
       });
@@ -386,8 +405,20 @@ export const CandidateRouteMap: React.FC<CandidateRouteMapProps> = ({
 
       const destGroupPts: [number, number][] = [];
       if (validDest) destGroupPts.push([validDest.lat, validDest.lng]);
-      for (const c of locatedCandidates) destGroupPts.push([c.coords.lat, c.coords.lng]);
-      for (const a of routeActivityPoints) destGroupPts.push([a.lat, a.lng]);
+      for (const c of locatedCandidates) {
+        if (!validDest || haversineDistanceKm(validDest, c.coords) <= 85) {
+          destGroupPts.push([c.coords.lat, c.coords.lng]);
+        }
+      }
+      for (const a of routeActivityPoints) {
+        if (!validDest || haversineDistanceKm(validDest, a) <= 85) {
+          destGroupPts.push([a.lat, a.lng]);
+        }
+      }
+      if (destGroupPts.length <= 1) {
+        for (const c of locatedCandidates) destGroupPts.push([c.coords.lat, c.coords.lng]);
+        for (const a of routeActivityPoints) destGroupPts.push([a.lat, a.lng]);
+      }
 
       const fullPts: [number, number][] = [...routePolylineCoords, ...destGroupPts];
       if (!hasCandidates) {
@@ -545,7 +576,7 @@ export const CandidateRouteMap: React.FC<CandidateRouteMapProps> = ({
           </>
         ) : (
           <span>
-            Nền đặc: đã chọn · Nền trắng viền màu: gợi ý chưa chọn · Bấm trực tiếp vào ghim trên bản đồ để xem hoặc bật/tắt điểm dừng.
+            Nền tô nhạt viền đậm: đã chọn · Nền trắng viền mảnh: chưa chọn · Bấm trực tiếp vào ghim trên bản đồ để xem hoặc bật/tắt điểm dừng.
           </span>
         )}
       </div>

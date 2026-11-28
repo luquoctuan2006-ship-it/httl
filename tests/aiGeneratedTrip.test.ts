@@ -17,6 +17,11 @@ import {
 } from '../src/components/modals/trip-planner/aiPlannerHelpers';
 import { solveTtdpCandidateSelection } from '../src/utils/route/ttdpSolver';
 import { buildManualTrip } from '../src/components/modals/trip-planner/buildManualTrip';
+import {
+  buildDayCalendarMetadata,
+  normalizeAiGeneratedDays,
+} from '../src/components/modals/trip-planner/helpers';
+import { syncDaysWithStartDate } from '../src/utils/route/tripRouteSync';
 
 test('AI waypoints use valid generated coordinates, skip unknown locations, and retain route endpoints', () => {
   assert.equal(lookupCoordinates('Điểm không có tọa độ'), null);
@@ -610,6 +615,193 @@ test('computeCandidateSpatialProximity accurately classifies central, on_route, 
   assert.equal(unlocatedRes.status, 'unlocated');
 });
 
+test('buildDayCalendarMetadata strips stray ISO dates and buildEditableAiPlan deselects duplicate hotels on the same day', () => {
+  const onlyDateMeta = buildDayCalendarMetadata('2026-11-28', 1, '2025-05-01');
+  assert.equal(onlyDateMeta.fullDate, 'T7, 28/11/2026');
 
+  const themeMeta = buildDayCalendarMetadata('2026-11-28', 1, '2025-05-01 • Khám phá Châu Đốc');
+  assert.equal(themeMeta.fullDate, 'T7, 28/11/2026 • Khám phá Châu Đốc');
 
+  const plan = buildEditableAiPlan(
+    {
+      days: [
+        {
+          dayNumber: 1,
+          fullDate: '2025-05-01',
+          activities: [
+            {
+              title: 'Nhà nghỉ Bình Minh',
+              location: 'Châu Đốc, An Giang',
+              type: 'hotel',
+              timeStart: '14:00',
+              timeEnd: '15:00',
+              cost: 1500000,
+              coordinates: { lat: 10.7, lng: 105.1 },
+            },
+            {
+              title: 'Victoria Nui Sam Lodge',
+              location: 'Núi Sam, Châu Đốc, An Giang',
+              type: 'hotel',
+              timeStart: '16:00',
+              timeEnd: '17:00',
+              cost: 5500000,
+              coordinates: { lat: 10.68, lng: 105.08 },
+            },
+          ],
+        },
+      ],
+      candidatePlaces: [],
+      budget: { unit: 'VND', totalEstimated: 7000000 },
+    },
+    '2026-11-28',
+    'TP. Hồ Chí Minh',
+    'Châu Đốc, An Giang',
+    4,
+    'tourist_bus',
+    2000,
+  );
+
+  assert.equal(plan.days[0].fullDate, 'T7, 28/11/2026');
+  const selectedHotels = plan.days[0].activities.filter((a) => a.selected && a.type === 'hotel');
+  assert.equal(selectedHotels.length, 1);
+  assert.equal(selectedHotels[0].title, 'Nhà nghỉ Bình Minh');
+
+  const secondHotel = plan.days[0].activities.find((a) => a.title === 'Victoria Nui Sam Lodge');
+  assert.equal(secondHotel?.selected, false);
+});
+
+test('normalizeAiGeneratedDays, buildEditableAiPlan, and syncDaysWithStartDate repair invalid/inverted clocks and stray ISO dates', () => {
+  const aiDays = normalizeAiGeneratedDays(
+    [
+      {
+        dayIndex: 1,
+        fullDate: 'Thứ Bảy, 01/05/2025 • 2025-05-01 • Khám phá cố đô',
+        activities: [
+          {
+            title: 'Ăn trưa muộn',
+            location: 'Huế',
+            type: 'meal',
+            timeStart: '14:00',
+            timeEnd: '09:30',
+            cost: 500000,
+          },
+          {
+            title: 'Nhận phòng muộn',
+            location: 'Huế',
+            type: 'hotel',
+            timeStart: '23:59',
+            timeEnd: '23:59',
+            cost: 1200000,
+          },
+          {
+            title: 'Lỗi định dạng giờ',
+            location: 'Huế',
+            type: 'sightseeing',
+            timeStart: '29:99',
+            timeEnd: 'bad',
+            cost: 0,
+          },
+        ],
+      },
+    ],
+    '2026-12-05',
+  );
+
+  assert.equal(aiDays[0].fullDate, 'T7, 05/12/2026 • Khám phá cố đô');
+  const [badFormat, lunch, hotel] = aiDays[0].activities;
+  assert.equal(badFormat.timeStart, '08:00');
+  assert.equal(badFormat.timeEnd, '09:30');
+  assert.equal(lunch.timeStart, '14:00');
+  assert.equal(lunch.timeEnd, '15:30');
+  assert.equal(hotel.timeStart, '23:29');
+  assert.equal(hotel.timeEnd, '23:59');
+
+  const synced = syncDaysWithStartDate(aiDays, '2026-12-10');
+  assert.equal(synced[0].fullDate, 'T5, 10/12/2026 • Khám phá cố đô');
+
+  const editablePlan = buildEditableAiPlan(
+    {
+      days: [
+        {
+          dayIndex: 1,
+          activities: [
+            {
+              title: 'Hoạt động lệch giờ',
+              location: 'Huế',
+              type: 'sightseeing',
+              timeStart: '16:00',
+              timeEnd: '12:00',
+            },
+          ],
+        },
+      ],
+    },
+    '2026-12-05',
+    'Đà Nẵng',
+    'Huế',
+    4,
+    'private_car',
+    5000,
+  );
+  assert.equal(editablePlan.days[0].activities[0].timeStart, '16:00');
+  assert.equal(editablePlan.days[0].activities[0].timeEnd, '17:30');
+});
+
+test('toggleCandidateOptionInPlan moves a previously deselected candidate into the newly chosen targetDayIndex', () => {
+  const plan = buildEditableAiPlan(
+    {
+      routeSummary: { origin: 'Đà Nẵng', destination: 'Huế', totalKm: 100 },
+      days: [
+        {
+          dayIndex: 1,
+          summary: 'Ngày 1',
+          activities: [
+            {
+              timeStart: '09:00',
+              timeEnd: '10:30',
+              title: 'Chùa Thiên Mụ',
+              location: 'Huế',
+              type: 'sightseeing',
+              cost: 0,
+            },
+          ],
+        },
+        {
+          dayIndex: 2,
+          summary: 'Ngày 2',
+          activities: [
+            {
+              timeStart: '08:30',
+              timeEnd: '10:00',
+              title: 'Đại Nội Huế',
+              location: 'Huế',
+              type: 'sightseeing',
+              cost: 200_000,
+            },
+          ],
+        },
+      ],
+      candidatePlaces: [],
+    },
+    '2026-12-05',
+    'Đà Nẵng',
+    'Huế',
+    4,
+    'private_car',
+    6000,
+  );
+
+  const pagodaCand = plan.candidatePlaces.find((c) => c.name === 'Chùa Thiên Mụ')!;
+  const step1 = toggleCandidateOptionInPlan(plan, pagodaCand, 1, 6001);
+  assert.equal(step1.action, 'unselected');
+  assert.equal(step1.plan.days[0].activities.find((a) => a.title === 'Chùa Thiên Mụ')?.selected, false);
+
+  // Re-select Chùa Thiên Mụ into Day 2 instead of Day 1
+  const step2 = toggleCandidateOptionInPlan(step1.plan, pagodaCand, 2, 6002);
+  assert.equal(step2.action, 'selected');
+  assert.equal(step2.plan.days[0].activities.some((a) => a.title === 'Chùa Thiên Mụ'), false);
+  const movedMatch = findMatchingCandidateActivity(step2.plan.days, pagodaCand);
+  assert.equal(movedMatch?.dayIndex, 2);
+  assert.equal(movedMatch?.activity.selected, true);
+});
 

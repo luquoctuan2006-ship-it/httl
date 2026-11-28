@@ -1,7 +1,7 @@
-import React, { useState, type Dispatch, type SetStateAction } from 'react';
+import React, { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Activity, DaySchedule, TripData } from '../../../types/travel';
 import { autoArrangeDayActivities } from '../../../utils/schedule/scheduleAutoArranger';
-import { parseRules } from '../../../utils/schedule/scheduleValidator';
+import { formatClock, parseClock, parseRules } from '../../../utils/schedule/scheduleValidator';
 import { countDayActivities } from '../../../utils/trip/tripHelpers';
 import { syncDaysWithStartDate } from '../../../utils/route/tripRouteSync';
 import { buildAIPlanWaypoints, lookupCoordinates } from '../../../utils/route/vietnamGeo';
@@ -59,13 +59,15 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
   // Danh sách các ngày trong lịch trình thủ công
   const [manualDays, setManualDays] = useState<DaySchedule[]>(() => createInitialManualDays(getTodayISODate()));
   const [activeDayIndex, setActiveDayIndex] = useState(1);
+  const startDateRef = useRef(startDate);
+  startDateRef.current = startDate;
+  const isSubmittingRef = useRef(false);
 
   const setStartDate: StateSetter<string> = (nextVal) => {
-    setStartDateState((prevStart) => {
-      const resolved = typeof nextVal === 'function' ? nextVal(prevStart) : nextVal;
-      setManualDays((prevDays) => syncDaysWithStartDate(prevDays, resolved));
-      return resolved;
-    });
+    const resolved = typeof nextVal === 'function' ? nextVal(startDateRef.current) : nextVal;
+    startDateRef.current = resolved;
+    setStartDateState(resolved);
+    setManualDays((prevDays) => syncDaysWithStartDate(prevDays, resolved));
   };
 
   // State thêm / sửa hoạt động trong ngày
@@ -83,7 +85,7 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
 
   // Đồng bộ số ngày khi người dùng đổi số ngày ở chế độ truyền thống
   const handleUpdateTotalDays = (newDaysCount: number) => {
-    const validCount = Math.max(1, Math.min(15, newDaysCount));
+    const validCount = Number.isFinite(newDaysCount) ? Math.max(1, Math.min(30, Math.round(newDaysCount))) : 1;
     setTotalDays(validCount);
     setManualDays((prev) => {
       if (prev.length === validCount) return prev;
@@ -114,16 +116,18 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
   const handleOpenAddActivity = () => {
     setEditingActivityId(null);
     setActTitle('');
-    // Đề xuất giờ tiếp theo dựa trên hoạt động cuối cùng của ngày
+    // Đề xuất giờ tiếp theo dựa trên hoạt động muộn nhất trong ngày
     const acts = currentDay.activities || [];
     if (acts.length > 0) {
-      const lastAct = acts[acts.length - 1];
-      setActTimeStart(lastAct.timeEnd || '10:00');
-      const [h, m] = (lastAct.timeEnd || '10:00').split(':').map(Number);
-      const endMins = Math.min(23 * 60 + 59, (h || 0) * 60 + (m || 0) + 90);
-      const endH = Math.floor(endMins / 60);
-      const endM = endMins % 60;
-      setActTimeEnd(`${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`);
+      const latestEndMins = acts.reduce<number | null>((maxEnd, act) => {
+        const parsedEnd = parseClock(act.timeEnd);
+        if (parsedEnd === null) return maxEnd;
+        return maxEnd === null || parsedEnd > maxEnd ? parsedEnd : maxEnd;
+      }, null);
+      const startMins = Math.min(23 * 60 + 29, latestEndMins !== null ? latestEndMins : 10 * 60);
+      const endMins = Math.min(23 * 60 + 59, startMins + 90);
+      setActTimeStart(formatClock(startMins));
+      setActTimeEnd(formatClock(endMins));
     } else {
       setActTimeStart('08:00');
       setActTimeEnd('09:30');
@@ -166,22 +170,23 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
       return;
     }
 
-    if (!actTimeStart || !actTimeEnd) {
-      setActFormError('Vui lòng nhập đầy đủ giờ bắt đầu và giờ kết thúc.');
+    const startMins = parseClock(actTimeStart);
+    const endMins = parseClock(actTimeEnd);
+
+    if (startMins === null || endMins === null) {
+      setActFormError('Vui lòng nhập giờ hợp lệ theo định dạng HH:mm (00:00–23:59).');
       return;
     }
-
-    const [sh, sm] = actTimeStart.split(':').map(Number);
-    const [eh, em] = actTimeEnd.split(':').map(Number);
-    const startMins = (sh || 0) * 60 + (sm || 0);
-    const endMins = (eh || 0) * 60 + (em || 0);
 
     if (endMins <= startMins) {
       setActFormError('Giờ kết thúc phải muộn hơn giờ bắt đầu.');
       return;
     }
 
-    const costNum = typeof actCost === 'number' ? actCost : Number(actCost) || 0;
+    const normalizedStart = formatClock(startMins);
+    const normalizedEnd = formatClock(endMins);
+    const rawCost = typeof actCost === 'number' ? actCost : Number(actCost);
+    const costNum = Number.isFinite(rawCost) && rawCost >= 0 ? Math.round(rawCost) : 0;
     const cleanActLocation = actLocation.trim() || destination || 'Điểm tham quan';
     const resolvedCoords = resolveActivityCoordinatesWithFallback(cleanActLocation, cleanTitle, actCoordinates);
 
@@ -198,8 +203,8 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
             return {
               ...restAct,
               title: cleanTitle,
-              timeStart: actTimeStart,
-              timeEnd: actTimeEnd,
+              timeStart: normalizedStart,
+              timeEnd: normalizedEnd,
               location: cleanActLocation,
               type: actType,
               cost: costNum,
@@ -212,8 +217,8 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
           const newAct: Activity = {
             id: `act-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
             title: cleanTitle,
-            timeStart: actTimeStart,
-            timeEnd: actTimeEnd,
+            timeStart: normalizedStart,
+            timeEnd: normalizedEnd,
             location: cleanActLocation,
             status: 'Đã xác nhận',
             type: actType,
@@ -308,6 +313,10 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
 
   // Thêm ngày mới
   const handleAddNewDay = () => {
+    if (manualDays.length >= 30) {
+      setErrorMsg('Hành trình thủ công hỗ trợ tối đa 30 ngày.');
+      return;
+    }
     const nextIdx = manualDays.length + 1;
     setManualDays((prev) => [
       ...prev,
@@ -375,6 +384,7 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
 
   // Xử lý nạp lịch trình truyền thống vào hệ thống
   const handleApplyTraditionalSchedule = async () => {
+    if (isSubmittingRef.current) return;
     setErrorMsg(null);
     setSuccessMsg(null);
 
@@ -383,6 +393,7 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
       return;
     }
 
+    isSubmittingRef.current = true;
     setIsSaving(true);
     try {
       const newTrip = buildManualTrip({
@@ -408,6 +419,7 @@ export function useManualTripPlanner({ owner, onApplyPlan, onClose, setErrorMsg,
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu chuyến đi truyền thống.');
     } finally {
+      isSubmittingRef.current = false;
       setIsSaving(false);
     }
   };

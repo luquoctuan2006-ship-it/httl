@@ -10,7 +10,7 @@ import { countPassengerMembers } from '../../../utils/trip/tripJoinHelpers';
 import { buildAIPlanWaypoints, lookupCoordinates, normalizeVietnameseText } from '../../../utils/route/vietnamGeo';
 import { syncDaysWithStartDate } from '../../../utils/route/tripRouteSync';
 import { parseRules } from '../../../utils/schedule/scheduleValidator';
-import { type TravelMatrix } from '../../../utils/route/travelMatrix';
+import { buildFallbackTravelMatrix, type TravelMatrix } from '../../../utils/route/travelMatrix';
 import { solveTtdpCandidateSelection, type TtdpCandidateSolveResult } from '../../../utils/route/ttdpSolver';
 import { fetchTravelMatrixClient } from '../../dashboard/live-route-map/useRoadRouting';
 import type { DaySchedule, TripData } from '../../../types/travel';
@@ -32,7 +32,6 @@ import {
   type TransportModeId,
 } from './aiPlannerHelpers';
 import {
-  buildDayCalendarMetadata,
   buildMembers,
   buildTripDatesLabel,
   computeEstimatedRouteKm,
@@ -99,6 +98,10 @@ export function useAiTripPlanner({
 
   const aiPollTimerRef = useRef<number | null>(null);
   const aiPollRunIdRef = useRef(0);
+  const needsMatrixScheduleSyncRef = useRef(false);
+  const aiStartDateRef = useRef(aiStartDate);
+  aiStartDateRef.current = aiStartDate;
+  const isApplyingRef = useRef(false);
 
   const clearAiPolling = () => {
     if (aiPollTimerRef.current !== null) {
@@ -112,6 +115,7 @@ export function useAiTripPlanner({
       clearAiPolling();
       aiPollRunIdRef.current += 1;
       setAiIsLoading(false);
+      setAiJobStatus(null);
     }
     return () => {
       clearAiPolling();
@@ -175,23 +179,17 @@ export function useAiTripPlanner({
   );
 
   const setAiStartDate: React.Dispatch<React.SetStateAction<string>> = (nextVal) => {
-    setAiStartDateState((prevDate) => {
-      const resolved = typeof nextVal === 'function' ? nextVal(prevDate) : nextVal;
-      if (/^\d{4}-\d{2}-\d{2}$/.test(String(resolved || '').trim())) {
-        setEditablePlan((prevPlan) =>
-          prevPlan
-            ? {
-                ...prevPlan,
-                days: prevPlan.days.map((day) => ({
-                  ...day,
-                  ...buildDayCalendarMetadata(resolved, day.dayIndex, day.fullDate),
-                })),
-              }
-            : prevPlan,
-        );
-      }
-      return resolved;
-    });
+    const resolved = typeof nextVal === 'function' ? nextVal(aiStartDateRef.current) : nextVal;
+    aiStartDateRef.current = resolved;
+    setAiStartDateState(resolved);
+    setEditablePlan((prevPlan) =>
+      prevPlan
+        ? {
+            ...prevPlan,
+            days: syncDaysWithStartDate(prevPlan.days, resolved),
+          }
+        : prevPlan,
+    );
   };
 
   const previewCoordsMeta = useMemo(() => {
@@ -242,17 +240,51 @@ export function useAiTripPlanner({
       setPreviewMatrix(matrix);
       setEditablePlan((prev) => {
         if (!prev) return prev;
+        let syncedDays = prev.days;
+        if (needsMatrixScheduleSyncRef.current && matrix.source === 'osrm-table') {
+          needsMatrixScheduleSyncRef.current = false;
+          const postMatrixValidation = validateEditablePlanDays(prev.days, currentRules, matrix);
+          if (aiPlanningMethod === 'shortest_route' || postMatrixValidation.totalErrors > 0) {
+            syncedDays = prev.days.map((day) => {
+              const dayReport = postMatrixValidation.byDay[day.dayIndex];
+              if (aiPlanningMethod !== 'shortest_route' && (!dayReport || dayReport.errorCount === 0)) {
+                return day;
+              }
+              if (aiPlanningMethod === 'shortest_route') {
+                return optimizeEditableDayWithTsp(day, {
+                  algorithm: 'exact_dp',
+                  rules: currentRules,
+                  matrix,
+                }).day;
+              }
+              const origRes = optimizeEditableDayWithTsp(day, {
+                algorithm: 'original',
+                rules: currentRules,
+                matrix,
+              });
+              if (origRes.validation.errorCount === 0) return origRes.day;
+              const dpRes = optimizeEditableDayWithTsp(day, {
+                algorithm: 'exact_dp',
+                rules: currentRules,
+                matrix,
+              });
+              return dpRes.validation.errorCount < origRes.validation.errorCount ? dpRes.day : origRes.day;
+            });
+          }
+        }
         const nextKm = computeEditablePlanRouteKm({
           origin: prev.origin,
           destination: prev.destination,
-          days: prev.days,
+          days: syncedDays,
           originCoordinates: origCoords,
           destinationCoordinates: destCoords,
           matrix,
           rules: currentRules,
           fallbackKm: prev.totalKm,
         });
-        return nextKm !== prev.totalKm ? { ...prev, totalKm: nextKm } : prev;
+        return syncedDays !== prev.days || nextKm !== prev.totalKm
+          ? { ...prev, days: syncedDays, totalKm: nextKm }
+          : prev;
       });
     });
     return () => {
@@ -271,19 +303,49 @@ export function useAiTripPlanner({
     );
     setTtdpSolveMeta(null);
 
+    const immediatePoints: Array<{ lat: number; lng: number }> = [];
+    for (const d of built.days) {
+      for (const a of d.activities) {
+        if (a.coordinates && Number.isFinite(a.coordinates.lat) && Number.isFinite(a.coordinates.lng)) {
+          immediatePoints.push(a.coordinates);
+        }
+      }
+    }
+    const immediateMatrix =
+      immediatePoints.length >= 2 ? buildFallbackTravelMatrix(immediatePoints, activeRules) : null;
+
     // Đảm bảo lịch trình AI sau khi sinh luôn đi qua bộ Solver & Validator thống nhất nếu chọn TSP hoặc nếu ngày có xung đột cứng
-    const initialValidation = validateEditablePlanDays(built.days, activeRules, previewMatrix);
+    const initialValidation = validateEditablePlanDays(built.days, activeRules, immediateMatrix);
     const nextDays =
       aiPlanningMethod === 'shortest_route' || initialValidation.totalErrors > 0
         ? built.days.map((day) => {
-            const res = optimizeEditableDayWithTsp(day, {
-              algorithm: aiPlanningMethod === 'shortest_route' ? 'exact_dp' : 'original',
+            const dayReport = initialValidation.byDay[day.dayIndex];
+            if (aiPlanningMethod !== 'shortest_route' && (!dayReport || dayReport.errorCount === 0)) {
+              return day;
+            }
+            if (aiPlanningMethod === 'shortest_route') {
+              return optimizeEditableDayWithTsp(day, {
+                algorithm: 'exact_dp',
+                rules: activeRules,
+                matrix: immediateMatrix,
+              }).day;
+            }
+            const origRes = optimizeEditableDayWithTsp(day, {
+              algorithm: 'original',
               rules: activeRules,
-              matrix: previewMatrix,
+              matrix: immediateMatrix,
             });
-            return res.day;
+            if (origRes.validation.errorCount === 0) return origRes.day;
+            const dpRes = optimizeEditableDayWithTsp(day, {
+              algorithm: 'exact_dp',
+              rules: activeRules,
+              matrix: immediateMatrix,
+            });
+            return dpRes.validation.errorCount < origRes.validation.errorCount ? dpRes.day : origRes.day;
           })
         : built.days;
+
+    needsMatrixScheduleSyncRef.current = true;
 
     const syncedKm = computeEditablePlanRouteKm({
       origin: built.origin,
@@ -291,7 +353,7 @@ export function useAiTripPlanner({
       days: nextDays,
       originCoordinates: aiOriginCoordinates,
       destinationCoordinates: aiDestinationCoordinates,
-      matrix: previewMatrix,
+      matrix: immediateMatrix,
       rules: activeRules,
       fallbackKm: built.totalKm,
     });
@@ -341,6 +403,9 @@ export function useAiTripPlanner({
     setSuccessMsg(null);
     setAiGeneratedPlan(null);
     setEditablePlan(null);
+    setPreviewMatrix(null);
+    setTtdpSolveMeta(null);
+    needsMatrixScheduleSyncRef.current = false;
 
     const cleanOrigin = aiOrigin.trim() || 'TP. Hồ Chí Minh';
     const cleanDest = aiDestination.trim();
@@ -426,20 +491,57 @@ export function useAiTripPlanner({
     });
   }, [editablePlan, budgetEvaluation, aiBudgetAmount]);
 
+  const repairModifiedDaysIfNeeded = (days: EditableAiPlanState['days']) => {
+    const validation = validateEditablePlanDays(days, activeRules, previewMatrix);
+    if (aiPlanningMethod !== 'shortest_route' && validation.totalErrors === 0) {
+      return days;
+    }
+    return days.map((day) => {
+      const dayReport = validation.byDay[day.dayIndex];
+      if (aiPlanningMethod !== 'shortest_route' && (!dayReport || dayReport.errorCount === 0)) {
+        return day;
+      }
+      if (aiPlanningMethod === 'shortest_route') {
+        return optimizeEditableDayWithTsp(day, {
+          algorithm: 'exact_dp',
+          rules: activeRules,
+          matrix: previewMatrix,
+        }).day;
+      }
+      const origRes = optimizeEditableDayWithTsp(day, {
+        algorithm: 'original',
+        rules: activeRules,
+        matrix: previewMatrix,
+      });
+      if (origRes.validation.errorCount === 0) return origRes.day;
+      const dpRes = optimizeEditableDayWithTsp(day, {
+        algorithm: 'exact_dp',
+        rules: activeRules,
+        matrix: previewMatrix,
+      });
+      return dpRes.validation.errorCount < origRes.validation.errorCount ? dpRes.day : origRes.day;
+    });
+  };
+
   const handleToggleActivitySelected = (dayIndex: number, activityId: string) => {
     setErrorMsg(null);
     setEditablePlan((prev) => {
       if (!prev) return prev;
-      const nextDays = prev.days.map((day) =>
+      let becameSelected = false;
+      const rawNextDays = prev.days.map((day) =>
         day.dayIndex === dayIndex
           ? {
               ...day,
-              activities: day.activities.map((act) =>
-                act.id === activityId ? { ...act, selected: !act.selected } : act,
-              ),
+              activities: day.activities.map((act) => {
+                if (act.id !== activityId) return act;
+                const nextSelected = !act.selected;
+                if (nextSelected) becameSelected = true;
+                return { ...act, selected: nextSelected };
+              }),
             }
           : day,
       );
+      const nextDays = becameSelected ? repairModifiedDaysIfNeeded(rawNextDays) : rawNextDays;
       return {
         ...prev,
         days: nextDays,
@@ -461,17 +563,19 @@ export function useAiTripPlanner({
     setErrorMsg(null);
     if (!editablePlan) return;
     const result = toggleCandidateOptionInPlan(editablePlan, candidate, targetDayIndex);
+    const repairedDays =
+      result.action === 'selected' ? repairModifiedDaysIfNeeded(result.plan.days) : result.plan.days;
     const nextTotalKm = computeEditablePlanRouteKm({
       origin: result.plan.origin,
       destination: result.plan.destination,
-      days: result.plan.days,
+      days: repairedDays,
       originCoordinates: aiOriginCoordinates,
       destinationCoordinates: aiDestinationCoordinates,
       matrix: previewMatrix,
       rules: activeRules,
       fallbackKm: result.plan.totalKm,
     });
-    setEditablePlan({ ...result.plan, totalKm: nextTotalKm });
+    setEditablePlan({ ...result.plan, days: repairedDays, totalKm: nextTotalKm });
     setSuccessMsg(
       result.action === 'selected'
         ? `Đã chọn "${candidate.name}" vào Ngày ${targetDayIndex}.`
@@ -484,12 +588,14 @@ export function useAiTripPlanner({
     setEditablePlan((prev) => {
       if (!prev) return prev;
       const nextPlan = changeCandidateOptionDayInPlan(prev, candidate, targetDayIndex);
+      const repairedDays = repairModifiedDaysIfNeeded(nextPlan.days);
       return {
         ...nextPlan,
+        days: repairedDays,
         totalKm: computeEditablePlanRouteKm({
           origin: nextPlan.origin,
           destination: nextPlan.destination,
-          days: nextPlan.days,
+          days: repairedDays,
           originCoordinates: aiOriginCoordinates,
           destinationCoordinates: aiDestinationCoordinates,
           matrix: previewMatrix,
@@ -641,7 +747,7 @@ export function useAiTripPlanner({
   };
 
   const handleApplyAIPlan = async () => {
-    if (!aiGeneratedPlan || !editablePlan) return;
+    if (isApplyingRef.current || !aiGeneratedPlan || !editablePlan) return;
 
     const selectedActivitiesCount = editablePlan.days.reduce(
       (sum, day) => sum + day.activities.filter((a) => a.selected).length,
@@ -652,6 +758,7 @@ export function useAiTripPlanner({
       return;
     }
 
+    isApplyingRef.current = true;
     setIsSaving(true);
     setErrorMsg(null);
     try {
@@ -676,11 +783,16 @@ export function useAiTripPlanner({
 
       const formattedDays = syncDaysWithStartDate(rawFormattedDays, aiStartDate);
       const formattedActivities = formattedDays.flatMap((day) => day.activities);
+      const selectedActivitiesWithMeta = editablePlan.days.flatMap((day) =>
+        day.activities
+          .filter((a) => a.selected)
+          .sort((a, b) => a.timeStart.localeCompare(b.timeStart)),
+      );
       const resolvedDaysCount = formattedDays.length || aiDays;
       const startName = editablePlan.origin;
       const endName = editablePlan.destination;
 
-      const aiWaypoints = buildAIPlanWaypoints(startName, endName, formattedActivities, {
+      const aiWaypoints = buildAIPlanWaypoints(startName, endName, selectedActivitiesWithMeta, {
         origin: aiOriginCoordinates || lookupCoordinates(startName),
         destination: aiDestinationCoordinates || lookupCoordinates(endName),
       });
@@ -782,6 +894,7 @@ export function useAiTripPlanner({
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Không thể lưu chuyến đi.');
     } finally {
+      isApplyingRef.current = false;
       setIsSaving(false);
     }
   };

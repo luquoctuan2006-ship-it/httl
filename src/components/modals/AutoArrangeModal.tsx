@@ -63,6 +63,22 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
   const [isApplying, setIsApplying] = useState<boolean>(false);
   const [applyError, setApplyError] = useState<string | null>(null);
 
+  const safeCurrentDay: DaySchedule = useMemo(
+    () =>
+      currentDay ||
+      trip.days?.[0] || {
+        dayIndex: 1,
+        dateLabel: 'N1',
+        dayName: 'N1',
+        dateNum: 1,
+        fullDate: 'Ngày 1',
+        activities: [],
+        confirmedCount: 0,
+        pendingCount: 0,
+      },
+    [currentDay, trip.days],
+  );
+
   const activeRules = useMemo(
     () =>
       parseRules({
@@ -80,7 +96,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const coordMap = new Map<string, { lat: number; lng: number }>();
-    const sourceDays = scope === 'day' ? [currentDay] : trip.days || [];
+    const sourceDays = scope === 'day' ? [safeCurrentDay] : trip.days || [];
     for (const d of sourceDays) {
       for (const act of d.activities || []) {
         const coords = resolveSolverActivityCoords(act, trip.waypoints || []);
@@ -101,23 +117,23 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isOpen, scope, currentDay, trip.days, trip.waypoints, activeRules]);
+  }, [isOpen, scope, safeCurrentDay, trip.days, trip.waypoints, activeRules]);
 
   const dayResult = useMemo(
     () =>
-      autoArrangeDay(currentDay, bufferMinutes, {
+      autoArrangeDay(safeCurrentDay, bufferMinutes, {
         optimizeRouteOrder,
         algorithm,
         rules: activeRules,
         matrix: travelMatrix,
         waypoints: trip.waypoints,
       }),
-    [currentDay, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix, trip.waypoints],
+    [safeCurrentDay, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix, trip.waypoints],
   );
 
   const conflicts = useMemo(
-    () => detectDayScheduleConflicts(currentDay.activities, bufferMinutes, activeRules),
-    [currentDay.activities, bufferMinutes, activeRules],
+    () => detectDayScheduleConflicts(safeCurrentDay.activities, bufferMinutes, activeRules),
+    [safeCurrentDay.activities, bufferMinutes, activeRules],
   );
 
   const tripResult = useMemo(
@@ -134,13 +150,13 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
 
   const benchmarkRows = useMemo(() => {
     if (!showBenchmark || !isOpen) return [];
-    return benchmarkDayRoutingAlgorithms(currentDay, {
+    return benchmarkDayRoutingAlgorithms(safeCurrentDay, {
       waypoints: trip.waypoints,
       rules: activeRules,
       matrix: travelMatrix,
       keepCompletedAnchored: true,
     });
-  }, [showBenchmark, isOpen, currentDay, trip.waypoints, activeRules, travelMatrix]);
+  }, [showBenchmark, isOpen, safeCurrentDay, trip.waypoints, activeRules, travelMatrix]);
 
   if (!isOpen) return null;
 
@@ -173,12 +189,12 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
               : '';
           await onApplyTrip(
             updatedTrip,
-            `Đã tối ưu lộ trình Ngày ${currentDay.dayIndex}${savedLabel}!`,
+            `Đã tối ưu lộ trình Ngày ${safeCurrentDay.dayIndex}${savedLabel}!`,
           );
         } else {
           await onApplyDay(
             dayResult.updatedDay,
-            `Đã tự động sắp xếp lại lịch trình Ngày ${currentDay.dayIndex} (${dayResult.adjustments.length} điều chỉnh)!`,
+            `Đã tự động sắp xếp lại lịch trình Ngày ${safeCurrentDay.dayIndex} (${dayResult.adjustments.length} điều chỉnh)!`,
           );
         }
       } else {
@@ -257,7 +273,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                       : 'text-zinc-600 hover:text-zinc-950'
                   }`}
                 >
-                  Ngày {currentDay.dayIndex} ({currentDay.dayName})
+                  Ngày {safeCurrentDay.dayIndex} ({safeCurrentDay.dayName})
                 </button>
                 <button
                   type="button"
@@ -353,7 +369,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
               <div className="px-3.5 py-2.5 bg-[#142423] text-white flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-bold text-xs">
                   <BarChart3 className="w-4 h-4 text-teal-300" />
-                  <span>Đánh giá thực nghiệm trên Ngày {currentDay.dayIndex}</span>
+                  <span>Đánh giá thực nghiệm trên Ngày {safeCurrentDay.dayIndex}</span>
                 </div>
                 <span className="text-[11px] text-zinc-300 font-mono">
                   Nguồn ma trận: {travelMatrix?.source === 'osrm-table' ? 'OSRM Table API' : 'ROAD_FACTOR 1.3'}
@@ -475,7 +491,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
                     <strong className="block text-rose-950 font-bold">
-                      Phát hiện {conflicts.length} xung đột thời gian trong Ngày {currentDay.dayIndex}:
+                      Phát hiện {conflicts.length} xung đột thời gian trong Ngày {safeCurrentDay.dayIndex}:
                     </strong>
                     <ul className="list-disc list-inside space-y-1 mt-1 text-[11px] text-rose-900">
                       {conflicts.map((c, idx) => (
@@ -488,7 +504,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
                 <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-900 flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                   <span>
-                    Ngày {currentDay.dayIndex} đã vượt qua kiểm tra đệm {bufferMinutes} phút &amp; khung giờ di chuyển thực tế.
+                    Ngày {safeCurrentDay.dayIndex} đã vượt qua kiểm tra đệm {bufferMinutes} phút &amp; khung giờ di chuyển thực tế.
                   </span>
                 </div>
               )}
@@ -608,7 +624,7 @@ export const AutoArrangeModal: React.FC<AutoArrangeModalProps> = ({
               {isApplying
                 ? 'Đang tối ưu & tính cự ly...'
                 : scope === 'day'
-                  ? `Áp dụng cho Ngày ${currentDay.dayIndex}`
+                  ? `Áp dụng cho Ngày ${safeCurrentDay.dayIndex}`
                   : 'Áp dụng cho Toàn Tour'}
             </span>
           </button>

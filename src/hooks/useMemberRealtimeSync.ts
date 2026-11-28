@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { db, firebaseAuth, handleFirestoreError, OperationType } from '../firebase';
+import { db, firebaseAuth, OperationType } from '../firebase';
 import {
   ackJoinSignal,
   clearAwaitingParticipantSync,
   emitJoinSignal,
   isAwaitingParticipantSync,
+  isPermissionDeniedError,
   isValidFirestoreRuleId,
+  JOIN_SIGNALS_SUBCOLLECTION,
+  logFirestoreSyncWarning,
   mergeMemberSyncIntoTrip,
   publishTripMemberSyncDoc,
+  resolveServerSnapshotForLocalTrip,
   subscribeMyJoinSignalDoc,
   subscribeOwnerJoinSignals,
   subscribeTripMemberSyncDoc,
@@ -82,19 +86,33 @@ export function useMemberRealtimeSync({
 
   const refreshFromExpressAndPublishIfOwner = useCallback(
     async (tripId: string, shouldPublishOwner: boolean) => {
-      const fresh = await fetchServerTripSnapshot(tripId);
-      if (!fresh) return;
-      const currentLocal = latestTripRef.current;
-      const isCleanLocal =
-        !currentLocal ||
-        currentLocal.id !== tripId ||
-        getTripComparableJson(currentLocal) === lastSavedContentByTripIdRef.current[tripId];
-
-      if (isCleanLocal) {
-        applyAuthoritativeTripUpdate(fresh);
-      }
-      if (shouldPublishOwner && authUserId && fresh.ownerId === authUserId) {
-        await publishTripMemberSyncDoc(fresh, { actorUid: authUserId });
+      try {
+        const fresh = await fetchServerTripSnapshot(tripId);
+        if (!fresh) return;
+        const currentLocal = latestTripRef.current;
+        if (!currentLocal || currentLocal.id !== tripId) {
+          applyAuthoritativeTripUpdate(fresh);
+        } else {
+          const resolved = resolveServerSnapshotForLocalTrip(
+            currentLocal,
+            fresh,
+            lastSavedContentByTripIdRef.current[tripId],
+          );
+          if (resolved.shouldMarkClean) {
+            applyAuthoritativeTripUpdate(fresh);
+          } else {
+            if (typeof fresh.version === 'number') {
+              latestServerVersionByTripIdRef.current[fresh.id] = fresh.version;
+            }
+            setTrip((prev) => (prev?.id === tripId ? resolved.nextTrip : prev));
+            setTrips((prev) => prev.map((item) => (item.id === tripId ? resolved.nextTrip : item)));
+          }
+        }
+        if (shouldPublishOwner && authUserId && fresh.ownerId === authUserId) {
+          await publishTripMemberSyncDoc(fresh, { actorUid: authUserId });
+        }
+      } catch (err) {
+        console.warn('Không thể làm mới trạng thái thành viên:', err);
       }
     },
     [
@@ -102,7 +120,10 @@ export function useMemberRealtimeSync({
       authUserId,
       fetchServerTripSnapshot,
       lastSavedContentByTripIdRef,
+      latestServerVersionByTripIdRef,
       latestTripRef,
+      setTrip,
+      setTrips,
     ],
   );
 
@@ -129,6 +150,7 @@ export function useMemberRealtimeSync({
     let unsubMain: (() => void) | null = null;
     let unsubSignals: (() => void) | null = null;
     let unsubMySignal: (() => void) | null = null;
+    let attemptedJoinSignalRecovery = false;
 
     const handleIncomingSyncDoc = (syncDoc: TripMemberSyncDoc | null) => {
       if (cancelled) return;
@@ -183,19 +205,64 @@ export function useMemberRealtimeSync({
         lastSavedContentByTripIdRef.current[activeTripId] = getTripComparableJson(merged);
       }
 
-      // Also sync Express server state if updated by another user
+      // Also sync Express server state if updated by another user, preserving unsaved local edits
       if (syncDoc.updatedByUid !== authUserId) {
         void (async () => {
-          const fresh = await fetchServerTripSnapshot(activeTripId);
-          if (cancelled || !fresh) return;
-          if (typeof fresh.version === 'number') {
-            latestServerVersionByTripIdRef.current[fresh.id] = fresh.version;
+          try {
+            const fresh = await fetchServerTripSnapshot(activeTripId);
+            if (cancelled || !fresh) return;
+            if (typeof fresh.version === 'number') {
+              latestServerVersionByTripIdRef.current[fresh.id] = fresh.version;
+            }
+            const latestLocal = latestTripRef.current;
+            if (!latestLocal || latestLocal.id !== activeTripId) return;
+            const resolved = resolveServerSnapshotForLocalTrip(
+              latestLocal,
+              fresh,
+              lastSavedContentByTripIdRef.current[activeTripId],
+            );
+            if (resolved.shouldMarkClean) {
+              applyAuthoritativeTripUpdate(fresh);
+            } else {
+              setTrip((prev) => (prev?.id === activeTripId ? resolved.nextTrip : prev));
+              setTrips((prev) => prev.map((item) => (item.id === activeTripId ? resolved.nextTrip : item)));
+            }
+          } catch (err) {
+            console.warn('Không thể đồng bộ bản mới từ máy chủ:', err);
           }
-          const latestLocal = latestTripRef.current;
-          if (!latestLocal || latestLocal.id !== activeTripId) return;
-          applyAuthoritativeTripUpdate(fresh);
         })();
       }
+    };
+
+    const startParticipantSignalWatch = async () => {
+      if (cancelled || !activeTripOwnerId || unsubMySignal) return;
+      setSyncStatus('syncing');
+      const signalPath = `${TRIP_MEMBER_SYNC_COLLECTION}/${activeTripId}/${JOIN_SIGNALS_SUBCOLLECTION}/${authUserId}`;
+      const emitted = await emitJoinSignal(activeTripId, activeTripOwnerId, 'joined', authUserId);
+      if (cancelled) return;
+      if (!emitted) {
+        setSyncStatus('idle');
+        return;
+      }
+      unsubMySignal = subscribeMyJoinSignalDoc(
+        activeTripId,
+        authUserId,
+        (signalStillPending) => {
+          if (cancelled) return;
+          if (!signalStillPending) {
+            clearAwaitingParticipantSync(activeTripId, authUserId);
+            unsubMySignal?.();
+            unsubMySignal = null;
+            attachMainSnapshotListener();
+          }
+        },
+        (error) => {
+          logFirestoreSyncWarning(error, OperationType.GET, signalPath);
+          unsubMySignal?.();
+          unsubMySignal = null;
+          setSyncStatus('idle');
+        },
+      );
     };
 
     const attachMainSnapshotListener = () => {
@@ -205,14 +272,18 @@ export function useMemberRealtimeSync({
         activeTripId,
         handleIncomingSyncDoc,
         (error) => {
-          // If participant gets permission-denied (e.g., removed from trip or awaiting owner sync),
-          // emit signal once if still awaiting; otherwise raise structured FirestoreErrorInfo.
-          const errMessage = error instanceof Error ? error.message : String(error);
-          if (!isOwnerOrAdmin && errMessage.toLowerCase().includes('permission')) {
+          logFirestoreSyncWarning(error, OperationType.GET, syncPath);
+          setSyncStatus('idle');
+          if (!isOwnerOrAdmin && isPermissionDeniedError(error)) {
             canParticipantWriteSyncRef.current = false;
             setCanParticipantWriteSync(false);
+            unsubMain?.();
+            unsubMain = null;
+            if (!attemptedJoinSignalRecovery && activeTripOwnerId) {
+              attemptedJoinSignalRecovery = true;
+              void startParticipantSignalWatch();
+            }
           }
-          handleFirestoreError(error, OperationType.GET, syncPath);
         },
       );
     };
@@ -221,24 +292,38 @@ export function useMemberRealtimeSync({
       setSyncStatus('syncing');
       const liveTrip = latestTripRef.current;
       if (liveTrip && liveTrip.id === activeTripId && !liveTrip.isSummary) {
-        void publishTripMemberSyncDoc(liveTrip, { actorUid: authUserId }).then(() => {
-          if (!cancelled) {
-            attachMainSnapshotListener();
-          }
-        });
+        void publishTripMemberSyncDoc(liveTrip, { actorUid: authUserId })
+          .catch(() => false)
+          .then(() => {
+            if (!cancelled) {
+              attachMainSnapshotListener();
+            }
+          });
       } else {
         attachMainSnapshotListener();
       }
 
-      unsubSignals = subscribeOwnerJoinSignals(activeTripId, authUserId, (signals) => {
-        if (cancelled || signals.length === 0) return;
-        void (async () => {
-          await refreshFromExpressAndPublishIfOwner(activeTripId, true);
-          for (const sig of signals) {
-            await ackJoinSignal(activeTripId, sig.signalUid);
-          }
-        })();
-      });
+      const signalsListPath = `${TRIP_MEMBER_SYNC_COLLECTION}/${activeTripId}/${JOIN_SIGNALS_SUBCOLLECTION}`;
+      unsubSignals = subscribeOwnerJoinSignals(
+        activeTripId,
+        authUserId,
+        (signals) => {
+          if (cancelled || signals.length === 0) return;
+          void (async () => {
+            try {
+              await refreshFromExpressAndPublishIfOwner(activeTripId, true);
+              for (const sig of signals) {
+                await ackJoinSignal(activeTripId, sig.signalUid);
+              }
+            } catch (err) {
+              console.warn('Lỗi xử lý tín hiệu thành viên:', err);
+            }
+          })();
+        },
+        (error) => {
+          logFirestoreSyncWarning(error, OperationType.LIST, signalsListPath);
+        },
+      );
     } else if (authUserRole === 'admin') {
       setSyncStatus('syncing');
       attachMainSnapshotListener();
@@ -247,17 +332,8 @@ export function useMemberRealtimeSync({
       // to avoid premature permission-denied before owner adds our UID to participantUids.
       const awaiting = isAwaitingParticipantSync(activeTripId, authUserId);
       if (awaiting && activeTripOwnerId) {
-        setSyncStatus('syncing');
-        void emitJoinSignal(activeTripId, activeTripOwnerId, 'joined', authUserId);
-        unsubMySignal = subscribeMyJoinSignalDoc(activeTripId, authUserId, (signalStillPending) => {
-          if (cancelled) return;
-          if (!signalStillPending) {
-            clearAwaitingParticipantSync(activeTripId, authUserId);
-            unsubMySignal?.();
-            unsubMySignal = null;
-            attachMainSnapshotListener();
-          }
-        });
+        attemptedJoinSignalRecovery = true;
+        void startParticipantSignalWatch();
       } else {
         setSyncStatus('syncing');
         attachMainSnapshotListener();
@@ -294,20 +370,24 @@ export function useMemberRealtimeSync({
   const publishMemberChange = useCallback(
     async (updatedTrip: TripData) => {
       if (!authUserId || !firebaseAuth?.currentUser || !db || updatedTrip.isSummary) return;
-      const isTripOwnerNow = Boolean(updatedTrip.ownerId && updatedTrip.ownerId === authUserId);
-      if (isTripOwnerNow) {
-        await publishTripMemberSyncDoc(updatedTrip, { actorUid: authUserId });
-        return;
-      }
-      if (canParticipantWriteSyncRef.current) {
-        await publishTripMemberSyncDoc(updatedTrip, {
-          actorUid: authUserId,
-          allowParticipantUpdate: true,
-        });
-        return;
-      }
-      if (updatedTrip.ownerId) {
-        await emitJoinSignal(updatedTrip.id, updatedTrip.ownerId, 'joined', authUserId);
+      try {
+        const isTripOwnerNow = Boolean(updatedTrip.ownerId && updatedTrip.ownerId === authUserId);
+        if (isTripOwnerNow) {
+          await publishTripMemberSyncDoc(updatedTrip, { actorUid: authUserId });
+          return;
+        }
+        if (canParticipantWriteSyncRef.current) {
+          await publishTripMemberSyncDoc(updatedTrip, {
+            actorUid: authUserId,
+            allowParticipantUpdate: true,
+          });
+          return;
+        }
+        if (updatedTrip.ownerId) {
+          await emitJoinSignal(updatedTrip.id, updatedTrip.ownerId, 'joined', authUserId);
+        }
+      } catch (err) {
+        console.warn('Không thể đồng bộ thay đổi thành viên thời gian thực:', err);
       }
     },
     [authUserId],

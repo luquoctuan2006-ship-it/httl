@@ -207,6 +207,7 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
       setPlaceCategoryFilter('all');
       setSpatialFilter('all');
       setPreviewDayFilter(0);
+      setCandidateTargetDay({});
       setHoveredCandidateId(null);
       setFocusedCandidateId(null);
       setIsSetupCollapsed(false);
@@ -279,7 +280,9 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
     return editablePlan.candidatePlaces.map((place) => {
       const matched = findMatchingCandidateActivity(editablePlan.days, place);
       const isSelected = Boolean(matched?.activity.selected);
-      const assignedDay = matched?.dayIndex ?? candidateTargetDay[place.id] ?? place.suggestedDay;
+      const assignedDay = matched?.activity.selected
+        ? matched.dayIndex
+        : candidateTargetDay[place.id] ?? matched?.dayIndex ?? place.suggestedDay;
       const spatial = computeCandidateSpatialProximity({
         candidate: place,
         routePoints: routeCorridorPoints,

@@ -149,7 +149,14 @@ export function ManualActivityForm(props: ManualActivityFormProps) {
                           min={0}
                           step={1}
                           value={actCost}
-                          onChange={(e) => setActCost(e.target.value === '' ? '' : Number(e.target.value))}
+                          onChange={(e) => {
+                            if (e.target.value === '') {
+                              setActCost('');
+                              return;
+                            }
+                            const val = Number(e.target.value);
+                            setActCost(Number.isFinite(val) ? Math.max(0, Math.round(val)) : 0);
+                          }}
                           placeholder="VD: 500000"
                           className="w-full px-3 py-1.5 rounded-xl border border-zinc-200 bg-white font-mono outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700 tabular-nums"
                         />

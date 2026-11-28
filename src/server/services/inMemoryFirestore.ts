@@ -181,6 +181,15 @@ export function createInMemoryFirestore(): Firestore {
     async delete() {
       getColMap(colName).delete(docId);
     },
+    collection(subName: string) {
+      const subPath = `${colName}/${docId}/${subName}`;
+      return {
+        ...makeQuery(subPath),
+        doc(subDocId: string) {
+          return makeDocRef(subPath, subDocId);
+        },
+      };
+    },
   });
 
   const makeQuery = (
@@ -259,6 +268,11 @@ export function createInMemoryFirestore(): Firestore {
     },
   });
 
+  const resolveColFromPath = (docPath: string): string => {
+    const idx = docPath.lastIndexOf('/');
+    return idx >= 0 ? docPath.slice(0, idx) : docPath;
+  };
+
   const dbLike = {
     collection(name: string) {
       return {
@@ -272,15 +286,15 @@ export function createInMemoryFirestore(): Firestore {
       const ops: Array<() => void> = [];
       return {
         set(ref: { path: string; id: string }, data: Record<string, unknown>, options?: { merge?: boolean }) {
-          const colName = ref.path.split('/')[0];
+          const colName = resolveColFromPath(ref.path);
           ops.push(() => writeDoc(colName, ref.id, data, { merge: Boolean(options?.merge) }));
         },
         update(ref: { path: string; id: string }, data: Record<string, unknown>) {
-          const colName = ref.path.split('/')[0];
+          const colName = resolveColFromPath(ref.path);
           ops.push(() => writeDoc(colName, ref.id, data, { updateOnly: true }));
         },
         delete(ref: { path: string; id: string }) {
-          const colName = ref.path.split('/')[0];
+          const colName = resolveColFromPath(ref.path);
           ops.push(() => {
             getColMap(colName).delete(ref.id);
           });
@@ -302,19 +316,19 @@ export function createInMemoryFirestore(): Firestore {
         const stagedOps: Array<() => void> = [];
         const tx = {
           async get(ref: { path: string; id: string }) {
-            const colName = ref.path.split('/')[0];
+            const colName = resolveColFromPath(ref.path);
             return makeSnapshot(colName, ref.id, getColMap(colName).get(ref.id));
           },
           set(ref: { path: string; id: string }, data: Record<string, unknown>, options?: { merge?: boolean }) {
-            const colName = ref.path.split('/')[0];
+            const colName = resolveColFromPath(ref.path);
             stagedOps.push(() => writeDoc(colName, ref.id, data, { merge: Boolean(options?.merge) }));
           },
           update(ref: { path: string; id: string }, data: Record<string, unknown>) {
-            const colName = ref.path.split('/')[0];
+            const colName = resolveColFromPath(ref.path);
             stagedOps.push(() => writeDoc(colName, ref.id, data, { updateOnly: true }));
           },
           delete(ref: { path: string; id: string }) {
-            const colName = ref.path.split('/')[0];
+            const colName = resolveColFromPath(ref.path);
             stagedOps.push(() => {
               getColMap(colName).delete(ref.id);
             });

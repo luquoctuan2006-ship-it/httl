@@ -326,6 +326,10 @@ export function useTripActions({
 
   const handleOpenAutoArrange = () => {
     if (!ensureTripOwner(trip)) return;
+    if (!trip.days || trip.days.length === 0) {
+      showToast('Chuyến đi chưa có ngày lịch trình nào để sắp xếp tự động.', 'info');
+      return;
+    }
     setIsAutoArrangeOpen(true);
   };
 

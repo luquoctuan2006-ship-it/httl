@@ -564,7 +564,7 @@ export default function App() {
       )}
 
       {/* Modal Tự động Xếp lịch & Cân bằng thời gian — chỉ mount khi mở */}
-      {isAutoArrangeOpen && persistence.trip && (
+      {isAutoArrangeOpen && persistence.trip && persistence.trip.days.length > 0 && (
         <Suspense fallback={null}>
           <AutoArrangeModal
             isOpen={isAutoArrangeOpen}

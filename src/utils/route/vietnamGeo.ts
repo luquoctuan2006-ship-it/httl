@@ -343,17 +343,19 @@ export function buildAIPlanWaypoints(
     location?: unknown;
     title?: unknown;
     timeStart?: unknown;
+    openHours?: unknown;
     coordinates?: unknown;
   }[] = [],
   endpointCoords?: EndpointCoordinates,
 ): Waypoint[] {
-  const points = new Map<string, { name: string; lat: number; lng: number; arrivalTime?: string }>();
+  const points = new Map<string, { name: string; lat: number; lng: number; arrivalTime?: string; openHours?: string }>();
 
   const addPoint = (
     name: string,
     coordinates: { lat: number; lng: number },
     arrivalTime?: string,
     preferCoordinates = false,
+    openHours?: string,
   ) => {
     const key = name.trim().toLocaleLowerCase();
     const existing = points.get(key);
@@ -363,9 +365,15 @@ export function buildAIPlanWaypoints(
         existing.lng = coordinates.lng;
       }
       if (!existing.arrivalTime && arrivalTime) existing.arrivalTime = arrivalTime;
+      if (!existing.openHours && openHours) existing.openHours = openHours;
       return;
     }
-    points.set(key, { name, ...coordinates, ...(arrivalTime ? { arrivalTime } : {}) });
+    points.set(key, {
+      name,
+      ...coordinates,
+      ...(arrivalTime ? { arrivalTime } : {}),
+      ...(openHours ? { openHours } : {}),
+    });
   };
 
   const cleanOrigin = origin.trim() || 'Điểm khởi hành';
@@ -395,12 +403,17 @@ export function buildAIPlanWaypoints(
     if (!resolvedCoords) continue;
 
     const arrivalTime = typeof activity.timeStart === 'string' ? activity.timeStart : undefined;
+    const openHours =
+      typeof activity.openHours === 'string' && activity.openHours.trim()
+        ? activity.openHours.trim()
+        : undefined;
 
     addPoint(
       name,
       resolvedCoords,
       arrivalTime,
       hasValidCoordinates,
+      openHours,
     );
     if (points.size >= 49) break;
   }
@@ -435,6 +448,7 @@ export function buildAIPlanWaypoints(
     xPercent: Math.max(10, Math.min(90, Math.round(15 + (70 * (point.lng - minLng)) / lngSpan))),
     yPercent: Math.max(10, Math.min(90, Math.round(15 + (70 * (maxLat - point.lat)) / latSpan))),
     ...(point.arrivalTime ? { arrivalTime: point.arrivalTime } : {}),
+    ...(point.openHours ? { openHours: point.openHours } : {}),
   }));
 }
 

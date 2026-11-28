@@ -40,12 +40,13 @@ function buildStopMarkerIcon(
   stop: LocatedRouteStop,
   isSelected: boolean,
   colorMode: MapColorMode = 'status',
+  showStopLabel = false,
 ): { icon: L.DivIcon; signature: string } {
   const isCurrent = stop.status === 'current';
   const isCompleted = stop.status === 'completed';
-  const signature = `${stop.order}|${stop.status}|${colorMode}|${stop.dayIndex ?? 1}|${isSelected ? 1 : 0}`;
+  const signature = `${stop.order}|${stop.name}|${stop.status}|${colorMode}|${stop.dayIndex ?? 1}|${isSelected ? 1 : 0}|${showStopLabel ? 1 : 0}`;
 
-  const bgColor =
+  const accentColor =
     colorMode === 'day_cluster'
       ? getDayClusterColor(stop.dayIndex)
       : isCurrent
@@ -53,9 +54,10 @@ function buildStopMarkerIcon(
         : isCompleted
           ? '#142423'
           : '#0F766E';
+  const innerBg = isSelected ? '#F0FDFA' : isCurrent ? '#FFFBEB' : '#FFFFFF';
   const ringShadow = isSelected
-    ? '0 0 0 4px rgba(15, 118, 110, 0.35), 0 6px 12px rgba(20, 36, 35, 0.35)'
-    : '0 4px 6px -1px rgba(0, 0, 0, 0.28)';
+    ? '0 0 0 4px rgba(15, 118, 110, 0.32), 0 6px 14px rgba(20, 36, 35, 0.34)'
+    : '0 3px 8px rgba(15, 23, 42, 0.28)';
 
   const pulseRing = isCurrent
     ? `<div style="
@@ -63,40 +65,66 @@ function buildStopMarkerIcon(
         width: 40px;
         height: 40px;
         border-radius: 9999px;
-        background: rgba(217, 119, 6, 0.28);
+        background: rgba(217, 119, 6, 0.25);
         animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
-        top: -20px;
-        left: -20px;
+        top: 50%;
+        left: 50%;
+        margin-top: -20px;
+        margin-left: -20px;
+        pointer-events: none;
       "></div>`
     : '';
+
+  const circleSize = isSelected ? 32 : 28;
+  const shortName = stop.name.length > 18 ? `${stop.name.slice(0, 17).trim()}…` : stop.name;
+  const labelHtml =
+    showStopLabel || isSelected
+      ? `<div style="
+          margin-top: 3px;
+          background: rgba(255, 255, 255, 0.96);
+          color: #09090B;
+          border: 1.5px solid ${accentColor};
+          border-radius: 6px;
+          padding: 1px 6px;
+          font-size: 10px;
+          font-weight: 700;
+          line-height: 1.2;
+          white-space: nowrap;
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+          pointer-events: none;
+        ">${escapeHtml(shortName)}</div>`
+      : '';
 
   const icon = L.divIcon({
     className: 'custom-leaflet-marker',
     html: `
-      <div style="position: relative;">
-        ${pulseRing}
-        <div style="
-          background: ${bgColor};
-          color: white;
-          font-size: 11px;
-          font-weight: 800;
-          width: ${isSelected ? 32 : 28}px;
-          height: ${isSelected ? 32 : 28}px;
-          border-radius: 9999px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 2.5px solid white;
-          box-shadow: ${ringShadow};
-          cursor: pointer;
-          transform: translate(-50%, -50%);
-        ">
-          ${stop.order}
+      <div style="display: inline-flex; flex-direction: column; align-items: center; transform: translate(-50%, -${Math.round(circleSize / 2)}px);">
+        <div style="position: relative; width: ${circleSize}px; height: ${circleSize}px;">
+          ${pulseRing}
+          <div style="
+            position: relative;
+            background: ${innerBg};
+            color: #09090B;
+            font-size: 11px;
+            font-weight: 900;
+            width: ${circleSize}px;
+            height: ${circleSize}px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid ${accentColor};
+            box-shadow: ${ringShadow};
+            cursor: pointer;
+          ">
+            ${stop.order}
+          </div>
         </div>
+        ${labelHtml}
       </div>
     `,
-    iconSize: [32, 32],
-    iconAnchor: [16, 16],
+    iconSize: [0, 0],
+    iconAnchor: [0, 0],
   });
 
   return { icon, signature };
@@ -415,7 +443,8 @@ export function useLiveRouteMap({
 
       const isSelected = selectedStopKey === key;
       const stopWeather = findStopWeather(stop, stopForecasts);
-      const { icon, signature: iconSignature } = buildStopMarkerIcon(stop, isSelected, colorMode);
+      const showStopLabel = locatedStops.length <= 12;
+      const { icon, signature: iconSignature } = buildStopMarkerIcon(stop, isSelected, colorMode, showStopLabel);
       const { html: popupHtml, signature: popupSignature } = buildStopPopupContent(stop, stopWeather);
 
       const existing = markersRef.current.get(key);

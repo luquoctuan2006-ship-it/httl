@@ -492,8 +492,6 @@ export function solveSegmentTimeWindowExactDP(
 
   const buffer = effectiveBufferMinutes(rules);
   const gapMinBetween = (a: TimeWindowNode, b: TimeWindowNode): number => {
-    const samePlace = Boolean(a.locationKey && b.locationKey && a.locationKey === b.locationKey);
-    if (samePlace) return Math.min(buffer, 10);
     const travel = edgeTravelMinutes(
       { lat: a.lat, lng: a.lng, title: a.name, location: a.locationKey },
       { lat: b.lat, lng: b.lng, title: b.name, location: b.locationKey },
@@ -546,9 +544,10 @@ export function solveSegmentTimeWindowExactDP(
     const node = segment[i];
     const startDist = leftAnchor ? dist(leftAnchor, node) : 0;
     const arrival = leftAnchor ? leftBaseEnd + gapMinBetween(leftAnchor, node) : leftBaseEnd;
-    const startMin = Math.max(arrival, node.twStart);
-    const endMin = Math.min(24 * 60 - 1, startMin + node.durationMin);
-    const hardViol = endMin > node.twEnd || endMin > rules.dayEndMinutes ? 1 : 0;
+    const rawStartMin = Math.max(arrival, node.twStart);
+    const startMin = Math.min(rawStartMin, 24 * 60 - 31);
+    const endMin = Math.min(24 * 60 - 1, Math.max(startMin + 30, rawStartMin + node.durationMin));
+    const hardViol = rawStartMin > startMin || endMin > node.twEnd || endMin > rules.dayEndMinutes ? 1 : 0;
     insertPareto(dp[(1 << i) * m + i], {
       violations: hardViol,
       distKm: startDist,
@@ -575,9 +574,10 @@ export function solveSegmentTimeWindowExactDP(
         for (let lIdx = 0; lIdx < curLabels.length; lIdx += 1) {
           const cur = curLabels[lIdx];
           const arrival = cur.endMin + stepGap;
-          const startMin = Math.max(arrival, nextNode.twStart);
-          const endMin = Math.min(24 * 60 - 1, startMin + nextNode.durationMin);
-          const stepViol = endMin > nextNode.twEnd || endMin > rules.dayEndMinutes ? 1 : 0;
+          const rawStartMin = Math.max(arrival, nextNode.twStart);
+          const startMin = Math.min(rawStartMin, 24 * 60 - 31);
+          const endMin = Math.min(24 * 60 - 1, Math.max(startMin + 30, rawStartMin + nextNode.durationMin));
+          const stepViol = rawStartMin > startMin || endMin > nextNode.twEnd || endMin > rules.dayEndMinutes ? 1 : 0;
           insertPareto(targetBucket, {
             violations: cur.violations + stepViol,
             distKm: cur.distKm + stepDist,
@@ -829,19 +829,14 @@ export function scheduleOrderedActivities(
     let legKm = 0;
     let legMin = 0;
     if (idx > 0) {
-      const prev = orderedActivities[idx - 1];
-      const samePlace =
-        prev.location &&
-        act.location &&
-        prev.location.trim().toLowerCase() === act.location.trim().toLowerCase();
       if (coords && prevLocated) {
         legKm = edgeDistanceKm(prevLocated, coords, matrix, rules);
         legMin = edgeTravelMinutes(prevLocated, { ...coords, title: act.title, location: act.location }, rules, matrix);
         totalKm += legKm;
         totalTravelMin += legMin;
-        requiredGap = samePlace ? Math.min(buffer, 10) : Math.max(buffer, legMin);
+        requiredGap = Math.max(buffer, legMin);
       } else {
-        requiredGap = samePlace ? 10 : buffer;
+        requiredGap = buffer;
       }
     }
 
@@ -900,10 +895,12 @@ export function scheduleOrderedActivities(
       duration = rules.dayEndMinutes - startMin;
     }
 
-    const endMin = Math.min(24 * 60 - 1, startMin + duration);
+    // Tuyệt đối không để startMin >= 23:59 làm start === end (23:59–23:59)
+    const safeStartMin = Math.min(startMin, 24 * 60 - 31);
+    const endMin = Math.min(24 * 60 - 1, Math.max(safeStartMin + 30, safeStartMin + duration));
     pointer = endMin;
 
-    const newStart = formatClock(startMin);
+    const newStart = formatClock(safeStartMin);
     const newEnd = formatClock(endMin);
     return newStart !== act.timeStart || newEnd !== act.timeEnd
       ? { ...act, timeStart: newStart, timeEnd: newEnd }
@@ -975,6 +972,12 @@ function buildTimeWindowNodeFromActivity(
     twStart = Math.max(twStart, 11 * 60 + 30);
     twEnd = Math.min(twEnd, 14 * 60 + 30);
   }
+  if (
+    act.type === 'meal' &&
+    /ăn tối|bữa tối|cơm tối|tiệc tối|gala dinner/i.test(`${act.title} ${act.details || ''}`)
+  ) {
+    twStart = Math.max(twStart, 17 * 60 + 30);
+  }
   const openWin = rules.conflictChecks.openingHoursMismatch
     ? findWaypointOpenHours(act, waypoints)
     : null;
@@ -1033,8 +1036,6 @@ function optimizeStopSequenceWithTimeWindows(
 
   const buffer = effectiveBufferMinutes(options.rules);
   const gapMinBetween = (a: TimeWindowNode, b: TimeWindowNode): number => {
-    const samePlace = Boolean(a.locationKey && b.locationKey && a.locationKey === b.locationKey);
-    if (samePlace) return Math.min(buffer, 10);
     const travel = edgeTravelMinutes(
       { lat: a.lat, lng: a.lng, title: a.name, location: a.locationKey },
       { lat: b.lat, lng: b.lng, title: b.name, location: b.locationKey },
@@ -1057,9 +1058,10 @@ function optimizeStopSequenceWithTimeWindows(
         continue;
       }
       const arrival = i === 0 ? curEnd : curEnd + gapMinBetween(seq[i - 1], node);
-      const startMin = Math.max(arrival, node.twStart);
-      const endMin = Math.min(24 * 60 - 1, startMin + node.durationMin);
-      if (endMin > node.twEnd || endMin > options.rules.dayEndMinutes) {
+      const rawStartMin = Math.max(arrival, node.twStart);
+      const startMin = Math.min(rawStartMin, 24 * 60 - 31);
+      const endMin = Math.min(24 * 60 - 1, Math.max(startMin + 30, rawStartMin + node.durationMin));
+      if (rawStartMin > startMin || endMin > node.twEnd || endMin > options.rules.dayEndMinutes) {
         violations += 1;
       }
       curEnd = endMin;
@@ -1561,10 +1563,20 @@ export function solveTtdpCandidateSelection(params: {
   }));
 
   const dailyBudgetMinutes = Math.max(180, rules.dayEndMinutes - rules.dayStartMinutes - 60);
+  const fullDaySpanMinutes = Math.max(240, rules.dayEndMinutes - rules.dayStartMinutes);
   const maxStopsPerDay = planningMethod === 'relaxed_pacing' ? 4 : planningMethod === 'highlight_intensive' ? 6 : 5;
   const totalMaxStops = daysCount * maxStopsPerDay;
   const totalTimeCapacity = daysCount * dailyBudgetMinutes;
   const maxHotelsAllowed = Math.max(1, daysCount);
+
+  const isSameHotelCluster = (a: CandidatePlaceItem, b: CandidatePlaceItem): boolean => {
+    if (a.coordinates && b.coordinates) {
+      return estimateRoadDistanceKm(a.coordinates, b.coordinates) <= 35;
+    }
+    const locA = normalizeVietnameseText(a.location || a.name);
+    const locB = normalizeVietnameseText(b.location || b.name);
+    return Boolean(locA && locB && (locA === locB || locA.includes(locB) || locB.includes(locA)));
+  };
 
   let chosenIndices: number[] = [];
   let solverMethod: TtdpCandidateSolveResult['solverMethod'] = 'utility_insertion_swap';
@@ -1586,6 +1598,7 @@ export function solveTtdpCandidateSelection(params: {
     let bestCostUsed = Infinity;
     let bestPick: number[] = [];
     const curPick: number[] = [];
+    const pickedHotelItems: CandidatePlaceItem[] = [];
 
     const dfs = (
       pos: number,
@@ -1609,13 +1622,17 @@ export function solveTtdpCandidateSelection(params: {
       const item = scored[idx];
       const estStepTime = item.durationMin + (curPick.length > 0 ? avgLegTransitMin : 0);
       const nextHotels = hotelsPicked + (item.isHotel ? 1 : 0);
+      const conflictsExistingHotelCluster =
+        item.isHotel && pickedHotelItems.some((existing) => isSameHotelCluster(existing, item.cand));
 
       if (
         nextHotels <= maxHotelsAllowed &&
+        !conflictsExistingHotelCluster &&
         costUsed + item.cost <= availBudget &&
         timeUsed + estStepTime <= totalTimeCapacity
       ) {
         curPick.push(idx);
+        if (item.isHotel) pickedHotelItems.push(item.cand);
         dfs(
           pos + 1,
           costUsed + item.cost,
@@ -1623,6 +1640,7 @@ export function solveTtdpCandidateSelection(params: {
           curUtility + item.utility,
           nextHotels,
         );
+        if (item.isHotel) pickedHotelItems.pop();
         curPick.pop();
       }
       dfs(pos + 1, costUsed, timeUsed, curUtility, hotelsPicked);
@@ -1644,12 +1662,25 @@ export function solveTtdpCandidateSelection(params: {
     let hotelsPicked = 0;
     const pickedSet = new Set<number>();
 
+    const hasHotelClusterConflict = (candIdx: number, ignoringIdx?: number): boolean => {
+      const target = scored[candIdx];
+      if (!target.isHotel) return false;
+      for (const existingIdx of pickedSet) {
+        if (existingIdx === ignoringIdx) continue;
+        if (scored[existingIdx].isHotel && isSameHotelCluster(scored[existingIdx].cand, target.cand)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     for (const entry of ranked) {
       if (pickedSet.size >= totalMaxStops) break;
       const nextHotels = hotelsPicked + (entry.item.isHotel ? 1 : 0);
       const stepTime = entry.item.durationMin + (pickedSet.size > 0 ? avgLegTransitMin : 0);
       if (
         nextHotels <= maxHotelsAllowed &&
+        !hasHotelClusterConflict(entry.idx) &&
         costUsed + entry.item.cost <= availBudget &&
         timeUsed + stepTime <= totalTimeCapacity
       ) {
@@ -1674,6 +1705,7 @@ export function solveTtdpCandidateSelection(params: {
             hotelsPicked - (scored[remIdx].isHotel ? 1 : 0) + (scored[addIdx].isHotel ? 1 : 0);
           if (
             nextHotels <= maxHotelsAllowed &&
+            !hasHotelClusterConflict(addIdx, remIdx) &&
             nextCost <= availBudget &&
             nextTime <= totalTimeCapacity
           ) {
@@ -1697,23 +1729,74 @@ export function solveTtdpCandidateSelection(params: {
   const chosenCandidates = chosenIndices.map((idx) => scored[idx].cand);
   const selectedIds = chosenCandidates.map((c) => c.id);
 
-  // Phân bổ các ứng viên được chọn vào các ngày và tối ưu thứ tự bằng TSPTW Exact DP
+  // Phân bổ các ứng viên được chọn vào các ngày: tối đa 1 khách sạn/ngày, tôn trọng cụm địa lý & quỹ thời gian trong ngày
   const byDay = new Map<number, CandidatePlaceItem[]>();
   for (const d of days) byDay.set(d.dayIndex, []);
 
-  for (const cand of chosenCandidates) {
-    const preferred =
-      days.find((d) => d.dayIndex === cand.suggestedDay)?.dayIndex ?? days[0]?.dayIndex ?? 1;
-    const bucket = byDay.get(preferred) || [];
-    if (bucket.length < maxStopsPerDay) {
-      bucket.push(cand);
-      byDay.set(preferred, bucket);
-    } else {
-      const leastBusyDay = [...byDay.entries()].sort((a, b) => a[1].length - b[1].length)[0];
-      if (leastBusyDay) {
-        leastBusyDay[1].push(cand);
+  const estimateBucketLoadMinutes = (bucket: CandidatePlaceItem[]): number => {
+    if (bucket.length === 0) return 0;
+    let total = 0;
+    let prevCoord: { lat: number; lng: number; name?: string; location?: string } | null = null;
+    for (let i = 0; i < bucket.length; i += 1) {
+      const item = bucket[i];
+      total += estimateCandidateDurationMinutes(item, planningMethod);
+      if (item.coordinates) {
+        if (prevCoord) {
+          total += Math.max(
+            effectiveBufferMinutes(rules),
+            edgeTravelMinutes(prevCoord, item.coordinates, rules, matrix),
+          );
+        }
+        prevCoord = { ...item.coordinates, name: item.name, location: item.location };
+      } else if (i > 0) {
+        total += effectiveBufferMinutes(rules);
       }
     }
+    return total;
+  };
+
+  const assignmentOrder = [...chosenCandidates].sort((a, b) => {
+    const prio = (c: CandidatePlaceItem) => (c.categoryGroup === 'hotel' ? 0 : c.onRoute ? 1 : 2);
+    return prio(a) - prio(b) || a.suggestedDay - b.suggestedDay;
+  });
+
+  for (const cand of assignmentOrder) {
+    const preferred =
+      days.find((d) => d.dayIndex === cand.suggestedDay)?.dayIndex ?? days[0]?.dayIndex ?? 1;
+    let bestDayIndex = preferred;
+    let bestPenalty = Infinity;
+
+    for (const d of days) {
+      const bucket = byDay.get(d.dayIndex) || [];
+      const hasHotelAlready =
+        cand.categoryGroup === 'hotel' && bucket.some((existing) => existing.categoryGroup === 'hotel');
+      const loadAfter = estimateBucketLoadMinutes([...bucket, cand]);
+      const maxMinJump =
+        cand.coordinates && bucket.some((x) => x.coordinates)
+          ? Math.max(
+              ...bucket
+                .filter((x) => x.coordinates)
+                .map((x) => edgeTravelMinutes(x.coordinates!, cand.coordinates!, rules, matrix)),
+            )
+          : 0;
+
+      const penalty =
+        (hasHotelAlready ? 1_000_000 : 0) +
+        (bucket.length >= maxStopsPerDay ? 100_000 : 0) +
+        (loadAfter > fullDaySpanMinutes ? 10_000 + (loadAfter - fullDaySpanMinutes) * 10 : 0) +
+        (maxMinJump > 120 ? 5_000 + maxMinJump : 0) +
+        (d.dayIndex !== preferred ? 200 : 0) +
+        bucket.length * 25;
+
+      if (penalty < bestPenalty) {
+        bestPenalty = penalty;
+        bestDayIndex = d.dayIndex;
+      }
+    }
+
+    const chosenBucket = byDay.get(bestDayIndex) || [];
+    chosenBucket.push(cand);
+    byDay.set(bestDayIndex, chosenBucket);
   }
 
   const dayValidations: Record<number, DayValidationReport> = {};

@@ -369,7 +369,7 @@ export function buildEditableAiPlan(
     const dayIndex = dayIdx + 1;
     const rawActs = Array.isArray(d.activities) ? d.activities : [];
 
-    const activities: EditableAiActivity[] = rawActs
+    const rawActivities: EditableAiActivity[] = rawActs
       .map((rawAct, actIdx): EditableAiActivity => {
         const act = (rawAct && typeof rawAct === 'object' ? rawAct : {}) as Record<string, unknown>;
         const title =
@@ -380,14 +380,15 @@ export function buildEditableAiPlan(
           typeof act.location === 'string' && act.location.trim()
             ? act.location.trim().slice(0, 200)
             : destination;
-        const timeStart =
-          typeof act.timeStart === 'string' && /^\d{1,2}:\d{2}$/.test(act.timeStart.trim())
-            ? act.timeStart.trim().padStart(5, '0')
-            : '08:00';
-        const timeEnd =
-          typeof act.timeEnd === 'string' && /^\d{1,2}:\d{2}$/.test(act.timeEnd.trim())
-            ? act.timeEnd.trim().padStart(5, '0')
-            : '09:30';
+        const parsedStart = parseClock(typeof act.timeStart === 'string' ? act.timeStart : undefined);
+        const startMin = Math.min(parsedStart !== null ? parsedStart : 8 * 60, 23 * 60 + 29);
+        const parsedEnd = parseClock(typeof act.timeEnd === 'string' ? act.timeEnd : undefined);
+        const endMin =
+          parsedEnd !== null && parsedEnd > startMin
+            ? parsedEnd
+            : Math.min(23 * 60 + 59, startMin + 90);
+        const timeStart = formatClock(startMin);
+        const timeEnd = formatClock(endMin);
         const coordinates = resolveActivityCoordinatesWithFallback(location, title, act.coordinates);
         const openHours = typeof act.openHours === 'string' && act.openHours.trim() ? act.openHours.trim().slice(0, 40) : undefined;
 
@@ -410,6 +411,20 @@ export function buildEditableAiPlan(
         };
       })
       .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+
+    let dayHasPrimaryHotel = false;
+    const activities: EditableAiActivity[] = rawActivities.map((act) => {
+      const isLodging =
+        (act.type === 'hotel' || act.type === 'checkin') &&
+        !/gửi hành lý|ky gui hanh ly|trả phòng|check-?out/i.test(`${act.title} ${act.details || ''}`);
+      if (isLodging) {
+        if (dayHasPrimaryHotel) {
+          return { ...act, selected: false };
+        }
+        dayHasPrimaryHotel = true;
+      }
+      return act;
+    });
 
     const calendarMeta = buildDayCalendarMetadata(
       startDateIso,
@@ -790,6 +805,54 @@ export function toggleCandidateOptionInPlan(
 
   if (matched) {
     const nextSelected = !matched.activity.selected;
+    const targetDay = plan.days.find((d) => d.dayIndex === targetDayIndex);
+    if (nextSelected && targetDay && matched.dayIndex !== targetDay.dayIndex) {
+      const selectedInTarget = targetDay.activities.filter((a) => a.selected);
+      const lastEndMin = selectedInTarget.reduce((maxMin, act) => {
+        const end = parseClock(act.timeEnd);
+        return end !== null && end > maxMin ? end : maxMin;
+      }, 8 * 60);
+      const actStart = parseClock(matched.activity.timeStart);
+      const actEnd = parseClock(matched.activity.timeEnd);
+      const duration =
+        actStart !== null && actEnd !== null && actEnd > actStart
+          ? Math.min(240, Math.max(30, actEnd - actStart))
+          : 90;
+      const startMin =
+        selectedInTarget.length === 0 && actStart !== null
+          ? Math.min(20 * 60, actStart)
+          : Math.min(20 * 60, lastEndMin + (selectedInTarget.length > 0 ? 20 : 0));
+      const endMin = Math.min(23 * 60 + 59, startMin + duration);
+      const movedActivity: EditableAiActivity = {
+        ...matched.activity,
+        timeStart: formatClock(startMin),
+        timeEnd: formatClock(endMin),
+        selected: true,
+        sourceCandidateId: candidate.id,
+      };
+      const nextDays = plan.days.map((day) => {
+        if (day.dayIndex === matched.dayIndex) {
+          return {
+            ...day,
+            activities: day.activities.filter((act) => act.id !== matched.activity.id),
+          };
+        }
+        if (day.dayIndex === targetDay.dayIndex) {
+          return {
+            ...day,
+            activities: [...day.activities, movedActivity].sort((a, b) =>
+              a.timeStart.localeCompare(b.timeStart),
+            ),
+          };
+        }
+        return day;
+      });
+      return {
+        plan: { ...plan, days: nextDays },
+        action: 'selected',
+      };
+    }
+
     const nextDays = plan.days.map((day) => {
       if (day.dayIndex !== matched.dayIndex) return day;
       return {

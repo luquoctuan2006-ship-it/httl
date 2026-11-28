@@ -10,9 +10,10 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, firebaseAuth, handleFirestoreError, OperationType } from '../firebase';
+import { db, firebaseAuth, OperationType, type FirestoreErrorInfo } from '../firebase';
 import type { TripData, TripMember } from '../types/travel';
 import { getMemberInitials, normalizeJoinCode } from '../utils/trip/tripJoinHelpers';
+import { getTripComparableJson } from '../utils/trip/tripRepository';
 
 export const TRIP_MEMBER_SYNC_COLLECTION = 'trip_member_sync';
 export const JOIN_SIGNALS_SUBCOLLECTION = 'join_signals';
@@ -59,6 +60,40 @@ export interface JoinSignalDoc {
 
 export function isValidFirestoreRuleId(value: unknown): value is string {
   return typeof value === 'string' && RULE_ID_REGEX.test(value);
+}
+
+export function isPermissionDeniedError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'permission-denied') return true;
+  const msg = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
+  return msg.includes('permission-denied') || msg.includes('missing or insufficient permissions') || msg.includes('permission');
+}
+
+export function logFirestoreSyncWarning(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): FirestoreErrorInfo {
+  const currentUser = firebaseAuth?.currentUser;
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: currentUser?.uid,
+      email: currentUser?.email,
+      emailVerified: currentUser?.emailVerified,
+      isAnonymous: currentUser?.isAnonymous,
+      tenantId: currentUser?.tenantId,
+      providerInfo:
+        currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.warn('Firestore Sync Warning:', JSON.stringify(errInfo));
+  return errInfo;
 }
 
 function getAwaitingSyncStorageKey(tripId: string, uid: string): string {
@@ -238,7 +273,8 @@ export async function publishTripMemberSyncDoc(
       await setDoc(docRef, payload);
       return true;
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, path);
+      logFirestoreSyncWarning(error, OperationType.WRITE, path);
+      return false;
     }
   }
 
@@ -251,7 +287,8 @@ export async function publishTripMemberSyncDoc(
     await updateDoc(docRef, participantFields);
     return true;
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    logFirestoreSyncWarning(error, OperationType.UPDATE, path);
+    return false;
   }
 }
 
@@ -312,7 +349,7 @@ export function subscribeTripMemberSyncDoc(
         onPermissionOrSyncError(error);
         return;
       }
-      handleFirestoreError(error, OperationType.GET, path);
+      logFirestoreSyncWarning(error, OperationType.GET, path);
     },
   );
 }
@@ -348,7 +385,7 @@ export function subscribeOwnerJoinSignals(
         onError(error);
         return;
       }
-      handleFirestoreError(error, OperationType.LIST, path);
+      logFirestoreSyncWarning(error, OperationType.LIST, path);
     },
   );
 }
@@ -357,6 +394,7 @@ export function subscribeMyJoinSignalDoc(
   tripId: string,
   myUid: string,
   onExistsChange: (exists: boolean) => void,
+  onError?: (error: unknown) => void,
 ): Unsubscribe {
   if (!db || !isValidFirestoreRuleId(tripId) || !isValidFirestoreRuleId(myUid)) {
     return () => {};
@@ -369,7 +407,11 @@ export function subscribeMyJoinSignalDoc(
       onExistsChange(snapshot.exists());
     },
     (error) => {
-      handleFirestoreError(error, OperationType.GET, path);
+      if (onError) {
+        onError(error);
+        return;
+      }
+      logFirestoreSyncWarning(error, OperationType.GET, path);
     },
   );
 }
@@ -380,7 +422,7 @@ export async function ackJoinSignal(tripId: string, signalUid: string): Promise<
   try {
     await deleteDoc(doc(db, TRIP_MEMBER_SYNC_COLLECTION, tripId, JOIN_SIGNALS_SUBCOLLECTION, signalUid));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    logFirestoreSyncWarning(error, OperationType.DELETE, path);
   }
 }
 
@@ -423,4 +465,42 @@ export function mergeMemberSyncIntoTrip(
       ? { joinCodeExpiresAt: syncDoc.joinCodeExpiresAt }
       : {}),
   };
+}
+
+export function resolveServerSnapshotForLocalTrip(
+  currentLocal: TripData,
+  fresh: TripData,
+  lastSavedContentJson?: string,
+): { nextTrip: TripData; shouldMarkClean: boolean } {
+  const isCleanLocal =
+    !lastSavedContentJson ||
+    getTripComparableJson(currentLocal) === lastSavedContentJson;
+
+  if (isCleanLocal) {
+    return { nextTrip: fresh, shouldMarkClean: true };
+  }
+
+  const nextTrip: TripData = {
+    ...currentLocal,
+    members: fresh.members,
+    membersTotal: fresh.membersTotal,
+    membersOnline: fresh.membersOnline,
+    membersStatus: fresh.membersStatus,
+    ...(fresh.joinCode !== undefined ? { joinCode: fresh.joinCode } : {}),
+    ...(fresh.joinCodeEnabled !== undefined ? { joinCodeEnabled: fresh.joinCodeEnabled } : {}),
+    ...(fresh.joinCodeExpiresAt !== undefined ? { joinCodeExpiresAt: fresh.joinCodeExpiresAt } : {}),
+    telematics: {
+      ...currentLocal.telematics,
+      passengerCount: fresh.telematics?.passengerCount ?? currentLocal.telematics?.passengerCount,
+    },
+    ...(typeof fresh.version === 'number' ? { version: fresh.version } : {}),
+  };
+
+  if (Array.isArray(fresh.participantUids)) {
+    nextTrip.participantUids = fresh.participantUids;
+  } else {
+    delete nextTrip.participantUids;
+  }
+
+  return { nextTrip, shouldMarkClean: false };
 }

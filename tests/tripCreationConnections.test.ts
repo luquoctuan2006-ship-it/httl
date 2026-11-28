@@ -228,6 +228,27 @@ test('AI budget breakdown and operational suggestions map into Budget allocation
 test('buildTripDatesLabel and computeEstimatedRouteKm calculate consistent ranges and distances', () => {
   assert.equal(buildTripDatesLabel('2026-11-16', 1), '16/11/2026');
   assert.equal(buildTripDatesLabel('2026-11-16', 3), '16/11/2026 - 18/11/2026');
+  assert.equal(buildTripDatesLabel('', 3), '3 ngày (chưa chọn ngày)');
+
+  const clearedDays = syncDaysWithStartDate(
+    [
+      {
+        dayIndex: 1,
+        dayName: 'T2',
+        dateNum: 16,
+        dateLabel: 'T2 16',
+        fullDate: 'T2, 16/11/2026 • Khởi hành',
+        confirmedCount: 0,
+        pendingCount: 0,
+        dispatcherNote: '',
+        activities: [],
+      },
+    ],
+    '',
+  );
+  assert.equal(clearedDays[0].dayName, 'N1');
+  assert.equal(clearedDays[0].dateLabel, 'Ngày 1');
+  assert.equal(clearedDays[0].fullDate, 'Ngày 1: Khởi hành');
 
   const waypoints = buildDynamicWaypoints('Đà Nẵng', 'Huế', ['Hội An']);
   const km = computeEstimatedRouteKm(waypoints, 225);

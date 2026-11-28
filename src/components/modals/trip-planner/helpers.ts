@@ -7,6 +7,8 @@ import type {
   Waypoint,
 } from '../../../types/travel';
 import { estimateRoadDistanceKm } from '../../../utils/route/routeProgress';
+import { formatClock, parseClock } from '../../../utils/schedule/scheduleValidator';
+import { buildCalendarDayMeta } from '../../../utils/route/tripRouteSync';
 import { getMemberInitials } from '../../../utils/trip/tripJoinHelpers';
 import { formatTripDatesRange } from '../../../utils/trip/tripSyncHelpers';
 import { isLegacyHashedCoordinate, lookupCoordinates } from '../../../utils/route/vietnamGeo';
@@ -24,8 +26,6 @@ const VALID_ACTIVITY_TYPES: Activity['type'][] = [
   'checkin',
   'briefing',
 ];
-
-const VN_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 
 export function parseGroupSize(groupType: string): number {
   const match =
@@ -112,13 +112,17 @@ function computeEndDateIso(startDateIso: string, totalDays: number): string {
 }
 
 export function buildTripDatesLabel(startDateIso: string, totalDays: number): string {
+  const safeDays = Math.max(1, totalDays);
   const cleanStart = String(startDateIso || '').trim();
   if (/^\d{4}-\d{2}-\d{2}$/.test(cleanStart)) {
-    const endIso = computeEndDateIso(cleanStart, Math.max(1, totalDays));
+    const endIso = computeEndDateIso(cleanStart, safeDays);
     const formatted = formatTripDatesRange(cleanStart, endIso);
     if (formatted) return formatted;
   }
-  return `${formatDateDisplay(cleanStart)} (${Math.max(1, totalDays)} ngày)`.trim();
+  if (!cleanStart) {
+    return `${safeDays} ngày (chưa chọn ngày)`;
+  }
+  return `${formatDateDisplay(cleanStart)} (${safeDays} ngày)`.trim();
 }
 
 export function buildDayCalendarMetadata(
@@ -126,37 +130,7 @@ export function buildDayCalendarMetadata(
   dayIndex: number,
   rawTheme?: string,
 ): Pick<DaySchedule, 'dayName' | 'dateNum' | 'dateLabel' | 'fullDate'> {
-  const cleanTheme = String(rawTheme || '')
-    .replace(/^(?:CN|T[2-7]),\s*\d{1,2}\/\d{1,2}\/\d{4}\s*(?:•|:|-)?\s*/i, '')
-    .replace(/^Ngày\s*\d+\s*[:•–-]?\s*/i, '')
-    .trim();
-
-  const match = String(startDateIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!match) {
-    return {
-      dayName: `N${dayIndex}`,
-      dateNum: dayIndex,
-      dateLabel: `Ngày ${dayIndex}`,
-      fullDate: cleanTheme ? `Ngày ${dayIndex}: ${cleanTheme}` : `Ngày ${dayIndex}: Lịch trình chi tiết`,
-    };
-  }
-
-  const dt = new Date(
-    Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + Math.max(0, dayIndex - 1)),
-  );
-  const dayName = VN_WEEKDAYS[dt.getUTCDay()];
-  const dateNum = dt.getUTCDate();
-  const dd = String(dateNum).padStart(2, '0');
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const yyyy = dt.getUTCFullYear();
-  const calendarText = `${dayName}, ${dd}/${mm}/${yyyy}`;
-
-  return {
-    dayName,
-    dateNum,
-    dateLabel: `${dayName} ${dateNum}`,
-    fullDate: cleanTheme ? `${calendarText} • ${cleanTheme}` : calendarText,
-  };
+  return buildCalendarDayMeta(startDateIso, dayIndex, rawTheme);
 }
 
 export function computeEstimatedRouteKm(
@@ -385,14 +359,15 @@ export function normalizeAiGeneratedDays(
           typeof act.location === 'string' && act.location.trim()
             ? act.location.trim().slice(0, 200)
             : 'Điểm tham quan';
-        const timeStart =
-          typeof act.timeStart === 'string' && /^\d{1,2}:\d{2}$/.test(act.timeStart.trim())
-            ? act.timeStart.trim().padStart(5, '0')
-            : '08:00';
-        const timeEnd =
-          typeof act.timeEnd === 'string' && /^\d{1,2}:\d{2}$/.test(act.timeEnd.trim())
-            ? act.timeEnd.trim().padStart(5, '0')
-            : '09:30';
+        const parsedStart = parseClock(typeof act.timeStart === 'string' ? act.timeStart : undefined);
+        const startMin = Math.min(parsedStart !== null ? parsedStart : 8 * 60, 23 * 60 + 29);
+        const parsedEnd = parseClock(typeof act.timeEnd === 'string' ? act.timeEnd : undefined);
+        const endMin =
+          parsedEnd !== null && parsedEnd > startMin
+            ? parsedEnd
+            : Math.min(23 * 60 + 59, startMin + 90);
+        const timeStart = formatClock(startMin);
+        const timeEnd = formatClock(endMin);
         const coordinates = resolveActivityCoordinatesWithFallback(location, title, act.coordinates);
 
         return {

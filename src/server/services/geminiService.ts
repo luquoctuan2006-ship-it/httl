@@ -354,6 +354,11 @@ Phong cách: ${travelStyle}
 Đối tượng: ${groupType}
 Yêu cầu riêng: ${preferences}
 Lộ trình bắt đầu từ "${startLocation}", đi qua các điểm ưu tiên (nếu có) tới "${destination}".
+RÀNG BUỘC BẮT BUỘC VỀ ĐỊA LÝ & KHẢ THI:
+- Toàn bộ quán ăn, khách sạn và điểm tham quan tại điểm đến PHẢI thực tế nằm tại "${destination}" (hoặc đúng các điểm dừng đã nêu ở trên); KHÔNG tự ý bịa điểm ở tỉnh xa không liên quan (ví dụ không đưa quán ăn ở Ninh Bình/Thanh Hóa vào cùng ngày với Châu Đốc nếu không thuộc tuyến chọn). Nếu "${startLocation}" cách "${destination}" quá xa (> 300 km), Ngày 1 đi thẳng tới "${destination}" rồi mới ăn uống/nhận phòng tại "${destination}".
+- Trong mảng "days", MỖI NGÀY chỉ đưa tối đa 1 khách sạn / nhận phòng (type: "hotel" hoặc "checkin") từ 14:00 trở đi; các khách sạn thay thế khác chỉ đặt trong "candidatePlaces", KHÔNG đưa cả 2-3 khách sạn vào activities của cùng 1 ngày.
+- Mọi hoạt động trong ngày phải nằm trọn trong khung giờ 07:30–21:30, không chồng giờ, chừa tối thiểu 20 phút + thời gian di chuyển thực tế giữa 2 điểm; bữa trưa xếp khoảng 11:30–13:30.
+- Trong days[i].fullDate / summary chỉ ghi mô tả chủ đề ngắn gọn (VD: "Khám phá trung tâm & ẩm thực"), KHÔNG ghi ngày giả dạng YYYY-MM-DD.
 Trả về chính xác ${normalizedDays} ngày liên tiếp trong mảng "days"; mỗi ngày từ 2 đến 4 hoạt động chuẩn mực (tham quan, ăn uống, nhận phòng/lưu trú, di chuyển), không để days hoặc activities rỗng.
 Mọi số tiền (cost, total, used, breakdown, estimatedCost) PHẢI là số nguyên VNĐ thực tế cho cả đoàn (ví dụ 350000, 12000000), KHÔNG dùng đơn vị rút gọn kiểu "12 triệu"; budget.unit = "VND".
 Trong budget.assessment hãy đối chiếu và cảnh báo xem phương án đề xuất có vừa ngân sách ban đầu hay không: status chỉ nhận "sufficient" (vừa ngân sách), "tight" (sát ngân sách) hoặc "exceeded" (vượt ngân sách), kèm summary và advice ngắn gọn.
@@ -367,7 +372,7 @@ Chỉ nêu rủi ro có căn cứ trong potentialRisks (level: "error" | "warnin
 Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
 
       const sanitizedKey = {
-        promptVersion: 4,
+        promptVersion: 6,
         startLocation,
         destination,
         days: normalizedDays,
@@ -395,7 +400,91 @@ Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destina
       ) {
         throw new Error('Gemini trả về lịch trình thiếu ngày hoặc hoạt động. Vui lòng tạo lại.');
       }
-      return parsedPlan;
+
+      const parseClockMinutes = (rawClock: unknown): number | null => {
+        if (typeof rawClock !== 'string') return null;
+        const m = rawClock.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (!m) return null;
+        const hh = Number(m[1]);
+        const mm = Number(m[2]);
+        if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+        return hh * 60 + mm;
+      };
+      const fmtClock = (mins: number) =>
+        `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+      const extraCandidatePlaces: Record<string, unknown>[] = Array.isArray(parsedPlan?.candidatePlaces)
+        ? parsedPlan.candidatePlaces.filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+        : [];
+
+      const sanitizedDays = generatedDays.map((rawDay, idx) => {
+        const dayObj = { ...(rawDay as Record<string, unknown>) };
+        const cleanThemeText = (val: unknown) =>
+          typeof val === 'string'
+            ? val
+                .replace(/\b\d{4}-\d{2}-\d{2}\b\s*(?:•|:|-|–)?\s*/g, '')
+                .replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b\s*(?:•|:|-|–)?\s*/g, '')
+                .replace(/^[•:–-\s]+|[•:–-\s]+$/g, '')
+                .trim()
+            : '';
+        if (typeof dayObj.fullDate === 'string') {
+          dayObj.fullDate = cleanThemeText(dayObj.fullDate);
+        }
+        if (typeof dayObj.summary === 'string') {
+          dayObj.summary = cleanThemeText(dayObj.summary);
+        }
+
+        let hasLodgingToday = false;
+        const rawActivities = Array.isArray(dayObj.activities) ? dayObj.activities : [];
+        const keptActivities: Record<string, unknown>[] = [];
+        for (const rawAct of rawActivities) {
+          if (!rawAct || typeof rawAct !== 'object') continue;
+          const act = { ...(rawAct as Record<string, unknown>) };
+          const sMinRaw = parseClockMinutes(act.timeStart);
+          const sMin = Math.min(sMinRaw !== null ? sMinRaw : 8 * 60, 23 * 60 + 29);
+          const eMinRaw = parseClockMinutes(act.timeEnd);
+          const eMin = eMinRaw !== null && eMinRaw > sMin ? eMinRaw : Math.min(23 * 60 + 59, sMin + 90);
+          act.timeStart = fmtClock(sMin);
+          act.timeEnd = fmtClock(eMin);
+
+          const typeStr = typeof act.type === 'string' ? act.type : '';
+          const titleDetails = `${typeof act.title === 'string' ? act.title : ''} ${typeof act.details === 'string' ? act.details : ''}`;
+          const isLodging =
+            (typeStr === 'hotel' || typeStr === 'checkin') &&
+            !/gửi hành lý|ky gui hanh ly|trả phòng|check-?out/i.test(titleDetails);
+          if (isLodging && hasLodgingToday && keptActivities.length >= 1) {
+            // Giữ tối đa 1 khách sạn trong ngày, chuyển lựa chọn phụ sang candidatePlaces
+            const title = typeof act.title === 'string' ? act.title.trim() : '';
+            if (title && !extraCandidatePlaces.some((c) => typeof c.name === 'string' && c.name.trim().toLowerCase() === title.toLowerCase())) {
+              extraCandidatePlaces.push({
+                id: `cand-lodging-${idx + 1}-${extraCandidatePlaces.length + 1}`,
+                name: title,
+                category: 'hotel',
+                location: typeof act.location === 'string' && act.location.trim() ? act.location.trim() : destination,
+                estimatedCost: Number(act.cost) || 0,
+                openHours: typeof act.openHours === 'string' && act.openHours.trim() ? act.openHours.trim() : '14:00 - 22:00',
+                suggestedDay: idx + 1,
+                description: typeof act.details === 'string' ? act.details : 'Lựa chọn lưu trú thay thế',
+                reason: 'Khách sạn gợi ý thêm để so sánh ngân sách',
+                onRoute: false,
+                ...(act.coordinates && typeof act.coordinates === 'object' ? { coordinates: act.coordinates } : {}),
+              });
+            }
+            continue;
+          }
+          if (isLodging) hasLodgingToday = true;
+          keptActivities.push(act);
+        }
+
+        dayObj.activities = keptActivities.length > 0 ? keptActivities : rawActivities.slice(0, 1);
+        return dayObj;
+      });
+
+      return {
+        ...parsedPlan,
+        days: sanitizedDays,
+        candidatePlaces: extraCandidatePlaces.slice(0, 18),
+      };
     }
 
     return runScheduleOptimization(payload as Parameters<typeof runOptimization>[0], userActor);

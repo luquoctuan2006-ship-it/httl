@@ -7,6 +7,7 @@ import {
   buildMemberDerivedUpdateFields,
   computeAuthoritativeTripDerivedFields,
 } from '../../utils/trip/tripRepository';
+import { deleteTripRelatedDocs } from '../services/tripStore';
 
 type AuthenticatedRequest = Request & { authUser?: DecodedIdToken };
 
@@ -16,6 +17,106 @@ interface AdminUserRouteDependencies {
   firebaseAuth: FirebaseAdminAuth | null;
   firestore: Firestore | null;
   recordAuditLog: (user: string, action: string) => Promise<void>;
+}
+
+// Dọn dẹp toàn bộ dữ liệu Firestore gắn với userId TRƯỚC khi xóa Firebase Auth để tránh dữ liệu mồ côi
+export async function cleanupUserFirestoreData(db: Firestore, userId: string): Promise<void> {
+  const CHUNK_SIZE = 400;
+  const deleteDocsInChunks = async (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => {
+    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+      const chunk = docs.slice(i, i + CHUNK_SIZE);
+      const batch = db.batch();
+      chunk.forEach((doc) => batch.delete(doc.ref));
+      await batch.commit();
+    }
+  };
+
+  const deleteByField = async (collectionName: string, fieldName: string) => {
+    const snap = await db.collection(collectionName).where(fieldName, '==', userId).get();
+    if (!snap.empty) {
+      await deleteDocsInChunks(snap.docs);
+    }
+  };
+
+  const ownedTripsSnap = await db.collection('trips').where('ownerId', '==', userId).get();
+  if (!ownedTripsSnap.empty) {
+    for (const tripDoc of ownedTripsSnap.docs) {
+      await deleteTripRelatedDocs(db, tripDoc.id);
+    }
+    await deleteDocsInChunks(ownedTripsSnap.docs);
+  }
+
+  await deleteByField('trip_receipts', 'ownerId');
+  await deleteByField('gemini_jobs', 'ownerUid');
+
+  // Gỡ user đã xóa khỏi danh sách participantUids, members, người thân đi cùng & kênh realtime ở các chuyến đã tham gia
+  const joinedSnap = await db.collection('trips').where('participantUids', 'array-contains', userId).get();
+  for (const tripDoc of joinedSnap.docs) {
+    await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(tripDoc.ref);
+      if (!fresh.exists) return;
+      const latest = normalizeTripData(fresh.data());
+      const nextParticipantUids = (latest.participantUids || []).filter((uid) => uid !== userId);
+      const nextMembers = (latest.members || []).filter(
+        (m) => m.uid !== userId && m.invitedByUid !== userId,
+      );
+      const authoritative = computeAuthoritativeTripDerivedFields({
+        ...latest,
+        participantUids: nextParticipantUids,
+        members: nextMembers,
+      });
+      tx.update(tripDoc.ref, {
+        participantUids: nextParticipantUids.length > 0 ? nextParticipantUids : FieldValue.delete(),
+        ...buildMemberDerivedUpdateFields(authoritative, (latest.version || 0) + 1),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+
+    const syncRef = db.collection('trip_member_sync').doc(tripDoc.id);
+    await db.runTransaction(async (tx) => {
+      const syncSnap = await tx.get(syncRef);
+      if (!syncSnap.exists) return;
+      const syncData = (syncSnap.data() || {}) as {
+        participantUids?: string[];
+        members?: Array<{ uid?: string; invitedByUid?: string; status?: string; attendanceStatus?: string }>;
+        version?: number;
+      };
+      const nextParticipantUids = (Array.isArray(syncData.participantUids) ? syncData.participantUids : []).filter(
+        (uid) => uid !== userId,
+      );
+      const nextMembers = (Array.isArray(syncData.members) ? syncData.members : []).filter(
+        (m) => m.uid !== userId && m.invitedByUid !== userId,
+      );
+      const presentCount = nextMembers.filter((m) => m.attendanceStatus === 'Có mặt').length;
+      const membersOnline = nextMembers.filter((m) => m.status === 'online').length;
+      const membersTotal = nextMembers.length;
+      const nextVersion = Math.min(1_000_000, Math.max(0, Number(syncData.version || 0) + 1));
+      tx.update(syncRef, {
+        participantUids: nextParticipantUids,
+        members: nextMembers,
+        membersTotal,
+        membersOnline,
+        membersStatus: membersTotal > 0 ? `${presentCount}/${membersTotal} đã điểm danh` : 'Chưa có thành viên',
+        version: nextVersion,
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    });
+
+    const maybeSubcollection = (syncRef as unknown as {
+      collection?: (name: string) => { doc: (id: string) => { delete: () => Promise<unknown> } };
+    }).collection;
+    if (typeof maybeSubcollection === 'function') {
+      await maybeSubcollection.call(syncRef, 'join_signals').doc(userId).delete().catch(() => {});
+    }
+  }
+
+  const metaBatch = db.batch();
+  metaBatch.delete(db.collection('users').doc(userId));
+  metaBatch.delete(db.collection('user_metadata').doc(userId));
+  metaBatch.delete(db.collection('admins').doc(userId));
+  metaBatch.delete(db.collection('gemini_job_slots').doc(`${userId}_0`));
+  metaBatch.delete(db.collection('gemini_job_slots').doc(`${userId}_1`));
+  await metaBatch.commit();
 }
 
 export function registerAdminUserRoutes(app: Express, dependencies: AdminUserRouteDependencies) {
@@ -130,6 +231,17 @@ export function registerAdminUserRoutes(app: Express, dependencies: AdminUserRou
         isLocked: !!userRecord.disabled,
         updatedAt: FieldValue.serverTimestamp(),
       }, { merge: true });
+
+      if (roleClaim === 'admin') {
+        await firestore.collection('admins').doc(userRecord.uid).set({
+          uid: userRecord.uid,
+          email: cleanEmail,
+          role: 'admin',
+          updatedAt: FieldValue.serverTimestamp(),
+        }, { merge: true });
+      } else {
+        await firestore.collection('admins').doc(userRecord.uid).delete();
+      }
   
       recordAuditLog(req.authUser?.email || 'Admin', `Thêm/Cập nhật tài khoản Auth: ${name} (${cleanEmail}) - Vai trò: ${targetRole}`);
   
@@ -240,6 +352,19 @@ export function registerAdminUserRoutes(app: Express, dependencies: AdminUserRou
       const userDocRef = firestore.collection('users').doc(userId);
       await userDocRef.set(docUpdates, { merge: true });
 
+      if (role && typeof role === 'string') {
+        if (role === 'Admin') {
+          await firestore.collection('admins').doc(userId).set({
+            uid: userId,
+            email: targetUser.email || '',
+            role: 'admin',
+            updatedAt: FieldValue.serverTimestamp(),
+          }, { merge: true });
+        } else {
+          await firestore.collection('admins').doc(userId).delete();
+        }
+      }
+
       const [updatedRecord, userDocSnap] = await Promise.all([
         firebaseAuth.getUser(userId),
         userDocRef.get(),
@@ -268,55 +393,6 @@ export function registerAdminUserRoutes(app: Express, dependencies: AdminUserRou
       return res.status(500).json({ success: false, error: errMsg });
     }
   });
-  
-  // Dọn dẹp toàn bộ dữ liệu Firestore gắn với userId TRƯỚC khi xóa Firebase Auth để tránh dữ liệu mồ côi
-  async function cleanupUserFirestoreData(db: Firestore, userId: string): Promise<void> {
-    const deleteByField = async (collectionName: string, fieldName: string) => {
-      const snap = await db.collection(collectionName).where(fieldName, '==', userId).get();
-      if (!snap.empty) {
-        const CHUNK_SIZE = 400;
-        for (let i = 0; i < snap.docs.length; i += CHUNK_SIZE) {
-          const chunk = snap.docs.slice(i, i + CHUNK_SIZE);
-          const batch = db.batch();
-          chunk.forEach((doc) => batch.delete(doc.ref));
-          await batch.commit();
-        }
-      }
-    };
-  
-    await deleteByField('trips', 'ownerId');
-    await deleteByField('trip_receipts', 'ownerId');
-    await deleteByField('gemini_jobs', 'ownerUid');
-
-    // Gỡ user đã xóa khỏi danh sách participantUids, members và người thân đi cùng ở các chuyến đã tham gia
-    const joinedSnap = await db.collection('trips').where('participantUids', 'array-contains', userId).get();
-    for (const tripDoc of joinedSnap.docs) {
-      await db.runTransaction(async (tx) => {
-        const fresh = await tx.get(tripDoc.ref);
-        if (!fresh.exists) return;
-        const latest = normalizeTripData(fresh.data());
-        const nextParticipantUids = (latest.participantUids || []).filter((uid) => uid !== userId);
-        const nextMembers = (latest.members || []).filter(
-          (m) => m.uid !== userId && m.invitedByUid !== userId,
-        );
-        const authoritative = computeAuthoritativeTripDerivedFields({
-          ...latest,
-          participantUids: nextParticipantUids,
-          members: nextMembers,
-        });
-        tx.update(tripDoc.ref, {
-          participantUids: nextParticipantUids.length > 0 ? nextParticipantUids : FieldValue.delete(),
-          ...buildMemberDerivedUpdateFields(authoritative, (latest.version || 0) + 1),
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      });
-    }
-
-    const metaBatch = db.batch();
-    metaBatch.delete(db.collection('users').doc(userId));
-    metaBatch.delete(db.collection('user_metadata').doc(userId));
-    await metaBatch.commit();
-  }
   
   // Người dùng tự xóa tài khoản và toàn bộ dữ liệu của chính mình (Self-service Account Deletion)
   app.delete('/api/account/me', requireAuth, async (req: AuthenticatedRequest, res) => {

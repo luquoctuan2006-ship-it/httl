@@ -51,6 +51,32 @@ const TRIP_SUMMARY_FIELDS = [
   'telematics.to',
 ];
 
+export async function deleteTripRelatedDocs(db: Firestore, tripId: string): Promise<void> {
+  const CHUNK = 400;
+  const deleteDocsInChunks = async (docs: QueryDocumentSnapshot[]) => {
+    for (let i = 0; i < docs.length; i += CHUNK) {
+      const batch = db.batch();
+      docs.slice(i, i + CHUNK).forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    }
+  };
+
+  const receiptSnap = await db.collection('trip_receipts').where('tripId', '==', tripId).get();
+  if (!receiptSnap.empty) {
+    await deleteDocsInChunks(receiptSnap.docs);
+  }
+
+  const syncDocRef = db.collection('trip_member_sync').doc(tripId);
+  const maybeSubcollection = (syncDocRef as unknown as { collection?: (name: string) => { get: () => Promise<{ empty: boolean; docs: QueryDocumentSnapshot[] }> } }).collection;
+  if (typeof maybeSubcollection === 'function') {
+    const signalSnap = await maybeSubcollection.call(syncDocRef, 'join_signals').get();
+    if (!signalSnap.empty) {
+      await deleteDocsInChunks(signalSnap.docs);
+    }
+  }
+  await syncDocRef.delete();
+}
+
 export function createTripStore(requireFirestore: () => Firestore) {
   async function getTripById(tripId: string): Promise<TripData | null> {
     const db = requireFirestore();
@@ -199,15 +225,7 @@ export function createTripStore(requireFirestore: () => Firestore) {
 
   async function deleteTripDoc(tripId: string): Promise<void> {
     const db = requireFirestore();
-    const receiptSnap = await db.collection('trip_receipts').where('tripId', '==', tripId).get();
-    if (!receiptSnap.empty) {
-      const CHUNK = 400;
-      for (let i = 0; i < receiptSnap.docs.length; i += CHUNK) {
-        const batch = db.batch();
-        receiptSnap.docs.slice(i, i + CHUNK).forEach((d) => batch.delete(d.ref));
-        await batch.commit();
-      }
-    }
+    await deleteTripRelatedDocs(db, tripId);
     await db.collection('trips').doc(tripId).delete();
   }
 

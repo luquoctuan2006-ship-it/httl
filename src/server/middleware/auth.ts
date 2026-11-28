@@ -19,6 +19,8 @@ export function createAuthMiddleware({
   syncSystemConfigIfStale,
   isMaintenanceMode,
 }: AuthMiddlewareOptions) {
+  const syncedAdminUids = new Set<string>();
+
   async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     const authorization = req.header('authorization');
     const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
@@ -41,6 +43,17 @@ export function createAuthMiddleware({
           success: false,
           error: 'Hệ thống đang trong chế độ bảo trì để nâng cấp định kỳ. Vui lòng quay lại sau ít phút.',
         });
+      }
+
+      if (role === 'admin' && !syncedAdminUids.has(decoded.uid)) {
+        syncedAdminUids.add(decoded.uid);
+        void firestore
+          .collection('admins')
+          .doc(decoded.uid)
+          .set({ uid: decoded.uid, email: decoded.email || '', role: 'admin' }, { merge: true })
+          .catch(() => {
+            syncedAdminUids.delete(decoded.uid);
+          });
       }
 
       req.authUser = {

@@ -62,20 +62,43 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
       });
     }
   
+    const trimmedDest = typeof destination === 'string' ? destination.trim().slice(0, 100) : '';
+    const trimmedStart = typeof origin === 'string' && origin.trim()
+      ? origin.trim().slice(0, 80)
+      : typeof startLocation === 'string' && startLocation.trim()
+        ? startLocation.trim().slice(0, 80)
+        : 'TP. Hồ Chí Minh';
+    const normalizedStops = Array.isArray(selectedStops)
+      ? selectedStops
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          .map((s) => s.trim().slice(0, 60))
+          .slice(0, 10)
+      : [];
     const cacheKey = createGeminiCacheKey('generate-itinerary', {
-      promptVersion: 4,
-      origin: origin || startLocation,
-      destination,
+      promptVersion: 6,
+      startLocation: trimmedStart,
+      destination: trimmedDest || 'Đà Lạt',
       days: normalizedDays,
-      budget,
-      budgetAmountVnd: Number(budgetAmountVnd) || 0,
-      planningMethod: planningMethod || 'balanced',
-      transportMode: transportMode || 'auto',
-      selectedStops: Array.isArray(selectedStops) ? selectedStops.slice(0, 10) : [],
-      travelStyle,
-      groupType,
-      preferences,
-      startLocation,
+      budget: typeof budget === 'string' ? budget.trim().slice(0, 60) : 'Tiêu chuẩn',
+      budgetAmountVnd: Number.isFinite(Number(budgetAmountVnd)) && Number(budgetAmountVnd) > 0
+        ? Math.round(Number(budgetAmountVnd))
+        : 0,
+      planningMethod: typeof planningMethod === 'string' && planningMethod.trim()
+        ? planningMethod.trim().slice(0, 50)
+        : 'balanced',
+      transportMode: typeof transportMode === 'string' && transportMode.trim()
+        ? transportMode.trim().slice(0, 50)
+        : 'auto',
+      selectedStops: normalizedStops,
+      travelStyle: typeof travelStyle === 'string' && travelStyle.trim()
+        ? travelStyle.trim().slice(0, 60)
+        : 'Khám phá văn hóa & ẩm thực',
+      groupType: typeof groupType === 'string' && groupType.trim()
+        ? groupType.trim().slice(0, 60)
+        : 'Nhóm du khách',
+      preferences: typeof preferences === 'string' && preferences.trim()
+        ? preferences.trim().slice(0, 180)
+        : 'Tránh nắng gắt buổi trưa',
     }, req.authUser?.uid);
     const cachedResult = getCachedGeminiResult(cacheKey);
   

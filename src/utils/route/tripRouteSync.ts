@@ -34,8 +34,14 @@ export function buildCalendarDayMeta(
   rawTheme?: string,
 ): Pick<DaySchedule, 'dayName' | 'dateNum' | 'dateLabel' | 'fullDate'> {
   const cleanTheme = String(rawTheme || '')
-    .replace(/^(?:CN|T[2-7]),\s*\d{1,2}\/\d{1,2}\/\d{4}\s*(?:•|:|-)?\s*/i, '')
+    .replace(
+      /^(?:CN|T[2-7]|Thứ\s*(?:Hai|Ba|Tư|Năm|Sáu|Bảy|Chủ\s*Nhật)),?\s*\d{1,2}\/\d{1,2}(?:\/\d{4})?\s*(?:•|:|-|–)?\s*/i,
+      '',
+    )
     .replace(/^Ngày\s*\d+\s*[:•–-]?\s*/i, '')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b\s*(?:•|:|-|–)?\s*/g, '')
+    .replace(/\b\d{1,2}\/\d{1,2}\/\d{4}\b\s*(?:•|:|-|–)?\s*/g, '')
+    .replace(/^[•:–-\s]+|[•:–-\s]+$/g, '')
     .trim();
 
   const match = String(startDateIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -69,13 +75,12 @@ export function buildCalendarDayMeta(
 /**
  * Cập nhật lại dayName, dateNum, dateLabel, fullDate cho toàn bộ danh sách ngày khi người dùng đổi ngày khởi hành hoặc xóa ngày.
  */
-export function syncDaysWithStartDate(
-  days: readonly DaySchedule[],
+export function syncDaysWithStartDate<
+  T extends Pick<DaySchedule, 'dayIndex' | 'dayName' | 'dateNum' | 'dateLabel' | 'fullDate'>,
+>(
+  days: readonly T[],
   startDateIso: string,
-): DaySchedule[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(startDateIso || '').trim())) {
-    return [...days];
-  }
+): T[] {
   return days.map((day, index) => {
     const dayIndex = day.dayIndex || index + 1;
     const meta = buildCalendarDayMeta(startDateIso, dayIndex, day.fullDate);
