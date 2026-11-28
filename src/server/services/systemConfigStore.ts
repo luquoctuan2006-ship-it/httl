@@ -71,7 +71,7 @@ export function createSystemConfigStore(
     if (typeof data.temperature === 'number' && Number.isFinite(data.temperature) && data.temperature >= 0 && data.temperature <= 1) {
       dynamicGeminiTemperature = data.temperature;
     }
-    if (typeof data.maxTokens === 'number' && Number.isInteger(data.maxTokens) && data.maxTokens >= 256 && data.maxTokens <= 16384) {
+    if (typeof data.maxTokens === 'number' && Number.isInteger(data.maxTokens) && data.maxTokens >= 256 && data.maxTokens <= 65536) {
       dynamicGeminiMaxTokens = data.maxTokens;
     }
     if (typeof data.systemPrompt === 'string' && data.systemPrompt.trim().length > 0) {

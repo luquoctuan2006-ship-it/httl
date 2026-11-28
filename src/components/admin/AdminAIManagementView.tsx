@@ -314,10 +314,18 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
                 <label className="text-zinc-700 font-semibold block mb-1">Max Output Tokens</label>
                 <input
                   type="number"
+                  min={256}
+                  max={65536}
+                  step={512}
                   value={maxTokens}
                   onChange={(e) => setMaxTokens(e.target.value)}
                   className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl px-3 text-zinc-900 font-mono tabular-nums focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
                 />
+                <span className={`text-[10px] block mt-1 ${Number(maxTokens) < 16000 ? 'text-amber-700 font-semibold' : 'text-zinc-500'}`}>
+                  {Number(maxTokens) < 16000
+                    ? 'Nên đặt từ 16.000 trở lên (gồm cả token suy luận) để tránh cắt lịch trình.'
+                    : 'Bao gồm token suy luận và JSON trả về (tối đa 65.536).'}
+                </span>
               </div>
             </div>
 

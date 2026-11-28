@@ -102,10 +102,10 @@ export function registerAdminConfigRoutes(app: Express, dependencies: AdminConfi
   
     if (maxTokens !== undefined) {
       const parsedTokens = parseInt(String(maxTokens), 10);
-      if (isNaN(parsedTokens) || !Number.isInteger(parsedTokens) || parsedTokens < 256 || parsedTokens > 16384) {
+      if (isNaN(parsedTokens) || !Number.isInteger(parsedTokens) || parsedTokens < 256 || parsedTokens > 65536) {
         return res.status(400).json({
           success: false,
-          error: 'Max Tokens phải là số nguyên trong khoảng 256 đến 16,384.',
+          error: 'Max Tokens phải là số nguyên trong khoảng 256 đến 65,536.',
         });
       }
       newMaxTokens = parsedTokens;

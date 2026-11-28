@@ -47,6 +47,7 @@ interface GeminiServiceOptions {
 interface GenerateWithGeminiOptions {
   responseSchema?: Schema;
   thinkingLevel?: ThinkingLevel;
+  minOutputTokens?: number;
 }
 
 const GEMINI_JOB_TTL_MS = 15 * 60 * 1000;
@@ -373,6 +374,8 @@ export function createGeminiService({
     );
     const startTime = Date.now();
 
+    let hitMaxTokensOnPreviousAttempt = false;
+
     for (let index = 0; index < models.length; index += 1) {
       const modelId = models[index];
       try {
@@ -390,6 +393,11 @@ export function createGeminiService({
                 ? { thinkingBudget: 0 }
                 : undefined;
 
+        const baseMaxTokens = Math.max(dynamicGeminiMaxTokens, options?.minOutputTokens ?? 0);
+        const effectiveMaxTokens = hitMaxTokensOnPreviousAttempt
+          ? Math.min(65536, Math.max(baseMaxTokens * 2, 32768))
+          : baseMaxTokens;
+
         const result = await ai.models.generateContent({
           model: modelId,
           contents: prompt,
@@ -397,7 +405,7 @@ export function createGeminiService({
             responseMimeType: 'application/json',
             ...(options?.responseSchema ? { responseSchema: options.responseSchema } : {}),
             systemInstruction: dynamicGeminiSystemPrompt,
-            maxOutputTokens: dynamicGeminiMaxTokens,
+            maxOutputTokens: effectiveMaxTokens,
             ...(!isGemini4 ? { temperature: dynamicGeminiTemperature } : {}),
             ...(thinkingConfig ? { thinkingConfig } : {}),
           },
@@ -406,6 +414,7 @@ export function createGeminiService({
         const finishReason = result.candidates?.[0]?.finishReason;
         const text = typeof result.text === 'string' ? result.text : '';
         if (finishReason === 'MAX_TOKENS') {
+          hitMaxTokensOnPreviousAttempt = true;
           const truncatedErr = new Error(
             'Phản hồi AI bị cắt do vượt giới hạn token. Hãy tăng Max Output Tokens hoặc giảm số ngày.',
           ) as Error & { retryable?: boolean; status?: number };
@@ -551,9 +560,15 @@ export function createGeminiService({
         const scopedKey = dedupeKey ? `${configFingerprint}:${dedupeKey}` : null;
         const response = scopedKey
           ? await getOrCreateGeminiRequest(scopedKey, () =>
-              generateWithGemini(prompt, userActor, { responseSchema: OPTIMIZE_RESPONSE_SCHEMA }),
+              generateWithGemini(prompt, userActor, {
+                responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
+                minOutputTokens: 8192,
+              }),
             )
-          : await generateWithGemini(prompt, userActor, { responseSchema: OPTIMIZE_RESPONSE_SCHEMA });
+          : await generateWithGemini(prompt, userActor, {
+              responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
+              minOutputTokens: 8192,
+            });
         return parseGeminiJson(extractJsonText(response));
       },
       fallback: (p) => buildRuleBasedScheduleOptimization(p),
@@ -641,12 +656,13 @@ Trong budget.assessment hãy đối chiếu và cảnh báo xem phương án đ�
 - 3–4 lựa chọn Quán ăn / Nhà hàng đặc sản (category: "meal") từ bình dân đến nhà hàng cao cấp (VD: quán địa phương, nhà hàng đặc sản) kèm món nổi bật trong description.
 - 4–6 lựa chọn Điểm tham quan / Vui chơi / Trải nghiệm (category: "sightseeing") gồm cả điểm nằm dọc tuyến đi (onRoute: true) và tại "${destination}" (onRoute: false), cả miễn phí và có vé.
 Các địa điểm đã có trong "days" nên dùng cùng tên/địa điểm với các option chính trong "candidatePlaces", đồng thời "candidatePlaces" cần có thêm các option thay thế (rẻ hơn hoặc cao cấp hơn) để người dùng cân đối ngân sách ban đầu.
-Mỗi hoạt động trong days cần có: id, timeStart (HH:mm), timeEnd (HH:mm), title, location, status ("Đã xác nhận"), type ("transport" | "meal" | "sightseeing" | "hotel" | "checkin" | "briefing"), openHours (VD "07:30 - 17:30"), details (tối đa 18 từ), cost (số nguyên VND), coordinates {lat, lng}. Tọa độ phải là số thập phân WGS84 thực tế tại Việt Nam.
+- Các trường mô tả (details, description, reason, summary, advice) viết thật súc tích dưới 15 từ, tuyệt đối không lặp chữ.
+Mỗi hoạt động trong days cần có: id, timeStart (HH:mm), timeEnd (HH:mm), title, location, status ("Đã xác nhận"), type ("transport" | "meal" | "sightseeing" | "hotel" | "checkin" | "briefing"), openHours (VD "07:30 - 17:30"), details (tối đa 15 từ), cost (số nguyên VND), coordinates {lat, lng}. Tọa độ phải là số thập phân WGS84 thực tế tại Việt Nam.
 Chỉ nêu rủi ro có căn cứ trong potentialRisks (level: "error" | "warning" | "info").
 Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
 
       const sanitizedKey = {
-        promptVersion: 6,
+        promptVersion: 7,
         configFingerprint: getAiConfigFingerprint(),
         startLocation,
         destination,
@@ -661,7 +677,10 @@ Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destina
         preferences,
       };
       const response = await getOrCreateGeminiRequest(`generate-itinerary:${JSON.stringify(sanitizedKey)}`, () =>
-        generateWithGemini(prompt, userActor, { responseSchema: ITINERARY_RESPONSE_SCHEMA }),
+        generateWithGemini(prompt, userActor, {
+          responseSchema: ITINERARY_RESPONSE_SCHEMA,
+          minOutputTokens: 16384,
+        }),
       );
       const parsed = parseGeminiJson(extractJsonText(response));
       const parsedPlan = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
