@@ -19,7 +19,7 @@ import {
   ExternalLink,
   Clock,
 } from 'lucide-react';
-import { TripData, TripMember } from '../../types/travel';
+import { TripMember } from '../../types/travel';
 import {
   buildGuestInviteUrl,
   DEFAULT_JOIN_CODE_TTL_MINUTES,
@@ -33,11 +33,9 @@ import {
 } from '../../utils/trip/tripJoinHelpers';
 import { Modal, ModalFooter } from '../common/Modal';
 import { Field, SelectInput, TextInput } from '../common/Field';
-import { MemberOptimizationPanel } from './members/MemberOptimizationPanel';
 
 interface MembersViewProps {
   tripId?: string;
-  trip?: TripData;
   members: TripMember[];
   onToggleStatus: (id: string, nextStatus?: TripMember['attendanceStatus']) => Promise<void>;
   onUpdateMembers?: (updatedMembers: TripMember[]) => Promise<void>;
@@ -62,7 +60,6 @@ interface MembersViewProps {
 
 export const MembersView: React.FC<MembersViewProps> = ({
   tripId,
-  trip,
   members,
   onToggleStatus,
   onUpdateMembers,
@@ -941,15 +938,6 @@ export const MembersView: React.FC<MembersViewProps> = ({
             );
           })}
         </div>
-      )}
-
-      {members.length > 0 && (
-        <MemberOptimizationPanel
-          trip={trip}
-          members={members}
-          invoices={isTripOwner ? trip?.invoices : undefined}
-          vehicleLabel={trip?.vehicle || trip?.telematics?.vehicleType}
-        />
       )}
 
       {/* Modal: Đăng ký người thân không có tài khoản */}

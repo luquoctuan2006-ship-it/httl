@@ -461,7 +461,6 @@ export function UserDashboard({
                       <MembersView
                         key={trip.id}
                         tripId={trip.id}
-                        trip={trip}
                         members={trip.members}
                         onToggleStatus={handleToggleMemberAttendance}
                         onUpdateMembers={isTripOwner ? handleUpdateMembers : undefined}

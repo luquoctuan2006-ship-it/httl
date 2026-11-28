@@ -414,3 +414,30 @@ test('Members #1-#7: orphan guest cascade cleanup, passengerCount excludes staff
     assert.deepEqual(res.trip.participantUids ?? [], []);
   }
 });
+
+test('normalizeTripData preserves paidByMemberId and splitBetweenMemberIds on invoices', () => {
+  const normalized = normalizeTripData({
+    id: 'trip-norm-split',
+    code: 'NS-1',
+    title: 'Test split',
+    status: 'Đang vận hành',
+    dates: '10/11/2026 - 12/11/2026',
+    originFull: 'Đà Nẵng',
+    destinationFull: 'Huế',
+    days: [{ dayIndex: 1, dateLabel: '10/11', dayName: 'T3', dateNum: 10, fullDate: '10/11/2026', confirmedCount: 0, pendingCount: 0, activities: [] }],
+    invoices: [
+      {
+        id: 'inv-split',
+        title: 'Chi chung',
+        category: 'meal',
+        amount: 600_000,
+        date: '2026-11-10',
+        paidByMemberId: 'm2',
+        splitBetweenMemberIds: ['m1', 'm2', 'm3'],
+      },
+    ],
+  });
+
+  assert.equal(normalized.invoices?.[0]?.paidByMemberId, 'm2');
+  assert.deepEqual(normalized.invoices?.[0]?.splitBetweenMemberIds, ['m1', 'm2', 'm3']);
+});

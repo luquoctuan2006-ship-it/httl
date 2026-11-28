@@ -392,7 +392,6 @@ export function AdminDashboard({
                     <MembersView
                       key={trip.id}
                       tripId={trip.id}
-                      trip={trip}
                       members={trip.members}
                       onToggleStatus={handleToggleMemberAttendance}
                       onUpdateMembers={handleUpdateMembers}
