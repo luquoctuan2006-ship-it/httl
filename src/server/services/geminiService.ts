@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
 import { ActiveGeminiJobLimitError } from '../errors/activeGeminiJobLimitError';
@@ -45,191 +45,12 @@ interface GeminiServiceOptions {
 }
 
 interface GenerateWithGeminiOptions {
-  responseSchema?: Schema;
   thinkingLevel?: ThinkingLevel;
-  minOutputTokens?: number;
+  omitMaxOutputTokens?: boolean;
 }
 
 const GEMINI_JOB_TTL_MS = 15 * 60 * 1000;
 const MAX_GEMINI_CACHE_ENTRIES = 200;
-
-const ITINERARY_RESPONSE_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  required: ['title', 'routeSummary', 'budget', 'candidatePlaces', 'days'],
-  properties: {
-    tripCode: { type: Type.STRING },
-    title: { type: Type.STRING },
-    routeSummary: {
-      type: Type.OBJECT,
-      required: ['origin', 'destination', 'totalKm'],
-      properties: {
-        origin: { type: Type.STRING },
-        destination: { type: Type.STRING },
-        totalKm: { type: Type.NUMBER },
-        vehicle: { type: Type.STRING },
-        destinationsCount: { type: Type.INTEGER },
-      },
-    },
-    budget: {
-      type: Type.OBJECT,
-      required: ['total', 'used', 'unit', 'breakdown', 'assessment'],
-      properties: {
-        total: { type: Type.INTEGER },
-        used: { type: Type.INTEGER },
-        unit: { type: Type.STRING },
-        breakdown: {
-          type: Type.OBJECT,
-          properties: {
-            transport: { type: Type.INTEGER },
-            hotel: { type: Type.INTEGER },
-            meal: { type: Type.INTEGER },
-            sightseeing: { type: Type.INTEGER },
-            contingency: { type: Type.INTEGER },
-          },
-        },
-        assessment: {
-          type: Type.OBJECT,
-          properties: {
-            status: { type: Type.STRING },
-            summary: { type: Type.STRING },
-            advice: { type: Type.STRING },
-          },
-        },
-      },
-    },
-    candidatePlaces: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        required: ['id', 'name', 'category', 'location', 'estimatedCost'],
-        properties: {
-          id: { type: Type.STRING },
-          name: { type: Type.STRING },
-          category: { type: Type.STRING },
-          priceTier: { type: Type.STRING },
-          location: { type: Type.STRING },
-          estimatedCost: { type: Type.INTEGER },
-          openHours: { type: Type.STRING },
-          suggestedDay: { type: Type.INTEGER },
-          description: { type: Type.STRING },
-          reason: { type: Type.STRING },
-          onRoute: { type: Type.BOOLEAN },
-          coordinates: {
-            type: Type.OBJECT,
-            properties: {
-              lat: { type: Type.NUMBER },
-              lng: { type: Type.NUMBER },
-            },
-          },
-        },
-      },
-    },
-    days: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        required: ['dayIndex', 'activities'],
-        properties: {
-          dayIndex: { type: Type.INTEGER },
-          dateLabel: { type: Type.STRING },
-          fullDate: { type: Type.STRING },
-          summary: { type: Type.STRING },
-          activities: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              required: ['id', 'timeStart', 'timeEnd', 'title', 'location', 'type', 'cost'],
-              properties: {
-                id: { type: Type.STRING },
-                timeStart: { type: Type.STRING },
-                timeEnd: { type: Type.STRING },
-                title: { type: Type.STRING },
-                location: { type: Type.STRING },
-                status: { type: Type.STRING },
-                type: { type: Type.STRING },
-                openHours: { type: Type.STRING },
-                details: { type: Type.STRING },
-                cost: { type: Type.INTEGER },
-                coordinates: {
-                  type: Type.OBJECT,
-                  properties: {
-                    lat: { type: Type.NUMBER },
-                    lng: { type: Type.NUMBER },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    aiOperationalSuggestions: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          id: { type: Type.STRING },
-          title: { type: Type.STRING },
-          impact: { type: Type.STRING },
-          description: { type: Type.STRING },
-          savingEstimate: { type: Type.STRING },
-          confidence: { type: Type.STRING },
-        },
-      },
-    },
-    potentialRisks: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          title: { type: Type.STRING },
-          level: { type: Type.STRING },
-          advice: { type: Type.STRING },
-        },
-      },
-    },
-  },
-};
-
-const OPTIMIZE_RESPONSE_SCHEMA: Schema = {
-  type: Type.OBJECT,
-  required: ['recommendations', 'dispatcherNotice'],
-  properties: {
-    recommendations: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        required: ['id', 'actionTitle', 'reason', 'targetDayIndex', 'scheduleChanges'],
-        properties: {
-          id: { type: Type.STRING },
-          actionTitle: { type: Type.STRING },
-          reason: { type: Type.STRING },
-          timeSaved: { type: Type.STRING },
-          costSaved: { type: Type.STRING },
-          confidence: { type: Type.STRING },
-          targetDayIndex: { type: Type.INTEGER },
-          scheduleChanges: {
-            type: Type.ARRAY,
-            items: {
-              type: Type.OBJECT,
-              required: ['activityId', 'newTime'],
-              properties: {
-                activityId: { type: Type.STRING },
-                newTime: { type: Type.STRING },
-                action: { type: Type.STRING },
-              },
-            },
-          },
-          resolvedAlertIds: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-        },
-      },
-    },
-    dispatcherNotice: { type: Type.STRING },
-  },
-};
 
 function formatVietnamLogTime(date = new Date()): string {
   return date.toLocaleString('vi-VN', {
@@ -266,7 +87,7 @@ export function createGeminiService({
   const geminiFallbackModel =
     envFallbackModel && ALLOWED_AI_MODELS.includes(envFallbackModel) ? envFallbackModel : 'gemini-3.1-flash-lite';
   const geminiCacheTtlMs = Math.max(0, Number.parseInt(process.env.GEMINI_CACHE_TTL_MS || '300000', 10));
-  const geminiRequestTimeoutMs = Math.max(30_000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '45000', 10));
+  const geminiRequestTimeoutMs = Math.max(30_000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '60000', 10));
 
   const ai = geminiApiKey
     ? new GoogleGenAI({
@@ -374,8 +195,6 @@ export function createGeminiService({
     );
     const startTime = Date.now();
 
-    let hitMaxTokensOnPreviousAttempt = false;
-
     for (let index = 0; index < models.length; index += 1) {
       const modelId = models[index];
       try {
@@ -393,19 +212,13 @@ export function createGeminiService({
                 ? { thinkingBudget: 0 }
                 : undefined;
 
-        const baseMaxTokens = Math.max(dynamicGeminiMaxTokens, options?.minOutputTokens ?? 0);
-        const effectiveMaxTokens = hitMaxTokensOnPreviousAttempt
-          ? Math.min(65536, Math.max(baseMaxTokens * 2, 32768))
-          : baseMaxTokens;
-
         const result = await ai.models.generateContent({
           model: modelId,
           contents: prompt,
           config: {
             responseMimeType: 'application/json',
-            ...(options?.responseSchema ? { responseSchema: options.responseSchema } : {}),
             systemInstruction: dynamicGeminiSystemPrompt,
-            maxOutputTokens: effectiveMaxTokens,
+            ...(!options?.omitMaxOutputTokens ? { maxOutputTokens: dynamicGeminiMaxTokens } : {}),
             ...(!isGemini4 ? { temperature: dynamicGeminiTemperature } : {}),
             ...(thinkingConfig ? { thinkingConfig } : {}),
           },
@@ -414,7 +227,6 @@ export function createGeminiService({
         const finishReason = result.candidates?.[0]?.finishReason;
         const text = typeof result.text === 'string' ? result.text : '';
         if (finishReason === 'MAX_TOKENS') {
-          hitMaxTokensOnPreviousAttempt = true;
           const truncatedErr = new Error(
             'Phản hồi AI bị cắt do vượt giới hạn token. Hãy tăng Max Output Tokens hoặc giảm số ngày.',
           ) as Error & { retryable?: boolean; status?: number };
@@ -561,13 +373,11 @@ export function createGeminiService({
         const response = scopedKey
           ? await getOrCreateGeminiRequest(scopedKey, () =>
               generateWithGemini(prompt, userActor, {
-                responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
-                minOutputTokens: 8192,
+                omitMaxOutputTokens: true,
               }),
             )
           : await generateWithGemini(prompt, userActor, {
-              responseSchema: OPTIMIZE_RESPONSE_SCHEMA,
-              minOutputTokens: 8192,
+              omitMaxOutputTokens: true,
             });
         return parseGeminiJson(extractJsonText(response));
       },
@@ -662,7 +472,7 @@ Chỉ nêu rủi ro có căn cứ trong potentialRisks (level: "error" | "warnin
 Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
 
       const sanitizedKey = {
-        promptVersion: 7,
+        promptVersion: 8,
         configFingerprint: getAiConfigFingerprint(),
         startLocation,
         destination,
@@ -678,8 +488,7 @@ Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destina
       };
       const response = await getOrCreateGeminiRequest(`generate-itinerary:${JSON.stringify(sanitizedKey)}`, () =>
         generateWithGemini(prompt, userActor, {
-          responseSchema: ITINERARY_RESPONSE_SCHEMA,
-          minOutputTokens: 16384,
+          omitMaxOutputTokens: true,
         }),
       );
       const parsed = parseGeminiJson(extractJsonText(response));

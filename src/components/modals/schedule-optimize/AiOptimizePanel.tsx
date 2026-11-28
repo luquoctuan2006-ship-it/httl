@@ -15,7 +15,7 @@ import { authenticatedFetch, safeJsonResponse } from '../../../api';
 import { computeOptimizationDiff, type OptimizationDiff } from '../../../utils/schedule/applyOptimization';
 import { buildTripScheduleSignature } from '../../../utils/trip/tripSyncHelpers';
 
-const MAX_POLL_DURATION_MS = 90_000;
+const MAX_POLL_DURATION_MS = 130_000;
 
 export interface ScheduleChangeDetail {
   activityId?: string;
@@ -125,7 +125,7 @@ export const AiOptimizePanel: React.FC<AiOptimizePanelProps> = ({
   const pollJob = async (jobId: string, runId: number, startedAt: number) => {
     if (pollRunIdRef.current !== runId) return;
     if (Date.now() - startedAt > MAX_POLL_DURATION_MS) {
-      failAnalysis('Quá thời gian chờ phân tích chuyến đi (90 giây). Vui lòng thử lại.');
+      failAnalysis('Quá thời gian chờ phân tích chuyến đi (130 giây). Vui lòng thử lại.');
       return;
     }
 

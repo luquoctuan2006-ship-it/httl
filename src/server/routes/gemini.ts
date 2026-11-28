@@ -77,7 +77,7 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
           .slice(0, 10)
       : [];
     const sanitizedPayload = {
-      promptVersion: 6,
+      promptVersion: 8,
       startLocation: trimmedStart,
       destination: trimmedDest || 'Đà Lạt',
       days: normalizedDays,

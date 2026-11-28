@@ -438,8 +438,8 @@ export function useAiTripPlanner({
 
   const pollAiJob = async (jobId: string, runId: number, startedAt: number) => {
     if (aiPollRunIdRef.current !== runId) return;
-    if (Date.now() - startedAt > 90_000) {
-      setErrorMsg('Quá thời gian chờ tạo lịch trình (90 giây). Vui lòng thử lại.');
+    if (Date.now() - startedAt > 130_000) {
+      setErrorMsg('Quá thời gian chờ tạo lịch trình (130 giây). Vui lòng thử lại.');
       setAiIsLoading(false);
       return;
     }
