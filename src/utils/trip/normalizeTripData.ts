@@ -56,6 +56,19 @@ function createEmptyTripTemplate(overrides?: { id?: string; isSummary?: boolean 
 
 export const MAX_INVOICES_PER_TRIP = 100;
 
+function normalizeCoverImageUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 500) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 const VALID_STATUSES: Activity['status'][] = ['Hoàn tất', 'Đang diễn ra', 'Cần xử lý', 'Đã xác nhận', 'Chờ duyệt'];
 const VALID_TYPES: Activity['type'][] = ['transport', 'meal', 'sightseeing', 'hotel', 'checkin', 'briefing'];
 
@@ -328,6 +341,7 @@ export function normalizeTripData(value: unknown): TripData {
   const originFull = typeof candidate.originFull === 'string' ? candidate.originFull.slice(0, 150) : '';
   const destination = typeof candidate.destination === 'string' ? candidate.destination.slice(0, 10) : '';
   const destinationFull = typeof candidate.destinationFull === 'string' ? candidate.destinationFull.slice(0, 150) : '';
+  const coverImageUrl = normalizeCoverImageUrl(candidate.coverImageUrl);
   const destinationsCount = typeof candidate.destinationsCount === 'number' ? candidate.destinationsCount : 0;
   const totalKm = typeof candidate.totalKm === 'number' ? candidate.totalKm : 0;
   const vehicle = typeof candidate.vehicle === 'string' ? candidate.vehicle.slice(0, 100) : 'Xe du lịch';
@@ -508,6 +522,7 @@ export function normalizeTripData(value: unknown): TripData {
     originFull,
     destination,
     destinationFull,
+    ...(coverImageUrl ? { coverImageUrl } : {}),
     destinationsCount,
     totalKm,
     vehicle,
@@ -628,6 +643,7 @@ export function normalizeTripSummary(value: unknown, fallbackId?: string): TripD
 
   const originFull = typeof candidate.originFull === 'string' ? candidate.originFull.slice(0, 150) : '';
   const destinationFull = typeof candidate.destinationFull === 'string' ? candidate.destinationFull.slice(0, 150) : '';
+  const summaryCoverImageUrl = normalizeCoverImageUrl(candidate.coverImageUrl);
   const vehicle = typeof candidate.vehicle === 'string' ? candidate.vehicle.slice(0, 100) : 'Xe du lịch';
 
   const totalDays = typeof candidate.totalDays === 'number' && candidate.totalDays > 0
@@ -708,6 +724,7 @@ export function normalizeTripSummary(value: unknown, fallbackId?: string): TripD
     originFull,
     destination: typeof candidate.destination === 'string' ? candidate.destination.slice(0, 10) : '',
     destinationFull,
+    ...(summaryCoverImageUrl ? { coverImageUrl: summaryCoverImageUrl } : {}),
     destinationsCount: typeof candidate.destinationsCount === 'number' ? candidate.destinationsCount : 0,
     totalKm: typeof candidate.totalKm === 'number' ? candidate.totalKm : 0,
     vehicle,

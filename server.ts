@@ -64,6 +64,7 @@ app.use(
           'https://*.basemaps.cartocdn.com',
           'https://server.arcgisonline.com',
           'https://*.googleusercontent.com',
+          'https://images.pexels.com',
           'https://unpkg.com',
         ],
         workerSrc: ["'self'", 'blob:'],

@@ -32,16 +32,16 @@ export const AdminTripsManagementView: React.FC<AdminTripsManagementProps> = (pr
 
   return (
     <div className="space-y-5">
-      <div className="inline-flex flex-wrap gap-1 rounded-xl bg-zinc-100 p-1 border border-zinc-200/80">
+      <div className="inline-flex flex-wrap gap-1 rounded-lg bg-[#F7F6F3] p-0.5 border border-[#E6E4DF]">
         {sections.map((section) => (
           <button
             key={section.id}
             type="button"
             onClick={() => setActiveSection(section.id)}
-            className={`h-8 rounded-lg px-3.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`h-8 rounded-md px-3.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
               activeSection === section.id
-                ? 'bg-[#142423] text-white shadow-2xs'
-                : 'text-zinc-600 hover:text-zinc-950'
+                ? 'bg-[#1F6E58] text-white'
+                : 'text-zinc-600 hover:text-[#2F3437]'
             }`}
           >
             {section.label}
@@ -74,7 +74,7 @@ export const AdminTripsManagementView: React.FC<AdminTripsManagementProps> = (pr
             onEnsureFullTrip={props.onEnsureFullTrip}
           />
         ) : (
-          <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600 shadow-2xs">
+          <p className="rounded-xl border border-[#E6E4DF] bg-[#F7F6F3] p-6 text-sm text-zinc-600">
             Chọn một chuyến đi để xem giám sát lịch trình.
           </p>
         ))}
@@ -83,7 +83,7 @@ export const AdminTripsManagementView: React.FC<AdminTripsManagementProps> = (pr
         (props.trip ? (
           <AdminPlanningDataView trip={props.trip} onUpdateTrip={props.onUpdateTrip} />
         ) : (
-          <p className="rounded-2xl border border-zinc-200 bg-white p-6 text-sm text-zinc-600 shadow-2xs">
+          <p className="rounded-xl border border-[#E6E4DF] bg-[#F7F6F3] p-6 text-sm text-zinc-600">
             Chọn một chuyến đi để quản lý dữ liệu hoạch định.
           </p>
         ))}

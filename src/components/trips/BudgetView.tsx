@@ -224,7 +224,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
       />
 
       {/* Workspace Section Tabs — tránh chồng nhiều khối dài gây khó nhìn khi cuộn */}
-      <div className="border-b border-zinc-200 flex items-center justify-between gap-3 flex-wrap">
+      <div className="border-b border-[#E6E4DF] flex items-center justify-between gap-3 flex-wrap">
         <div
           role="tablist"
           aria-label="Các phần quản lý ngân sách"
@@ -237,8 +237,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setSection('overview')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
               section === 'overview'
-                ? 'border-teal-700 text-teal-800'
-                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                ? 'border-[#1F6E58] text-[#1F6E58]'
+                : 'border-transparent text-zinc-500 hover:text-[#2F3437]'
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
@@ -252,8 +252,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setSection('ledger')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
               section === 'ledger'
-                ? 'border-teal-700 text-teal-800'
-                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                ? 'border-[#1F6E58] text-[#1F6E58]'
+                : 'border-transparent text-zinc-500 hover:text-[#2F3437]'
             }`}
           >
             <Receipt className="w-3.5 h-3.5" />
@@ -269,8 +269,8 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             onClick={() => setSection('forecast')}
             className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
               section === 'forecast'
-                ? 'border-teal-700 text-teal-800'
-                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                ? 'border-[#1F6E58] text-[#1F6E58]'
+                : 'border-transparent text-zinc-500 hover:text-[#2F3437]'
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
@@ -286,7 +286,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         <div className="hidden sm:flex items-center gap-2 text-[11px] text-zinc-500 pb-1.5 tabular-nums">
           <span>
             Nhịp dự kiến:{' '}
-            <strong className="font-mono text-zinc-800">
+            <strong className="font-mono text-[#2F3437]">
               {composite.dailyBurnRate.toLocaleString('vi-VN')} ₫/ngày
             </strong>
           </span>
@@ -303,25 +303,25 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             />
           </div>
 
-          <div className="xl:col-span-4 bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden divide-y divide-zinc-200">
+          <div className="xl:col-span-4 bg-white text-[#2F3437] rounded-xl border border-[#E6E4DF] overflow-hidden divide-y divide-[#E6E4DF]">
             {/* Quick Forecast Summary */}
-            <div className="p-4 space-y-2.5">
+            <div className="p-4 space-y-2.5 bg-[#F7F6F3]/45">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-zinc-950">Dự báo cuối tour</h3>
+                <h3 className="text-sm font-bold text-[#2F3437]">Dự báo cuối tour</h3>
                 <span
                   className={`text-[11px] font-mono font-bold tabular-nums ${
                     composite.warningLevel === 'critical'
                       ? 'text-rose-600'
                       : composite.warningLevel === 'watch'
                         ? 'text-amber-700'
-                        : 'text-teal-700'
+                        : 'text-[#1F6E58]'
                   }`}
                 >
                   {composite.projectedPercentUsed}% dự toán
                 </span>
               </div>
 
-              <div className="text-xl font-bold font-mono tabular-nums text-zinc-950">
+              <div className="text-xl font-bold font-mono tabular-nums text-[#2F3437]">
                 {composite.projectedTotal.toLocaleString('vi-VN')} ₫
               </div>
 
@@ -331,13 +331,13 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                     Dự kiến vượt +{composite.projectedDelta.toLocaleString('vi-VN')} ₫
                   </span>
                 ) : (
-                  <span className="text-emerald-700 font-semibold">
+                  <span className="text-[#1F6E58] font-semibold">
                     Dự kiến dư {Math.abs(composite.projectedDelta).toLocaleString('vi-VN')} ₫
                   </span>
                 )}
                 {forecastResult.hotspotCategory && (
                   <span>
-                    {' '}· Áp lực nhất: <strong className="text-zinc-800">{forecastResult.hotspotCategory.shortName}</strong> ({forecastResult.hotspotCategory.projectedRatioPercent}%)
+                    {' '}· Áp lực nhất: <strong className="text-[#2F3437]">{forecastResult.hotspotCategory.shortName}</strong> ({forecastResult.hotspotCategory.projectedRatioPercent}%)
                   </span>
                 )}
               </p>
@@ -346,7 +346,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                 <button
                   type="button"
                   onClick={openForecastView}
-                  className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#1F6E58] hover:underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   <span>Xem bảng từng ngày</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -368,14 +368,14 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             {/* Recent Invoices Quick Glance */}
             <div className="p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-zinc-950">Hóa đơn gần đây</h3>
+                <h3 className="text-sm font-bold text-[#2F3437]">Hóa đơn gần đây</h3>
                 <button
                   type="button"
                   onClick={() => {
                     setActiveTab('invoices');
                     setSection('ledger');
                   }}
-                  className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer whitespace-nowrap"
+                  className="text-xs font-semibold text-[#1F6E58] hover:underline cursor-pointer whitespace-nowrap"
                 >
                   Mở sổ ({invoicesList.length})
                 </button>
@@ -387,20 +387,20 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
                   <button
                     type="button"
                     onClick={openCreateInvoiceModal}
-                    className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#1F6E58] hover:underline cursor-pointer"
                   >
                     + Ghi nhận hóa đơn đầu tiên
                   </button>
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-100">
+                <div className="divide-y divide-[#F0EFEA]">
                   {recentInvoices.map((inv) => (
                     <div
                       key={inv.id}
                       className="py-2 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <div className="font-semibold text-zinc-900 truncate">{inv.title}</div>
+                        <div className="font-semibold text-[#2F3437] truncate">{inv.title}</div>
                         <div className="text-[11px] text-zinc-500 truncate">
                           {inv.dayIndex ? `Ngày ${inv.dayIndex}` : 'Chung'}
                           {inv.vendor ? ` · ${inv.vendor}` : ''}

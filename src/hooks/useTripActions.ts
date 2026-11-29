@@ -22,6 +22,7 @@ import {
   markAwaitingParticipantSync,
   resolveServerSnapshotForLocalTrip,
 } from '../services/memberRealtimeSync';
+import { fetchDestinationCoverPhoto } from '../services/destinationPhotoClient';
 
 const HAS_EXPLICIT_DATE_REGEX =
   /(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*[–—-]\s*\d{1,2}\s*THG\s*\d{1,2})/i;
@@ -129,6 +130,7 @@ export function useTripActions({
   const [isAIApplied, setIsAIApplied] = useState<boolean>(false);
   const [lastOptimizedTripSnapshot, setLastOptimizedTripSnapshot] = useState<TripData | null>(null);
   const lastOptimizedTripSnapshotRef = useRef<TripData | null>(null);
+  const coverVariantByTripIdRef = useRef<Record<string, number>>({});
 
   const updateOptimizationSnapshot = (snapshot: TripData | null) => {
     lastOptimizedTripSnapshotRef.current = snapshot;
@@ -1188,6 +1190,34 @@ export function useTripActions({
     }
   };
 
+  const handleRefreshCoverPhoto = async () => {
+    if (!ensureTripOwner(trip)) return;
+    const nextVariant = (coverVariantByTripIdRef.current[trip.id] ?? 0) + 1;
+    coverVariantByTripIdRef.current[trip.id] = nextVariant;
+
+    const photo = await fetchDestinationCoverPhoto({
+      destination: trip.destinationFull,
+      origin: trip.originFull,
+      title: trip.title,
+      variant: nextVariant,
+    });
+
+    if (!photo?.url) {
+      showToast('Chưa tìm thấy ảnh bìa mới cho nơi đến hoặc máy chủ chưa cấu hình PEXELS_API_KEY.', 'info');
+      return;
+    }
+
+    if (photo.url === trip.coverImageUrl) {
+      showToast('Đây là ảnh phù hợp nhất hiện có cho điểm đến này.', 'info');
+      return;
+    }
+
+    await saveTripToFirestore(
+      { ...trip, coverImageUrl: photo.url },
+      'Đã cập nhật ảnh bìa nơi đến!',
+    );
+  };
+
   return {
     isAIApplied,
     lastOptimizedTripSnapshot,
@@ -1214,6 +1244,7 @@ export function useTripActions({
     handleUpdateTripBudget,
     handleUpdateMembers,
     handleUpdateTrip,
+    handleRefreshCoverPhoto,
     handleDismissAlert,
     handleSelectTrip,
     handleApplyGeneratedTrip,

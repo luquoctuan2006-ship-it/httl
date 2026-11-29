@@ -16,6 +16,7 @@ import {
   parseTripDatesRange,
   validateTripDateRange,
 } from '../../utils/trip/tripSyncHelpers';
+import { fetchDestinationCoverPhoto } from '../../services/destinationPhotoClient';
 
 interface EditTripModalProps {
   isOpen: boolean;
@@ -197,6 +198,20 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
         (m) => m.role === 'Tài xế' && m.name === cleanDriver,
       )?.id;
 
+      let nextCoverImageUrl = trip.coverImageUrl;
+      const destinationChanged =
+        cleanDestination.toLowerCase() !== (trip.destinationFull || '').trim().toLowerCase();
+      if (destinationChanged || !nextCoverImageUrl) {
+        const fetchedPhoto = await fetchDestinationCoverPhoto({
+          destination: cleanDestination,
+          origin: cleanOrigin,
+          title: title.trim() || trip.title,
+        });
+        if (fetchedPhoto?.url) {
+          nextCoverImageUrl = fetchedPhoto.url;
+        }
+      }
+
       await onSave({
         title: title.trim() || trip.title,
         code: code.trim().toUpperCase() || trip.code,
@@ -206,6 +221,7 @@ export const EditTripModal: React.FC<EditTripModalProps> = ({
         originFull: cleanOrigin,
         destination: draftWithEndpoints.destination,
         destinationFull: cleanDestination,
+        ...(nextCoverImageUrl ? { coverImageUrl: nextCoverImageUrl } : {}),
         totalDays: stats.days.length,
         currentDay: draftWithEndpoints.currentDay,
         ...stats,

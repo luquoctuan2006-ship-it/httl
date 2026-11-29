@@ -33,6 +33,11 @@ import {
   buildTripWeatherFromOpenMeteo,
   type RouteWeatherTarget,
 } from '../../utils/route/weatherParser';
+import {
+  resolveDestinationCoverPhoto,
+  type DestinationPhotoResult,
+  type ResolveDestinationPhotoInput,
+} from '../services/destinationPhotoService';
 
 type AuthenticatedRequest = Request & { authUser?: DecodedIdToken };
 
@@ -52,6 +57,7 @@ interface TripManagementRouteDependencies {
   createTripDoc: (trip: TripData) => Promise<void>;
   deleteTripDoc: (tripId: string) => Promise<void>;
   recordAuditLog: (user: string, action: string) => Promise<void>;
+  resolveCoverPhoto?: (input: ResolveDestinationPhotoInput) => Promise<DestinationPhotoResult | null>;
 }
 
 function isValidTripIdParam(tripId: string | undefined): tripId is string {
@@ -77,6 +83,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     createTripDoc,
     deleteTripDoc,
     recordAuditLog,
+    resolveCoverPhoto = resolveDestinationCoverPhoto,
   } = dependencies;
 
   const passThrough: RequestHandler = (_req, _res, next) => next();
@@ -208,8 +215,26 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       joinCodeExpiresAt: initialExpiresAt,
       participantUids: [],
     });
+    let resolvedCoverImageUrl = body.coverImageUrl;
+    if (!resolvedCoverImageUrl) {
+      try {
+        const photoResult = await resolveCoverPhoto({
+          destination: body.destinationFull,
+          origin: body.originFull,
+          title: body.title,
+          waypoints: body.waypoints,
+        });
+        if (photoResult?.url) {
+          resolvedCoverImageUrl = photoResult.url;
+        }
+      } catch (err) {
+        console.warn('[Pexels Photo] Không thể lấy ảnh bìa khi tạo chuyến:', err);
+      }
+    }
+
     const trip: TripData = {
       ...authoritative,
+      ...(resolvedCoverImageUrl ? { coverImageUrl: resolvedCoverImageUrl } : {}),
       ownerId: req.authUser!.uid,
       joinCode,
       joinCodeEnabled: body.joinCodeEnabled !== false,
@@ -450,6 +475,26 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
   });
   
+  app.get('/api/trips/destination-photo', requireAuth, joinLimiter, async (req: AuthenticatedRequest, res) => {
+    const destination = typeof req.query.destination === 'string' ? req.query.destination.trim().slice(0, 150) : '';
+    const origin = typeof req.query.origin === 'string' ? req.query.origin.trim().slice(0, 150) : '';
+    const title = typeof req.query.title === 'string' ? req.query.title.trim().slice(0, 200) : '';
+    const rawVariant = Number(req.query.variant);
+    const variantIndex = Number.isInteger(rawVariant) && rawVariant >= 0 ? Math.min(rawVariant, 20) : 0;
+
+    if (!destination && !title) {
+      return res.status(400).json({ success: false, error: 'Thiếu tên điểm đến để tìm ảnh.' });
+    }
+
+    try {
+      const photo = await resolveCoverPhoto({ destination, origin, title, variantIndex });
+      return res.json({ success: true, photo });
+    } catch (error) {
+      console.warn('[Pexels Photo] Lỗi tra cứu ảnh điểm đến:', error);
+      return res.json({ success: true, photo: null });
+    }
+  });
+
   app.get('/api/trips/:tripId', requireAuth, async (req: AuthenticatedRequest, res) => {
     try {
       const trip = await getTripById(req.params.tripId);
@@ -642,7 +687,21 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       const db = requireFirestore();
       const tripRef = db.collection('trips').doc(tripId);
       const body = req.body || {};
-  
+      let prefetchedCoverUrl: string | undefined;
+      if (body.refreshCoverImage === true && typeof body.destinationFull === 'string' && body.destinationFull.trim()) {
+        try {
+          const photo = await resolveCoverPhoto({
+            destination: body.destinationFull,
+            origin: typeof body.originFull === 'string' ? body.originFull : undefined,
+            title: typeof body.title === 'string' ? body.title : undefined,
+            variantIndex: typeof body.coverVariant === 'number' ? body.coverVariant : 0,
+          });
+          if (photo?.url) prefetchedCoverUrl = photo.url;
+        } catch {
+          // Bỏ qua lỗi lấy ảnh để không chặn cập nhật thông tin chuyến đi
+        }
+      }
+
       const txResult = await db.runTransaction(async (transaction) => {
         const snap = await transaction.get(tripRef);
         if (!snap.exists) return { kind: 'not_found' as const };
@@ -664,6 +723,13 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         if (typeof body.dates === 'string' && body.dates.trim()) candidate.dates = body.dates.trim().slice(0, 100);
         if (typeof body.originFull === 'string' && body.originFull.trim()) candidate.originFull = body.originFull.trim().slice(0, 150);
         if (typeof body.destinationFull === 'string' && body.destinationFull.trim()) candidate.destinationFull = body.destinationFull.trim().slice(0, 150);
+        if (prefetchedCoverUrl) {
+          candidate.coverImageUrl = prefetchedCoverUrl;
+        } else if (body.coverImageUrl === null) {
+          delete candidate.coverImageUrl;
+        } else if (typeof body.coverImageUrl === 'string' && body.coverImageUrl.trim()) {
+          candidate.coverImageUrl = body.coverImageUrl.trim();
+        }
         if (typeof body.budgetTotal === 'number' && Number.isFinite(body.budgetTotal) && body.budgetTotal > 0) {
           candidate.budgetTotal = body.budgetTotal;
         }

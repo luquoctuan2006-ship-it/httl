@@ -161,53 +161,69 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
   );
 
   return (
-    <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 shadow-xs overflow-hidden flex flex-col relative">
-      <LiveMapHeader
-        trip={trip}
-        stopCount={progress.totalStops}
-        totalRouteKm={progress.totalRouteKm}
-        totalTravelMinutes={progress.totalTravelMinutes}
-        routingSource={progress.routingSource}
-        isRoutingLoading={isRoutingLoading}
-        dayFilter={effectiveDayFilter}
-        setDayFilter={setDayFilter}
-        colorMode={colorMode}
-        setColorMode={setColorMode}
-        isRefreshingWeather={controls.isRefreshingWeather}
-        handleFetchLiveWeather={controls.handleFetchLiveWeather}
-      />
-      <LiveMapCanvas
-        weather={controls.weather}
-        isRefreshingWeather={controls.isRefreshingWeather}
-        progress={progress}
-        colorMode={colorMode}
-        dayClusters={dayClusters}
-        mapContainerRef={map.mapContainerRef}
-        weatherNotice={controls.weatherNotice}
-        setWeatherNotice={controls.setWeatherNotice}
-        handleZoomIn={map.handleZoomIn}
-        handleZoomOut={map.handleZoomOut}
-        handleFitRoute={map.handleFitRoute}
-      />
-      <RouteStopsPanel
-        progress={progress}
-        colorMode={colorMode}
-        stopForecasts={controls.weather?.stopForecasts}
-        selectedStopKey={selectedStopKey}
-        onFocusStop={handleFocusStop}
-        onChangeStopStatus={!readOnly && onUpdateTrip ? handleChangeStopStatus : undefined}
-        onOpenStopActivity={!readOnly && onSelectWaypoint ? handleOpenStopActivity : undefined}
-        osrmSyncAction={
-          canSyncOsrmKm
-            ? {
-                osrmKm: Math.round(progress.totalRouteKm),
-                currentTripKm: Math.round(trip.totalKm || 0),
-                onSync: handleSyncOsrmKm,
-              }
-            : undefined
-        }
-      />
-    </div>
+    <section className="space-y-4 w-full min-w-0">
+      <div className="pb-3 border-b border-[#E6E4DF] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-bold text-[#1F6E58] tracking-tight">
+            2. Bản đồ tuyến &amp; Điểm dừng
+          </h2>
+          <p className="text-xs text-[#9C6653] mt-0.5">
+            ↓ Theo dõi điểm dừng dọc tuyến, khoảng cách đường bộ và cập nhật thời tiết từng chặng
+          </p>
+        </div>
+        <span className="text-xs text-zinc-500 tabular-nums shrink-0 truncate">
+          {trip.originFull} → {trip.destinationFull} · {progress.totalStops} điểm dừng
+        </span>
+      </div>
+
+      <div className="bg-white text-[#2F3437] rounded-xl border border-[#E6E4DF] overflow-hidden flex flex-col relative">
+        <LiveMapHeader
+          trip={trip}
+          stopCount={progress.totalStops}
+          totalRouteKm={progress.totalRouteKm}
+          totalTravelMinutes={progress.totalTravelMinutes}
+          routingSource={progress.routingSource}
+          isRoutingLoading={isRoutingLoading}
+          dayFilter={effectiveDayFilter}
+          setDayFilter={setDayFilter}
+          colorMode={colorMode}
+          setColorMode={setColorMode}
+          isRefreshingWeather={controls.isRefreshingWeather}
+          handleFetchLiveWeather={controls.handleFetchLiveWeather}
+        />
+        <LiveMapCanvas
+          weather={controls.weather}
+          isRefreshingWeather={controls.isRefreshingWeather}
+          progress={progress}
+          colorMode={colorMode}
+          dayClusters={dayClusters}
+          mapContainerRef={map.mapContainerRef}
+          weatherNotice={controls.weatherNotice}
+          setWeatherNotice={controls.setWeatherNotice}
+          handleZoomIn={map.handleZoomIn}
+          handleZoomOut={map.handleZoomOut}
+          handleFitRoute={map.handleFitRoute}
+        />
+        <RouteStopsPanel
+          progress={progress}
+          colorMode={colorMode}
+          stopForecasts={controls.weather?.stopForecasts}
+          selectedStopKey={selectedStopKey}
+          onFocusStop={handleFocusStop}
+          onChangeStopStatus={!readOnly && onUpdateTrip ? handleChangeStopStatus : undefined}
+          onOpenStopActivity={!readOnly && onSelectWaypoint ? handleOpenStopActivity : undefined}
+          osrmSyncAction={
+            canSyncOsrmKm
+              ? {
+                  osrmKm: Math.round(progress.totalRouteKm),
+                  currentTripKm: Math.round(trip.totalKm || 0),
+                  onSync: handleSyncOsrmKm,
+                }
+              : undefined
+          }
+        />
+      </div>
+    </section>
   );
 };
 

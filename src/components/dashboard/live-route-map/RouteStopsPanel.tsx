@@ -37,8 +37,8 @@ interface RouteStopsPanelProps {
 const STATUS_BADGE: Record<RouteStopStatus, { label: string; badgeClass: string; dotClass: string }> = {
   completed: {
     label: 'Đã tham quan',
-    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-    dotClass: 'bg-[#142423] text-white',
+    badgeClass: 'bg-[#EBF5F1] text-[#1F6E58] border-[#CBE4DA]',
+    dotClass: 'bg-[#2F3437] text-white',
   },
   current: {
     label: 'Đang tham quan',
@@ -47,8 +47,8 @@ const STATUS_BADGE: Record<RouteStopStatus, { label: string; badgeClass: string;
   },
   pending: {
     label: 'Sắp tới',
-    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200',
-    dotClass: 'bg-teal-700 text-white',
+    badgeClass: 'bg-[#F7F6F3] text-[#1F6E58] border-[#E6E4DF]',
+    dotClass: 'bg-[#1F6E58] text-white',
   },
 };
 
@@ -87,44 +87,43 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
         : 'Hiện chưa kết nối được dữ liệu đường bộ OSRM nên khoảng cách & thời gian chặng đang tạm ước tính theo tọa độ; tiến độ cập nhật theo trạng thái điểm dừng (không sử dụng GPS xe).';
 
   return (
-    <div className="border-t border-zinc-200 bg-zinc-50/70 p-4 sm:px-5 space-y-3">
+    <div className="border-t border-[#E6E4DF] bg-[#F7F6F3] p-4 sm:px-5 space-y-3">
       {/* Section Header & Progress Summary Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Compass className="w-4 h-4 text-teal-700" />
-          <h3 className="text-xs font-bold tracking-wide text-zinc-800">
+          <Compass className="w-4 h-4 text-[#1F6E58]" />
+          <h3 className="text-xs font-bold tracking-wide text-[#2F3437]">
             Thứ tự địa điểm & Chặng di chuyển
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600 font-semibold tabular-nums">
           <span>
-            Hoàn tất: <strong className="text-zinc-950">{completedStops}/{totalStops}</strong> ({stopProgressPercent}%)
+            Hoàn tất: <strong className="text-[#2F3437]">{completedStops}/{totalStops}</strong> ({stopProgressPercent}%)
           </span>
           <span className="text-zinc-300">·</span>
           <span>
             Tổng quãng đường {routingSource === 'osrm' ? 'đường bộ' : 'ước tính'}:{' '}
-            <strong className="text-zinc-950">{totalRouteKm} km</strong>
+            <strong className="text-[#2F3437]">{totalRouteKm} km</strong>
           </span>
           <span className="text-zinc-300">·</span>
           <span>
-            Thời gian dự kiến: <strong className="text-teal-800">~{formatTravelDuration(totalTravelMinutes)}</strong>
+            Thời gian dự kiến: <strong className="text-[#1F6E58]">~{formatTravelDuration(totalTravelMinutes)}</strong>
           </span>
         </div>
       </div>
 
       {/* OSRM Distance Sync Banner */}
-
       {osrmSyncAction && (
-        <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-800">
+        <div className="rounded-lg border border-[#E6E4DF] bg-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2F3437]">
           <span>
             Khoảng cách đường bộ thực tế từ <strong>OSRM</strong> là{' '}
-            <strong className="text-teal-800">{osrmSyncAction.osrmKm} km</strong> (thông số chuyến hiện lưu{' '}
+            <strong className="text-[#1F6E58]">{osrmSyncAction.osrmKm} km</strong> (thông số chuyến hiện lưu{' '}
             {osrmSyncAction.currentTripKm} km).
           </span>
           <button
             type="button"
             onClick={osrmSyncAction.onSync}
-            className="h-8 px-2.5 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
+            className="h-8 px-2.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
           >
             Cập nhật {osrmSyncAction.osrmKm} km thực tế
           </button>
@@ -146,10 +145,10 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
           return (
             <div
               key={key}
-              className={`rounded-xl border bg-white p-3 transition ${
+              className={`rounded-lg border bg-white p-3 transition ${
                 isSelected
-                  ? 'border-teal-700 ring-2 ring-teal-700/20'
-                  : 'border-zinc-200 hover:border-teal-500'
+                  ? 'border-[#1F6E58] ring-2 ring-[#1F6E58]/15'
+                  : 'border-[#E6E4DF] hover:border-[#C5C2B9]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -177,7 +176,7 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-xs font-bold text-zinc-950 group-hover:text-teal-800 transition truncate">
+                      <span className="text-xs font-bold text-[#2F3437] group-hover:text-[#1F6E58] transition truncate">
                         {stop.name}
                       </span>
                       {stop.dayIndex && (
@@ -204,11 +203,11 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                         </span>
                       ) : isFirstLocatedStop ? (
                         <span className="flex items-center gap-1 font-semibold text-zinc-600">
-                          <Navigation2 className="w-3 h-3 text-teal-700" />
+                          <Navigation2 className="w-3 h-3 text-[#1F6E58]" />
                           Xuất phát (0 km)
                         </span>
                       ) : (
-                        <span className="flex items-center gap-1 font-semibold text-teal-800">
+                        <span className="flex items-center gap-1 font-semibold text-[#1F6E58]">
                           <ArrowDownRight className="w-3 h-3" />
                           {stop.legSource === 'osrm' ? '' : '~'}
                           {stop.distanceFromPrevKm} km · {formatTravelDuration(stop.travelMinutesFromPrev)}
@@ -219,7 +218,7 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                           className="flex items-center gap-1 font-medium text-zinc-700"
                           title={`Thời tiết hiện tại (hôm nay) tại điểm: ${stopWeather.description}${stopWeather.rainProbTime ? ` (${stopWeather.rainProbTime})` : ''}`}
                         >
-                          <CloudSun className="w-3 h-3 text-teal-700" />
+                          <CloudSun className="w-3 h-3 text-[#1F6E58]" />
                           {stopWeather.temp}°C{stopWeather.rainProb ? ` · ${stopWeather.rainProb}` : ''}
                         </span>
                       )}
@@ -233,14 +232,14 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                       aria-label={`Tiến độ tại ${stop.name}`}
                       value={stop.status}
                       onChange={(e) => onChangeStopStatus(stop, e.target.value as RouteStopStatus)}
-                      className={`text-[10px] font-bold px-2 py-1 rounded-lg border outline-none cursor-pointer ${style.badgeClass}`}
+                      className={`text-[10px] font-bold px-2 py-1 rounded-md border outline-none cursor-pointer ${style.badgeClass}`}
                     >
                       <option value="pending">Sắp tới</option>
                       <option value="current">Đang tham quan</option>
                       <option value="completed">Đã tham quan</option>
                     </select>
                   ) : (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${style.badgeClass}`}>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${style.badgeClass}`}>
                       {style.label}
                     </span>
                   )}
@@ -249,13 +248,13 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenStopActivity(stop)}
-                      className="text-[10px] font-semibold text-zinc-500 hover:text-teal-800 flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+                      className="text-[10px] font-semibold text-zinc-500 hover:text-[#1F6E58] flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
                       title="Xem hoạt động tương ứng trong lịch trình"
                     >
                       {stop.status === 'completed' ? (
-                        <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                        <CheckCircle2 className="w-3 h-3 text-[#1F6E58]" />
                       ) : (
-                        <MapPin className="w-3 h-3 text-teal-700" />
+                        <MapPin className="w-3 h-3 text-[#1F6E58]" />
                       )}
                       <span>Chi tiết</span>
                       <ExternalLink className="w-2.5 h-2.5" />

@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import express from 'express';
+import type { AddressInfo } from 'node:net';
+import {
+  buildDestinationPhotoQueries,
+  clearDestinationPhotoCacheForTests,
+  isAllowedPexelsImageUrl,
+  resolveDestinationCoverPhoto,
+} from '../src/server/services/destinationPhotoService';
+import { normalizeTripData, normalizeTripSummary } from '../src/utils/trip/normalizeTripData';
+import { sanitizeTripForGuest } from '../src/utils/trip/tripJoinHelpers';
+import { registerTripManagementRoutes } from '../src/server/routes/tripManagement';
+import type { TripData } from '../src/types/travel';
+
+test('buildDestinationPhotoQueries enriches small Vietnamese landmarks with province and English cues', () => {
+  const mangDenQueries = buildDestinationPhotoQueries({ destination: 'Măng Đen' });
+  assert.ok(mangDenQueries.length >= 2);
+  assert.ok(mangDenQueries.some((q) => /Kon Tum/i.test(q) && /Vietnam/i.test(q)));
+
+  const taXuaQueries = buildDestinationPhotoQueries({
+    destination: 'Xã Tà Xùa, Huyện Bắc Yên, Sơn La',
+  });
+  assert.ok(taXuaQueries.some((q) => /Ta Xua/i.test(q) && /Vietnam/i.test(q)));
+  assert.ok(taXuaQueries.some((q) => /Son La/i.test(q) && /Vietnam/i.test(q)));
+  assert.ok(!taXuaQueries.some((q) => /\bxa\b|\bhuyen\b/i.test(q)));
+});
+
+test('buildDestinationPhotoQueries handles small place + province input and international destinations', () => {
+  const cuLaoQueries = buildDestinationPhotoQueries({ destination: 'Cù Lao Xanh, Bình Định' });
+  assert.ok(cuLaoQueries.some((q) => /Binh Dinh|Quy Nhon/i.test(q) && /Vietnam/i.test(q)));
+
+  const tokyoQueries = buildDestinationPhotoQueries({ destination: 'Tokyo' });
+  assert.ok(tokyoQueries.some((q) => /Tokyo/i.test(q)));
+  assert.ok(!tokyoQueries.some((q) => /Vietnam/i.test(q)));
+});
+
+test('resolveDestinationCoverPhoto returns null when API key is missing', async () => {
+  clearDestinationPhotoCacheForTests();
+  const prevKey = process.env.PEXELS_API_KEY;
+  delete process.env.PEXELS_API_KEY;
+  try {
+    const res = await resolveDestinationCoverPhoto({ destination: 'Đà Lạt' }, { apiKey: '' });
+    assert.equal(res, null);
+  } finally {
+    if (prevKey !== undefined) process.env.PEXELS_API_KEY = prevKey;
+  }
+});
+
+test('resolveDestinationCoverPhoto falls back across queries, prefers landscape photos, and supports variant rotation', async () => {
+  clearDestinationPhotoCacheForTests();
+  const originalFetch = globalThis.fetch;
+  const calledUrls: string[] = [];
+
+  globalThis.fetch = (async (input: URL | RequestInfo) => {
+    const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calledUrls.push(urlStr);
+    const parsed = new URL(urlStr);
+    const query = parsed.searchParams.get('query') || '';
+
+    // Giả lập query đầu tiên quá chi tiết không có ảnh, query thứ 2 (tỉnh/khu vực) trả về 2 ảnh
+    if (calledUrls.length === 1 && /Mang Den/i.test(query)) {
+      return new Response(JSON.stringify({ photos: [] }), { status: 200 });
+    }
+
+    return new Response(
+      JSON.stringify({
+        photos: [
+          {
+            id: 101,
+            width: 800,
+            height: 1200,
+            alt: 'Portrait selfie',
+            src: { landscape: 'https://images.pexels.com/photos/101/pexels-photo-101.jpeg' },
+          },
+          {
+            id: 202,
+            width: 2400,
+            height: 1400,
+            alt: 'Pine mountain valley landscape at sunrise',
+            photographer: 'Minh Nguyen',
+            src: { landscape: 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?auto=compress&cs=tinysrgb&w=1200' },
+          },
+          {
+            id: 303,
+            width: 2000,
+            height: 1300,
+            alt: 'Misty lake mountains landscape',
+            photographer: 'Lan Tran',
+            src: { landscape: 'https://images.pexels.com/photos/303/pexels-photo-303.jpeg?auto=compress&cs=tinysrgb&w=1200' },
+          },
+        ],
+      }),
+      { status: 200 },
+    );
+  }) as typeof fetch;
+
+  try {
+    const first = await resolveDestinationCoverPhoto(
+      { destination: 'Măng Đen', variantIndex: 0 },
+      { apiKey: 'test-pexels-key' },
+    );
+    assert.ok(first);
+    assert.equal(first.url, 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?auto=compress&cs=tinysrgb&w=1200');
+    assert.equal(first.photographer, 'Minh Nguyen');
+    assert.ok(calledUrls.length >= 2);
+
+    const second = await resolveDestinationCoverPhoto(
+      { destination: 'Măng Đen', variantIndex: 1 },
+      { apiKey: 'test-pexels-key' },
+    );
+    assert.ok(second);
+    assert.equal(second.url, 'https://images.pexels.com/photos/303/pexels-photo-303.jpeg?auto=compress&cs=tinysrgb&w=1200');
+  } finally {
+    globalThis.fetch = originalFetch;
+    clearDestinationPhotoCacheForTests();
+  }
+});
+
+test('isAllowedPexelsImageUrl and trip normalizers validate coverImageUrl strictly', () => {
+  assert.equal(isAllowedPexelsImageUrl('https://images.pexels.com/photos/123/a.jpeg'), true);
+  assert.equal(isAllowedPexelsImageUrl('http://images.pexels.com/photos/123/a.jpeg'), false);
+  assert.equal(isAllowedPexelsImageUrl('javascript:alert(1)'), false);
+
+  const validUrl = 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?w=1200';
+  const normalized = normalizeTripData({
+    id: 'trip-cover-1',
+    title: 'Đà Lạt 3 ngày',
+    destinationFull: 'Đà Lạt',
+    coverImageUrl: validUrl,
+    days: [],
+  });
+  assert.equal(normalized.coverImageUrl, validUrl);
+
+  const normalizedSummary = normalizeTripSummary({
+    id: 'trip-cover-1',
+    title: 'Đà Lạt 3 ngày',
+    destinationFull: 'Đà Lạt',
+    coverImageUrl: validUrl,
+  });
+  assert.equal(normalizedSummary.coverImageUrl, validUrl);
+
+  const unsafe = normalizeTripData({
+    id: 'trip-cover-unsafe',
+    coverImageUrl: 'javascript:alert(1)',
+    days: [],
+  });
+  assert.equal(unsafe.coverImageUrl, undefined);
+
+  const guest = sanitizeTripForGuest(normalized);
+  assert.equal(guest.coverImageUrl, validUrl);
+});
+
+test('POST /api/trips and GET /api/trips/destination-photo resolve Pexels cover photo without blocking trip creation', async () => {
+  const app = express();
+  app.use(express.json());
+  const storedTrips = new Map<string, TripData>();
+
+  registerTripManagementRoutes(app, {
+    requireAuth: (req, _res, next) => {
+      (req as unknown as { authUser: { uid: string; role: string } }).authUser = {
+        uid: 'owner-1',
+        role: 'user',
+      };
+      next();
+    },
+    requireFirestore: () => ({}) as never,
+    listTripsForUser: async () => ({ trips: Array.from(storedTrips.values()), hasMore: false, nextCursor: null }),
+    loadUserTrips: async () => Array.from(storedTrips.values()),
+    getTripById: async (id) => storedTrips.get(id) ?? null,
+    findTripByJoinCode: async () => null,
+    generateUniqueJoinCode: async () => 'ABC123',
+    createTripDoc: async (trip) => {
+      storedTrips.set(trip.id, trip);
+    },
+    deleteTripDoc: async (id) => {
+      storedTrips.delete(id);
+    },
+    recordAuditLog: async () => {},
+    resolveCoverPhoto: async ({ destination, variantIndex }) => ({
+      url: `https://images.pexels.com/photos/999/pexels-photo-999.jpeg?v=${variantIndex ?? 0}&q=${encodeURIComponent(destination || '')}`,
+      queryUsed: `${destination || ''} Vietnam`,
+    }),
+  });
+
+  const server = app.listen(0);
+  try {
+    const port = (server.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const createRes = await fetch(`${baseUrl}/api/trips`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'trip-pexels-test-1',
+        title: 'Khám phá Măng Đen',
+        originFull: 'TP. Hồ Chí Minh',
+        destinationFull: 'Măng Đen, Kon Tum',
+        days: [{ dayIndex: 1, dateLabel: 'T2 1', dayName: 'T2', dateNum: 1, fullDate: 'Ngày 1', activities: [], confirmedCount: 0, pendingCount: 0 }],
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const createdJson = (await createRes.json()) as { success: boolean; trip: TripData };
+    assert.equal(createdJson.success, true);
+    assert.ok(createdJson.trip.coverImageUrl?.startsWith('https://images.pexels.com/photos/999/'));
+
+    const lookupRes = await fetch(`${baseUrl}/api/trips/destination-photo?destination=${encodeURIComponent('Vĩnh Hy')}&variant=2`);
+    assert.equal(lookupRes.status, 200);
+    const lookupJson = (await lookupRes.json()) as { success: boolean; photo: { url: string } | null };
+    assert.equal(lookupJson.success, true);
+    assert.ok(lookupJson.photo?.url.includes('v=2'));
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

@@ -262,19 +262,14 @@ export const AdminUsersManagementView: React.FC = () => {
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
+      {/* Editorial Section Header */}
+      <div className="pb-3 border-b border-[#E6E4DF] flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-semibold">
-            <span className="uppercase tracking-wider text-teal-700">
-              Quản trị Người dùng &amp; Phân quyền
-            </span>
-            <span className="text-zinc-300">·</span>
-            <span className="text-zinc-500 tabular-nums">{users.length} tài khoản</span>
-          </div>
-          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Quản lý Tài khoản &amp; Phân quyền (RBAC)</h2>
-          <p className="mt-1 text-xs text-zinc-500 max-w-xl">
-            Tra cứu danh sách người dùng, khóa/mở khóa tài khoản khi có vi phạm, phân chia vai trò và kiểm soát quyền truy cập trên hệ thống.
+          <h2 className="text-lg font-bold tracking-tight text-[#1F6E58]">
+            Quản lý Tài khoản &amp; Phân quyền ({users.length})
+          </h2>
+          <p className="mt-0.5 text-xs text-[#9C6653] max-w-2xl">
+            ↓ Tra cứu người dùng, khóa/mở khóa tài khoản khi có vi phạm và phân chia vai trò hệ thống
           </p>
         </div>
 
@@ -282,16 +277,16 @@ export const AdminUsersManagementView: React.FC = () => {
           <button
             onClick={() => void fetchUsers(false)}
             disabled={isLoading}
-            className="h-9 w-9 flex items-center justify-center rounded-xl bg-white hover:bg-zinc-50 text-zinc-600 border border-zinc-200 transition cursor-pointer"
+            className="h-8 w-8 flex items-center justify-center rounded-md bg-white hover:bg-[#F7F6F3] text-zinc-600 border border-[#E6E4DF] transition cursor-pointer"
             title="Làm mới danh sách"
           >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={() => setIsModalOpen(true)}
-            className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
+            className="h-8 flex items-center gap-1.5 px-3.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             <span>Thêm User Mới</span>
           </button>
         </div>
@@ -299,31 +294,31 @@ export const AdminUsersManagementView: React.FC = () => {
 
       {/* Dynamic User Statistics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-[#E6E4DF] bg-[#F7F6F3] p-4">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 block">Tổng tài khoản</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-zinc-950 tabular-nums">{userStats.total}</span>
+            <span className="text-2xl font-bold text-[#2F3437] tabular-nums">{userStats.total}</span>
             <span className="text-xs text-zinc-500 tabular-nums">người dùng ({userStats.active} hoạt động)</span>
           </div>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
+        <div className="rounded-xl border border-[#E6E4DF] bg-white p-4">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 block">Quản trị viên (Admin)</span>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-amber-700 tabular-nums">{userStats.admins}</span>
             <span className="text-xs text-zinc-500">toàn quyền hệ thống</span>
           </div>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700 block">Khách du lịch (User)</span>
+        <div className="rounded-xl border border-[#E6E4DF] bg-[#F7F6F3] p-4">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#1F6E58] block">Khách du lịch (User)</span>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-teal-700 tabular-nums">{userStats.tourists}</span>
+            <span className="text-2xl font-bold text-[#1F6E58] tabular-nums">{userStats.tourists}</span>
             <span className="text-xs text-zinc-500">tài khoản người dùng</span>
           </div>
         </div>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-white p-3 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E6E4DF] bg-white p-3">
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -331,12 +326,12 @@ export const AdminUsersManagementView: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Tìm theo tên, email, số điện thoại..."
-            className="w-full h-9 bg-zinc-50 border border-zinc-200 rounded-xl pl-9 pr-8 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+            className="w-full h-9 bg-[#F7F6F3] border border-[#E6E4DF] rounded-md pl-9 pr-8 text-xs text-[#2F3437] placeholder-zinc-400 focus:bg-white focus:outline-none focus:border-[#1F6E58]"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#2F3437] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -348,7 +343,7 @@ export const AdminUsersManagementView: React.FC = () => {
           <select
             value={statusFilter}
             onChange={(e: any) => setStatusFilter(e.target.value)}
-            className="h-9 bg-white border border-zinc-200 text-xs text-zinc-700 rounded-xl px-2.5 font-semibold focus:outline-none focus:border-teal-700"
+            className="h-9 bg-white border border-[#E6E4DF] text-xs text-[#2F3437] rounded-md px-2.5 font-semibold focus:outline-none focus:border-[#1F6E58]"
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="active">Đang hoạt động</option>
@@ -356,15 +351,15 @@ export const AdminUsersManagementView: React.FC = () => {
           </select>
 
           {/* Role Filters */}
-          <div className="inline-flex items-center bg-zinc-100 p-1 rounded-xl gap-1">
+          <div className="inline-flex items-center bg-[#F7F6F3] border border-[#E6E4DF] p-0.5 rounded-lg gap-0.5">
             {['all', 'Admin', 'Khách du lịch'].map((r) => (
               <button
                 key={r}
                 onClick={() => setRoleFilter(r)}
-                className={`h-7 px-3 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
+                className={`h-7 px-3 rounded-md text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                   roleFilter === r
-                    ? 'bg-[#142423] text-white shadow-2xs'
-                    : 'text-zinc-600 hover:text-zinc-950'
+                    ? 'bg-[#1F6E58] text-white'
+                    : 'text-zinc-600 hover:text-[#2F3437]'
                 }`}
               >
                 {r === 'all' ? 'Tất cả vai trò' : r}
@@ -375,8 +370,8 @@ export const AdminUsersManagementView: React.FC = () => {
       </div>
 
       {/* Users Table */}
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xs">
-        <div className="hidden md:grid grid-cols-12 gap-3 bg-zinc-50 px-6 py-3 text-[11px] font-bold uppercase tracking-wider text-zinc-500 border-b border-zinc-200">
+      <div className="overflow-hidden rounded-xl border border-[#E6E4DF] bg-white">
+        <div className="hidden md:grid grid-cols-12 gap-3 bg-[#F7F6F3] px-6 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 border-b border-[#E6E4DF]">
           <span className="col-span-4">Người dùng</span>
           <span className="col-span-3">Phân quyền (RBAC)</span>
           <span className="col-span-2 text-center">Trạng thái</span>
@@ -384,10 +379,10 @@ export const AdminUsersManagementView: React.FC = () => {
           <span className="col-span-1 text-right">Thao tác</span>
         </div>
 
-        <div className="divide-y divide-zinc-100">
+        <div className="divide-y divide-[#F0EFEA]">
           {isLoading ? (
             <div className="p-12 text-center space-y-3">
-              <RefreshCw className="w-6 h-6 text-teal-700 animate-spin mx-auto" />
+              <RefreshCw className="w-6 h-6 text-[#1F6E58] animate-spin mx-auto" />
               <p className="text-xs text-zinc-500 font-semibold">Đang nạp danh sách tài khoản từ hệ thống...</p>
             </div>
           ) : filteredUsers.length === 0 ? (
@@ -398,7 +393,7 @@ export const AdminUsersManagementView: React.FC = () => {
             filteredUsers.map((user) => (
               <div
                 key={user.id}
-                className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-zinc-50/80 transition text-sm"
+                className="flex flex-col md:grid md:grid-cols-12 gap-3 items-start md:items-center px-6 py-4 hover:bg-[#FAF9F7] transition text-sm"
               >
                 {/* User Info */}
                 <div className="md:col-span-4 flex items-center gap-3">
@@ -406,14 +401,14 @@ export const AdminUsersManagementView: React.FC = () => {
                     className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                       user.isLocked
                         ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                        : 'bg-[#142423] border border-[#26403E] text-teal-300'
+                        : 'bg-[#EBF5F1] border border-[#CBE4DA] text-[#1F6E58]'
                     }`}
                   >
                     {user.name.slice(0, 2).toUpperCase()}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <strong className={`font-bold ${user.isLocked ? 'text-zinc-400 line-through' : 'text-zinc-950'}`}>
+                      <strong className={`font-bold ${user.isLocked ? 'text-zinc-400 line-through' : 'text-[#2F3437]'}`}>
                         {user.name}
                       </strong>
                       {user.role === 'Admin' && (

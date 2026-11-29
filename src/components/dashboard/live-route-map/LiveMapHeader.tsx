@@ -47,22 +47,23 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
         : 'Ước tính theo tuyến';
 
   return (
-    <div className="p-4 sm:px-5 border-b border-zinc-200 bg-white z-10 space-y-3">
+    <div className="px-4 py-3 sm:px-5 border-b border-[#E6E4DF] bg-white z-10 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-bold text-zinc-950 leading-tight">
-            Bản đồ tuyến đường &amp; Điểm dừng
-          </h2>
-          <p className="text-xs text-zinc-500 mt-0.5 tabular-nums truncate">
-            {trip.originFull} → {trip.destinationFull} · {stopCount} điểm dừng · {totalRouteKm} km · ~{formatTravelDuration(totalTravelMinutes)} · {routeSourceLabel}
-          </p>
-        </div>
+        <p className="text-xs text-zinc-600 tabular-nums truncate min-w-0">
+          <span className="font-semibold text-[#2F3437]">{stopCount} điểm dừng</span>
+          <span className="mx-1.5 text-zinc-300">·</span>
+          <span className="font-mono font-semibold text-[#2F3437]">{totalRouteKm} km</span>
+          <span className="mx-1.5 text-zinc-300">·</span>
+          <span>~{formatTravelDuration(totalTravelMinutes)}</span>
+          <span className="mx-1.5 text-zinc-300">·</span>
+          <span>{routeSourceLabel}</span>
+        </p>
 
         <button
           type="button"
           onClick={handleFetchLiveWeather}
           disabled={isRefreshingWeather}
-          className="h-8 flex items-center gap-1.5 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-800 text-xs font-semibold transition disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+          className="h-8 flex items-center gap-1.5 px-3 rounded-md border border-[#E6E4DF] bg-white hover:bg-[#F7F6F3] text-[#1F6E58] text-xs font-semibold transition disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
           title="Cập nhật thời tiết tại các điểm dọc tuyến"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingWeather ? 'animate-spin' : ''}`} />
@@ -77,10 +78,10 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
             <button
               type="button"
               onClick={() => setDayFilter('all')}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap ${
+              className={`h-7 px-2.5 rounded-md text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap ${
                 dayFilter === 'all'
-                  ? 'bg-[#142423] text-white'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                  ? 'bg-[#1F6E58] text-white'
+                  : 'bg-[#F7F6F3] text-zinc-600 hover:bg-[#EFECE6] hover:text-[#2F3437]'
               }`}
             >
               Toàn hành trình
@@ -90,10 +91,10 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
                 key={day.dayIndex}
                 type="button"
                 onClick={() => setDayFilter(day.dayIndex)}
-                className={`h-8 px-3 rounded-lg text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap ${
+                className={`h-7 px-2.5 rounded-md text-xs font-semibold transition shrink-0 cursor-pointer whitespace-nowrap ${
                   dayFilter === day.dayIndex
-                    ? 'bg-teal-700 text-white'
-                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                    ? 'bg-[#1F6E58] text-white'
+                    : 'bg-[#F7F6F3] text-zinc-600 hover:bg-[#EFECE6] hover:text-[#2F3437]'
                 }`}
               >
                 Ngày {day.dayIndex}
@@ -104,14 +105,14 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
           <div />
         )}
 
-        <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-100 p-0.5 gap-0.5 shrink-0">
+        <div className="inline-flex items-center rounded-lg border border-[#E6E4DF] bg-[#F7F6F3] p-0.5 gap-0.5 shrink-0">
           <button
             type="button"
             onClick={() => setColorMode('status')}
             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
               colorMode === 'status'
-                ? 'bg-white text-zinc-950 shadow-2xs'
-                : 'text-zinc-600 hover:text-zinc-950'
+                ? 'bg-white text-[#2F3437] shadow-2xs'
+                : 'text-zinc-600 hover:text-[#2F3437]'
             }`}
           >
             Màu tiến độ
@@ -121,8 +122,8 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
             onClick={() => setColorMode('day_cluster')}
             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
               colorMode === 'day_cluster'
-                ? 'bg-teal-700 text-white shadow-2xs'
-                : 'text-zinc-600 hover:text-zinc-950'
+                ? 'bg-[#1F6E58] text-white shadow-2xs'
+                : 'text-zinc-600 hover:text-[#2F3437]'
             }`}
           >
             Màu theo ngày &amp; cụm

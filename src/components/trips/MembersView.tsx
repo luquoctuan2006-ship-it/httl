@@ -408,22 +408,22 @@ export const MembersView: React.FC<MembersViewProps> = ({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <section className="space-y-4 w-full min-w-0">
+      {/* Editorial Section Heading */}
+      <div className="pb-3 border-b border-[#E6E4DF] flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg sm:text-xl font-bold text-zinc-950 tracking-tight">
-            Thành viên đoàn
+          <h2 className="text-lg font-bold text-[#1F6E58] tracking-tight">
+            3. Thành viên đoàn
           </h2>
-          <p className="text-xs mt-0.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 text-zinc-500">
-            <span>{members.length} thành viên · {presentCount} có mặt · {onlineCount} trực tuyến</span>
+          <p className="text-xs text-[#9C6653] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+            <span>↓ {members.length} thành viên · {presentCount} có mặt · {onlineCount} trực tuyến</span>
             {isRealtimeSyncActive && (
-              <span className="font-semibold text-emerald-700">· Đồng bộ trực tiếp</span>
+              <span className="font-semibold text-[#1F6E58]">· Đồng bộ trực tiếp</span>
             )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           {onAddGuestCompanion && (
             <button
               type="button"
@@ -433,13 +433,13 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   ? `Mỗi hành khách chỉ có thể thêm tối đa ${MAX_GUEST_COMPANIONS_PER_PASSENGER} người thân đi cùng`
                   : 'Đăng ký người thân không có tài khoản'
               }
-              className={`h-9 flex items-center gap-1.5 px-3 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`h-8 flex items-center gap-1.5 px-3 rounded-md border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 companionLimitReached
                   ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
-                  : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800'
+                  : 'border-[#E6E4DF] bg-white hover:bg-[#F7F6F3] text-[#2F3437]'
               }`}
             >
-              <UserPlus className={`w-3.5 h-3.5 ${companionLimitReached ? 'text-rose-600' : 'text-teal-700'}`} />
+              <UserPlus className={`w-3.5 h-3.5 ${companionLimitReached ? 'text-rose-600' : 'text-[#1F6E58]'}`} />
               <span>
                 Thêm người thân{!isTripOwner ? ` (${myCompanionCount}/${MAX_GUEST_COMPANIONS_PER_PASSENGER})` : ''}
               </span>
@@ -450,7 +450,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="h-9 flex items-center gap-1.5 px-3.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Thêm thành viên</span>
@@ -461,7 +461,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
             <button
               type="button"
               onClick={() => setIsLeaveConfirmOpen(true)}
-              className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="h-8 flex items-center gap-1.5 px-3 rounded-md border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Rời chuyến</span>
@@ -472,17 +472,17 @@ export const MembersView: React.FC<MembersViewProps> = ({
 
       {/* Compact Collapsible Join Code & Guest Bar */}
       {(joinCode || (isTripOwner && onManageJoinCode)) && (
-        <div className="rounded-xl bg-white text-zinc-900 border border-zinc-200 overflow-hidden">
+        <div className="rounded-xl bg-[#F7F6F3] text-[#2F3437] border border-[#E6E4DF] overflow-hidden">
           <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
-              <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
-              <span className="font-semibold text-zinc-900">Mã mời tham gia:</span>
+              <KeyRound className="w-4 h-4 text-[#1F6E58] shrink-0" />
+              <span className="font-semibold text-[#2F3437]">Mã mời tham gia:</span>
               {joinCode ? (
                 <>
-                  <span className="font-mono font-bold tracking-wider text-sm text-teal-800 select-all">
+                  <span className="font-mono font-bold tracking-wider text-sm text-[#1F6E58] select-all">
                     {joinCode}
                   </span>
-                  <span className={`font-semibold ${effectiveCodeEnabled ? 'text-emerald-700' : 'text-rose-600'}`}>
+                  <span className={`font-semibold ${effectiveCodeEnabled ? 'text-[#1F6E58]' : 'text-rose-600'}`}>
                     · {codeExpired ? 'Đã hết hạn' : joinCodeEnabled ? 'Đang mở' : 'Tạm khóa'}
                   </span>
                   <span className={`tabular-nums flex items-center gap-1 ${codeExpired ? 'text-rose-600' : 'text-zinc-500'}`}>
@@ -501,24 +501,24 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopy('code')}
-                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-md border border-[#E6E4DF] bg-white hover:bg-[#FAF9F7] text-[#2F3437] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
-                    {copiedType === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedType === 'code' ? <Check className="w-3.5 h-3.5 text-[#1F6E58]" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedType === 'code' ? 'Đã chép' : 'Chép mã'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleCopy('link')}
-                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-md border border-[#CBE4DA] bg-[#EBF5F1] hover:bg-[#DFF0E9] text-[#1F6E58] text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
-                    {copiedType === 'link' ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Link2 className="w-3.5 h-3.5" />}
+                    {copiedType === 'link' ? <Check className="w-3.5 h-3.5 text-[#1F6E58]" /> : <Link2 className="w-3.5 h-3.5" />}
                     <span>{copiedType === 'link' ? 'Đã chép link' : 'Chép link'}</span>
                   </button>
                   {(isTripOwner || (effectiveCodeEnabled && onOpenGuestModeWithCode)) && (
                     <button
                       type="button"
                       onClick={() => setShowInviteDetails((prev) => !prev)}
-                      className="h-8 px-2.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-[#E6E4DF] bg-white hover:bg-[#EFECE6] text-[#2F3437] text-xs font-semibold transition cursor-pointer whitespace-nowrap"
                     >
                       {showInviteDetails ? 'Thu gọn' : 'Tùy chỉnh & Cổng khách'}
                     </button>
@@ -531,7 +531,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                     type="button"
                     disabled={isManagingCode}
                     onClick={() => void handleCodeAction('generate')}
-                    className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="h-8 px-3 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                     <span>{isManagingCode ? 'Đang tạo...' : 'Tạo mã mời'}</span>
@@ -542,7 +542,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
           </div>
 
           {showInviteDetails && joinCode && (
-            <div className="px-4 py-3.5 border-t border-zinc-200 bg-zinc-50/70 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start text-xs">
+            <div className="px-4 py-3.5 border-t border-[#E6E4DF] bg-white grid grid-cols-1 lg:grid-cols-12 gap-4 items-start text-xs">
               {isTripOwner && onManageJoinCode && (
                 <div className="lg:col-span-7 space-y-2.5">
                   <p className="text-zinc-600">
@@ -553,7 +553,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       type="button"
                       disabled={isManagingCode}
                       onClick={() => void handleCodeAction('rotate')}
-                      className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-[#E6E4DF] bg-white hover:bg-[#F7F6F3] text-[#2F3437] font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isManagingCode ? 'animate-spin' : ''}`} />
                       <span>Đổi mã mới</span>
@@ -562,9 +562,9 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       type="button"
                       disabled={isManagingCode}
                       onClick={() => void handleCodeAction('toggle')}
-                      className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="h-8 px-2.5 rounded-md border border-[#E6E4DF] bg-white hover:bg-[#F7F6F3] text-[#2F3437] font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
-                      {effectiveCodeEnabled ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-teal-700" />}
+                      {effectiveCodeEnabled ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-[#1F6E58]" />}
                       <span>{effectiveCodeEnabled ? 'Khóa mã' : codeExpired ? 'Gia hạn & Mở lại' : 'Mở lại mã'}</span>
                     </button>
                     <select
@@ -575,7 +575,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                         setSelectedExpiryMinutes(raw === 'unlimited' ? null : Number(raw));
                       }}
                       disabled={isManagingCode}
-                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-800 outline-none focus:border-teal-700 cursor-pointer"
+                      className="h-8 rounded-md border border-[#E6E4DF] bg-white px-2.5 font-semibold text-[#2F3437] outline-none focus:border-[#1F6E58] cursor-pointer"
                     >
                       {JOIN_CODE_EXPIRY_PRESETS.map((preset) => (
                         <option
@@ -590,7 +590,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       type="button"
                       disabled={isManagingCode}
                       onClick={() => void handleCodeAction('set_expiry')}
-                      className="h-8 px-3 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="h-8 px-3 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       Áp dụng
                     </button>
@@ -599,23 +599,23 @@ export const MembersView: React.FC<MembersViewProps> = ({
               )}
 
               {effectiveCodeEnabled && onOpenGuestModeWithCode && (
-                <div className={`${isTripOwner && onManageJoinCode ? 'lg:col-span-5 lg:border-l lg:border-zinc-200 lg:pl-4' : 'lg:col-span-12'} space-y-2`}>
-                  <div className="font-semibold text-zinc-900">Mở nhanh giao diện Hành khách</div>
+                <div className={`${isTripOwner && onManageJoinCode ? 'lg:col-span-5 lg:border-l lg:border-[#E6E4DF] lg:pl-4' : 'lg:col-span-12'} space-y-2`}>
+                  <div className="font-semibold text-[#2F3437]">Mở nhanh giao diện Hành khách</div>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="text"
                       value={guestPreviewName}
                       onChange={(e) => setGuestPreviewName(e.target.value)}
                       placeholder="Tên người thân (tùy chọn)"
-                      className="flex-1 h-8 rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-teal-700"
+                      className="flex-1 h-8 rounded-md border border-[#E6E4DF] bg-[#F7F6F3] px-3 text-xs text-[#2F3437] outline-none focus:bg-white focus:border-[#1F6E58]"
                     />
                     <button
                       type="button"
                       disabled={isOpeningGuestPreview}
                       onClick={() => void handleOpenGuestForRelative()}
-                      className="h-8 px-3 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="h-8 px-3 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
-                      <ExternalLink className="w-3.5 h-3.5 text-teal-300" />
+                      <ExternalLink className="w-3.5 h-3.5" />
                       <span>{isOpeningGuestPreview ? 'Đang mở...' : 'Mở giao diện'}</span>
                     </button>
                   </div>
@@ -634,13 +634,13 @@ export const MembersView: React.FC<MembersViewProps> = ({
 
       {/* Search active notice */}
       {normalizedQuery && (
-        <div className="px-4 py-2.5 bg-teal-50/70 border border-teal-200 rounded-lg flex items-center justify-between text-xs text-teal-950">
+        <div className="px-4 py-2.5 bg-[#EBF5F1] border border-[#CBE4DA] rounded-lg flex items-center justify-between text-xs text-[#1F6E58]">
           <span>Tìm kiếm thành viên theo: <strong>&quot;{searchQuery}&quot;</strong> ({filteredMembers.length} kết quả)</span>
           {onClearSearch && (
             <button
               type="button"
               onClick={onClearSearch}
-              className="font-semibold text-teal-700 hover:underline cursor-pointer"
+              className="font-semibold text-[#1F6E58] hover:underline cursor-pointer"
             >
               Xóa bộ lọc
             </button>
@@ -649,9 +649,9 @@ export const MembersView: React.FC<MembersViewProps> = ({
       )}
 
       {/* Clean Member Ledger Table */}
-      <div className="rounded-xl bg-white border border-zinc-200 overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E6E4DF] overflow-hidden">
         {members.length > 0 && (
-          <div className="px-4 sm:px-5 bg-zinc-50/60 border-b border-zinc-200 flex items-center gap-1 overflow-x-auto">
+          <div className="px-4 sm:px-5 bg-[#F7F6F3] border-b border-[#E6E4DF] flex items-center gap-1 overflow-x-auto">
             {(
               [
                 { id: 'all', label: 'Tất cả', count: members.length },
@@ -668,8 +668,8 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   onClick={() => setMemberFilter(tab.id)}
                   className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
                     active
-                      ? 'border-teal-700 text-teal-800'
-                      : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                      ? 'border-[#1F6E58] text-[#1F6E58]'
+                      : 'border-transparent text-zinc-500 hover:text-[#2F3437]'
                   }`}
                 >
                   {tab.label} ({tab.count})
@@ -680,7 +680,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
         )}
 
         {filteredMembers.length > 0 && (
-          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-4 px-5 py-2 bg-[#F7F6F3]/60 border-b border-[#E6E4DF] text-[11px] font-semibold text-zinc-500">
             <div className="col-span-4">Thành viên &amp; Vai trò</div>
             <div className="col-span-4">Liên hệ &amp; Lưu ý</div>
             <div className="col-span-3">Điểm danh</div>
@@ -697,7 +697,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   <button
                     type="button"
                     onClick={onClearSearch}
-                    className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+                    className="block mx-auto mt-2 text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                   >
                     Xem tất cả thành viên
                   </button>
@@ -709,7 +709,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setMemberFilter('all')}
-                  className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+                  className="block mx-auto mt-2 text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                 >
                   Xem tất cả thành viên
                 </button>
@@ -721,7 +721,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   <button
                     type="button"
                     onClick={handleOpenAddModal}
-                    className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+                    className="block mx-auto mt-2 text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                   >
                     + Thêm thành viên đầu tiên
                   </button>
@@ -730,7 +730,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
             )}
           </div>
         ) : (
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-[#F0EFEA]">
             {filteredMembers.map((member) => {
               const isOwnMember = Boolean(currentUserUid && member.uid === currentUserUid);
               const isInvitedByMe = Boolean(currentUserUid && member.invitedByUid === currentUserUid);
@@ -748,14 +748,12 @@ export const MembersView: React.FC<MembersViewProps> = ({
 
               const roleColor =
                 member.role === 'Trưởng đoàn'
-                  ? 'text-zinc-950'
-                  : member.role === 'Hướng dẫn viên'
-                    ? 'text-teal-700'
-                    : member.role === 'Tài xế'
-                      ? 'text-teal-800'
-                      : member.role === 'Khách VIP'
-                        ? 'text-amber-700'
-                        : 'text-zinc-600';
+                  ? 'text-[#2F3437]'
+                  : member.role === 'Hướng dẫn viên' || member.role === 'Tài xế'
+                    ? 'text-[#1F6E58]'
+                    : member.role === 'Khách VIP'
+                      ? 'text-amber-700'
+                      : 'text-zinc-600';
 
               const normalizedStatus =
                 member.attendanceStatus === 'Có mặt' || member.attendanceStatus === 'Vắng mặt'
@@ -765,20 +763,20 @@ export const MembersView: React.FC<MembersViewProps> = ({
               return (
                 <div
                   key={member.id}
-                  className="px-4 sm:px-5 py-3 grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-2.5 lg:gap-4 hover:bg-zinc-50/75 transition text-xs"
+                  className="px-4 sm:px-5 py-3 grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-2.5 lg:gap-4 hover:bg-[#FAF9F7] transition text-xs"
                 >
                   {/* Column 1: Avatar, Name, Role */}
                   <div className="lg:col-span-4 flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-[#142423] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[#EBF5F1] border border-[#CBE4DA] text-[#1F6E58] font-bold text-[11px] flex items-center justify-center shrink-0">
                       {member.avatar || getMemberInitials(member.name)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <h4 className="text-[13px] font-semibold text-zinc-950 truncate">
+                        <h4 className="text-[13px] font-semibold text-[#2F3437] truncate">
                           {member.name}
                         </h4>
                         {isOwnMember && (
-                          <span className="text-[11px] font-semibold text-teal-700 shrink-0">(Bạn)</span>
+                          <span className="text-[11px] font-semibold text-[#1F6E58] shrink-0">(Bạn)</span>
                         )}
                       </div>
                       <div className="text-[11px] text-zinc-500 truncate">
@@ -795,7 +793,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       {member.phone ? (
                         <a
                           href={`tel:${member.phone}`}
-                          className="inline-flex items-center gap-1 font-mono text-zinc-800 hover:text-teal-700 hover:underline tabular-nums"
+                          className="inline-flex items-center gap-1 font-mono text-[#2F3437] hover:text-[#1F6E58] hover:underline tabular-nums"
                         >
                           <Phone className="w-3 h-3 text-zinc-400 shrink-0" />
                           <span>{member.phone}</span>
@@ -804,7 +802,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                         <span className="text-zinc-400">Chưa có SĐT</span>
                       )}
                       {member.invitedByName && (
-                        <span className="text-teal-700 font-medium">
+                        <span className="text-[#1F6E58] font-medium">
                           · Đi cùng {member.invitedByName}
                         </span>
                       )}
@@ -820,11 +818,11 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   {/* Column 3: Attendance */}
                   <div className="lg:col-span-3 pl-11 lg:pl-0 flex items-center justify-between lg:justify-start">
                     {canToggleAttendance ? (
-                      <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 gap-0.5">
+                      <div className="inline-flex items-center rounded-lg border border-[#E6E4DF] bg-[#F7F6F3] p-0.5 gap-0.5">
                         {(
                           [
-                            { value: 'Chưa điểm danh', label: 'Chưa ĐD', activeCls: 'bg-[#142423] text-white' },
-                            { value: 'Có mặt', label: 'Có mặt', activeCls: 'bg-emerald-700 text-white' },
+                            { value: 'Chưa điểm danh', label: 'Chưa ĐD', activeCls: 'bg-[#2F3437] text-white' },
+                            { value: 'Có mặt', label: 'Có mặt', activeCls: 'bg-[#1F6E58] text-white' },
                             { value: 'Vắng mặt', label: 'Vắng mặt', activeCls: 'bg-rose-600 text-white' },
                           ] as const
                         ).map((opt) => {
@@ -840,7 +838,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                               className={`px-2 py-1 rounded-md text-[11px] font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap ${
                                 isActive
                                   ? opt.activeCls
-                                  : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
+                                  : 'text-zinc-600 hover:text-[#2F3437] hover:bg-white'
                               }`}
                             >
                               {updatingMemberId === member.id && isActive ? '...' : opt.label}
@@ -852,13 +850,13 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       <span
                         className={`font-semibold inline-flex items-center gap-1 ${
                           member.attendanceStatus === 'Có mặt'
-                            ? 'text-emerald-700'
+                            ? 'text-[#1F6E58]'
                             : member.attendanceStatus === 'Vắng mặt'
                               ? 'text-rose-700'
                               : 'text-zinc-500'
                         }`}
                       >
-                        <CheckCircle2 className={`w-3.5 h-3.5 ${member.attendanceStatus === 'Có mặt' ? 'text-emerald-700' : 'text-zinc-400'}`} />
+                        <CheckCircle2 className={`w-3.5 h-3.5 ${member.attendanceStatus === 'Có mặt' ? 'text-[#1F6E58]' : 'text-zinc-400'}`} />
                         <span>{member.attendanceStatus || 'Chưa điểm danh'}</span>
                       </span>
                     )}
@@ -870,7 +868,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleOpenEditModal(member)}
-                        className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
+                        className="p-1.5 rounded-md hover:bg-[#F7F6F3] text-zinc-400 hover:text-[#2F3437] transition cursor-pointer"
                         title="Chỉnh sửa thông tin"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
@@ -880,7 +878,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setDeletingMemberId(member.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
+                        className="p-1.5 rounded-md hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
                         title="Xóa thành viên"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1154,7 +1152,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
           />
         </div>
       </Modal>
-    </div>
+    </section>
   );
 };
 

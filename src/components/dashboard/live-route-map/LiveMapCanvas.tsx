@@ -72,7 +72,7 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
   return (
     <>
       {weatherNotice && (
-        <div className="bg-teal-700 text-white text-xs px-4 py-2 flex items-center justify-between z-20">
+        <div className="bg-[#1F6E58] text-white text-xs px-4 py-2 flex items-center justify-between z-20">
           <span>{weatherNotice}</span>
           <button type="button" onClick={() => setWeatherNotice(null)} className="font-bold cursor-pointer">
             ✕
@@ -81,12 +81,12 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
       )}
 
       {/* Interactive Map Canvas Container */}
-      <div className="relative w-full h-[380px] md:h-[430px] bg-zinc-100 overflow-hidden">
+      <div className="relative w-full h-[380px] md:h-[440px] bg-[#F7F6F3] overflow-hidden">
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
         {locatedStopsCount === 0 && (
           <div className="absolute inset-0 z-[5] flex items-center justify-center bg-white/85 pointer-events-none">
-            <p className="px-4 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-semibold text-zinc-600 shadow-sm">
+            <p className="px-4 py-2 rounded-lg bg-white border border-[#E6E4DF] text-xs font-semibold text-zinc-600 shadow-xs">
               Chưa có địa điểm tham quan có tọa độ trong phạm vi đang chọn.
             </p>
           </div>
@@ -94,8 +94,8 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
 
         {/* Top-Left Compact Legend for Day Spatial Clusters */}
         {colorMode === 'day_cluster' && dayClusters.length > 0 && (
-          <div className="absolute top-4 left-4 z-10 bg-white/95 border border-zinc-200 rounded-xl px-3 py-2 text-[11px] shadow-md max-w-[260px] space-y-1">
-            <div className="font-bold text-zinc-950">Cụm địa lý theo ngày</div>
+          <div className="absolute top-4 left-4 z-10 bg-white/95 border border-[#E6E4DF] rounded-xl px-3 py-2 text-[11px] shadow-md max-w-[260px] space-y-1">
+            <div className="font-bold text-[#2F3437]">Cụm địa lý theo ngày</div>
             <div className="space-y-0.5">
               {dayClusters.map((c) => (
                 <div key={c.dayIndex} className="flex items-center justify-between gap-2 text-zinc-700 tabular-nums">
@@ -112,14 +112,14 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
         )}
 
         {/* Floating Live Weather Widget (Top Right) */}
-        <div className="absolute top-4 right-4 bg-white/95 rounded-2xl p-3 shadow-lg border border-zinc-200 z-10 max-w-xs space-y-1.5">
+        <div className="absolute top-4 right-4 bg-white/95 rounded-xl p-3 shadow-md border border-[#E6E4DF] z-10 max-w-xs space-y-1.5">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 border border-teal-200">
-              <CloudSun className="w-6 h-6" />
+            <div className="w-9 h-9 rounded-lg bg-[#EBF5F1] text-[#1F6E58] flex items-center justify-center shrink-0 border border-[#CBE4DA]">
+              <CloudSun className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-bold text-zinc-950 leading-tight tabular-nums">
+                <span className="text-base font-bold text-[#2F3437] leading-tight tabular-nums">
                   {hasWeatherData ? `${displayTemp}°C` : '—'}
                 </span>
                 <span className="text-xs font-semibold text-zinc-700 truncate">
@@ -128,13 +128,13 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
               </div>
               <div className="text-[11px] text-zinc-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                 <span className="flex items-center gap-0.5">
-                  <Droplets className="w-3 h-3 text-teal-700" />
+                  <Droplets className="w-3 h-3 text-[#1F6E58]" />
                   Mưa: {displayRain}
                   {displayRainTime ? ` (${displayRainTime})` : ''}
                 </span>
                 {typeof displayHumidity === 'number' && displayHumidity > 0 && (
                   <span className="flex items-center gap-0.5">
-                    <Wind className="w-3 h-3 text-zinc-600" /> {displayHumidity}%
+                    <Wind className="w-3 h-3 text-zinc-500" /> {displayHumidity}%
                   </span>
                 )}
               </div>
@@ -142,14 +142,14 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
           </div>
 
           {(currentStopWeather || nextStopWeather || stopForecasts.length > 1 || weather.lastFetched) && (
-            <div className="pt-1.5 border-t border-zinc-100 text-[10px] text-zinc-600 space-y-0.5">
+            <div className="pt-1.5 border-t border-[#E6E4DF] text-[10px] text-zinc-600 space-y-0.5">
               {currentStopWeather && (
-                <div className="truncate font-semibold text-zinc-800">
+                <div className="truncate font-semibold text-[#2F3437]">
                   Hiện tại ở #{currentStop?.order} {currentStopWeather.stopName}
                 </div>
               )}
               {nextStopWeather && nextStop && nextStopWeather.stopId !== currentStopWeather?.stopId && (
-                <div className="truncate text-teal-800 font-semibold">
+                <div className="truncate text-[#1F6E58] font-semibold">
                   Kế tiếp ở #{nextStop.order} {nextStop.name}: {nextStopWeather.temp}°C · {nextStopWeather.description}
                   {nextStopWeather.rainProb ? ` (Mưa ${nextStopWeather.rainProb})` : ''}
                 </div>
@@ -168,39 +168,39 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
 
         {/* Floating Route & Schedule Progress Card (Bottom Left) */}
         {totalStops > 0 && (
-          <div className="absolute bottom-4 left-4 max-w-sm sm:max-w-md bg-[#142423]/95 text-white rounded-2xl p-3.5 shadow-xl border border-[#26403E] z-10 space-y-2">
+          <div className="absolute bottom-4 left-4 max-w-sm sm:max-w-md bg-white/95 text-[#2F3437] rounded-xl p-3.5 shadow-md border border-[#E6E4DF] z-10 space-y-2">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#192B29] text-teal-300 border border-[#26403E] flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 rounded-lg bg-[#EBF5F1] text-[#1F6E58] border border-[#CBE4DA] flex items-center justify-center shrink-0">
                   <Route className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">
+                  <div className="text-xs font-bold text-[#2F3437] truncate">
                     Tiến độ tuyến: {completedStops}/{totalStops} điểm ({stopProgressPercent}%)
                   </div>
-                  <div className="text-[11px] text-zinc-300 truncate">
+                  <div className="text-[11px] text-zinc-500 truncate">
                     {totalActivitiesCount > 0
                       ? `${completedActivitiesCount}/${totalActivitiesCount} hoàn tất (${activityProgressPercent}%) · ${confirmedActivitiesCount}/${totalActivitiesCount} sẵn sàng`
                       : `Tổng ${totalRouteKm} km · ~${formatTravelDuration(totalTravelMinutes)}`}
                   </div>
                 </div>
               </div>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-teal-500/20 text-teal-200 border border-teal-500/35 shrink-0 tabular-nums">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#EBF5F1] text-[#1F6E58] border border-[#CBE4DA] shrink-0 tabular-nums">
                 {totalRouteKm} km
               </span>
             </div>
 
-            <div className="w-full h-1.5 rounded-full bg-[#26403E] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#EFECE6] overflow-hidden">
               <div
-                className="h-full rounded-full bg-teal-400 transition-all duration-300"
+                className="h-full rounded-full bg-[#1F6E58] transition-all duration-300"
                 style={{ width: `${stopProgressPercent}%` }}
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-300 pt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-600 pt-0.5">
               {nextStop && currentStop ? (
                 <span className="truncate">
-                  Chặng kế: <strong className="text-white">#{currentStop.order} → #{nextStop.order} {nextStop.name}</strong>{' '}
+                  Chặng kế: <strong className="text-[#2F3437]">#{currentStop.order} → #{nextStop.order} {nextStop.name}</strong>{' '}
                   {nextStop.hasCoordinates && nextLegDistanceKm > 0
                     ? `(${nextLegDistanceKm} km · ~${formatTravelDuration(nextLegMinutes)})`
                     : !nextStop.hasCoordinates
@@ -209,17 +209,17 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
                 </span>
               ) : currentStop ? (
                 <span className="truncate">
-                  Đang tham quan: <strong className="text-white">#{currentStop.order} {currentStop.name}</strong>
+                  Đang tham quan: <strong className="text-[#2F3437]">#{currentStop.order} {currentStop.name}</strong>
                 </span>
               ) : null}
-              <span className="flex items-center gap-1 text-amber-300 font-semibold shrink-0 tabular-nums">
+              <span className="flex items-center gap-1 text-[#9C6653] font-semibold shrink-0 tabular-nums">
                 <Clock className="w-3 h-3" />
                 Còn {remainingKm} km (~{formatTravelDuration(remainingMinutes)})
               </span>
             </div>
 
             {unlocatedStopsCount > 0 && (
-              <div className="text-[10px] text-rose-300">
+              <div className="text-[10px] text-rose-700 font-medium">
                 {unlocatedStopsCount} điểm chưa có tọa độ nên chưa hiển thị trên bản đồ và chưa tính quãng đường.
               </div>
             )}
@@ -227,12 +227,12 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
         )}
 
         {/* Map Controls (Bottom Right) */}
-        <div className="absolute bottom-4 right-4 flex flex-col bg-[#142423] rounded-xl shadow-md border border-[#26403E] overflow-hidden z-10">
+        <div className="absolute bottom-4 right-4 flex flex-col bg-white rounded-lg shadow-md border border-[#E6E4DF] overflow-hidden z-10">
           <button
             type="button"
             onClick={handleZoomIn}
             title="Phóng to"
-            className="p-2 text-zinc-200 hover:bg-[#192B29] border-b border-[#26403E] transition cursor-pointer"
+            className="p-2 text-[#2F3437] hover:bg-[#F7F6F3] border-b border-[#E6E4DF] transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -240,7 +240,7 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
             type="button"
             onClick={handleZoomOut}
             title="Thu nhỏ"
-            className="p-2 text-zinc-200 hover:bg-[#192B29] border-b border-[#26403E] transition cursor-pointer"
+            className="p-2 text-[#2F3437] hover:bg-[#F7F6F3] border-b border-[#E6E4DF] transition cursor-pointer"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -248,7 +248,7 @@ export const LiveMapCanvas: React.FC<LiveMapCanvasProps> = (props) => {
             type="button"
             onClick={handleFitRoute}
             title="Xem toàn bộ tuyến đường"
-            className="p-2 text-teal-300 hover:bg-[#192B29] transition cursor-pointer"
+            className="p-2 text-[#1F6E58] hover:bg-[#EBF5F1] transition cursor-pointer"
           >
             <Maximize2 className="w-4 h-4" />
           </button>

@@ -187,19 +187,14 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
         </div>
       )}
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs">
+      {/* Editorial Section Header */}
+      <div className="pb-3 border-b border-[#E6E4DF] flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[11px] font-semibold">
-            <span className="uppercase tracking-wider text-teal-700">
-              Trung tâm Điều khiển AI Gemini
-            </span>
-            <span className="text-zinc-300">·</span>
-            <span className="text-zinc-500">Gemini Dynamic Model Engine</span>
-          </div>
-          <h2 className="mt-1.5 text-xl font-bold tracking-tight text-zinc-950">Giám sát &amp; Quản lý Hệ thống AI</h2>
-          <p className="mt-1 text-xs text-zinc-500 max-w-2xl">
-            Lựa chọn mô hình AI đang chạy thực tế trên máy chủ (áp dụng trực tiếp cho người dùng), theo dõi thời gian phản hồi, kiểm soát tỷ lệ lỗi và tinh chỉnh System Prompt.
+          <h2 className="text-lg font-bold tracking-tight text-[#1F6E58]">
+            Giám sát &amp; Quản lý Hệ thống AI
+          </h2>
+          <p className="mt-0.5 text-xs text-[#9C6653] max-w-2xl">
+            ↓ Chọn mô hình Gemini trên máy chủ, theo dõi độ trễ và tinh chỉnh System Prompt
           </p>
         </div>
 
@@ -207,17 +202,17 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
           <button
             onClick={handleTestAICall}
             disabled={isTesting}
-            className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 font-semibold text-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+            className="h-8 flex items-center gap-1.5 px-3 rounded-md bg-white hover:bg-[#F7F6F3] border border-[#E6E4DF] text-[#2F3437] font-semibold text-xs transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
           >
-            <Activity className={`w-4 h-4 ${isTesting ? 'animate-pulse text-amber-600' : 'text-teal-700'}`} />
+            <Activity className={`w-3.5 h-3.5 ${isTesting ? 'animate-pulse text-amber-600' : 'text-[#1F6E58]'}`} />
             <span>{isTesting ? 'Đang kiểm tra...' : 'Kiểm Tra Kết Nối AI (Ping)'}</span>
           </button>
           {onOpenAIPlanner && (
             <button
               onClick={onOpenAIPlanner}
-              className="h-9 flex items-center gap-2 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs shadow-xs transition cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 flex items-center gap-1.5 px-3.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold text-xs transition cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Compass className="w-4 h-4" />
+              <Compass className="w-3.5 h-3.5" />
               <span>Chạy AI Tạo Tour</span>
             </button>
           )}
@@ -227,14 +222,14 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
       {/* Kết quả Test Ping nếu có */}
       {testResult && (
         <div
-          className={`p-4 rounded-2xl border text-xs flex items-center justify-between transition-all ${
+          className={`p-4 rounded-xl border text-xs flex items-center justify-between transition-all ${
             testResult.success
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              ? 'bg-[#EBF5F1] border-[#CBE4DA] text-[#1F6E58]'
               : 'bg-rose-50 border-rose-200 text-rose-900'
           }`}
         >
           <div className="flex items-center gap-3">
-            {testResult.success ? <CheckCircle2 className="w-5 h-5 text-emerald-700" /> : <AlertTriangle className="w-5 h-5 text-rose-600" />}
+            {testResult.success ? <CheckCircle2 className="w-5 h-5 text-[#1F6E58]" /> : <AlertTriangle className="w-5 h-5 text-rose-600" />}
             <div>
               <strong className="block font-bold">
                 {testResult.success ? 'Kết nối Gemini API thành công!' : 'Kết nối Gemini API gặp lỗi!'}
@@ -251,13 +246,13 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Khối Cấu hình Tham số AI (5 cols) */}
-        <div className="lg:col-span-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-            <h3 className="font-bold text-zinc-950 text-sm flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-teal-700" />
+        <div className="lg:col-span-5 rounded-xl border border-[#E6E4DF] bg-white p-6 space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E6E4DF]">
+            <h3 className="font-bold text-[#2F3437] text-sm flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-[#1F6E58]" />
               Cấu hình Model &amp; Tham số Hoạt động
             </h3>
-            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-50 text-teal-800 border border-teal-200">
+            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#EBF5F1] text-[#1F6E58] border border-[#CBE4DA]">
               Active Server Core
             </span>
           </div>

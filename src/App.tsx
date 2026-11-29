@@ -60,7 +60,7 @@ const SyncConflictModal = lazy(() =>
 );
 
 const FullPageLoadingFallback = ({ message = 'Đang tải giao diện...' }: { message?: string }) => (
-  <div className="min-h-screen bg-[#F5F6F4] flex items-center justify-center text-sm text-zinc-600 font-medium">
+  <div className="min-h-screen bg-white flex items-center justify-center text-sm text-zinc-600 font-medium">
     {message}
   </div>
 );
@@ -72,7 +72,7 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<string>('schedule');
   const prevAuthSessionRef = useRef<string>('');
   const [currentDayIndex, setCurrentDayIndex] = useState<number>(1);
-  const [filterMode, setFilterMode] = useState<'timeline' | 'all'>('timeline');
+  const [filterMode, setFilterMode] = useState<'timeline' | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Modals & toast state
@@ -506,6 +506,7 @@ export default function App() {
     onOpenEditTripModal: actions.handleOpenEditTripModal,
     onDeleteTrip: actions.handleDeleteTrip,
     onCloneTrip: actions.handleCloneTrip,
+    onRefreshCoverPhoto: actions.handleRefreshCoverPhoto,
     onSelectWaypoint: actions.handleSelectWaypoint,
     onScanAlerts: () => handleScanRealtimeAlerts(false),
     isScanningAlerts,
@@ -546,7 +547,7 @@ export default function App() {
       {persistence.hydratingTripId && (
         <div
           role="status"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#142423] text-teal-100 text-xs font-semibold border border-[#26403E] shadow-lg"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#2F3437] text-white text-xs font-semibold border border-[#2F3437] shadow-lg"
         >
           Đang tải chi tiết chuyến đi...
         </div>
@@ -698,7 +699,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold transition-all duration-300 bg-[#142423] text-white border-[#26403E] animate-in fade-in slide-in-from-bottom-2"
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-xl border text-xs font-semibold transition-all duration-300 bg-[#2F3437] text-white border-[#2F3437] animate-in fade-in slide-in-from-bottom-2"
         >
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
@@ -706,7 +707,7 @@ export default function App() {
                 ? 'bg-rose-400'
                 : toastMessage.type === 'info'
                   ? 'bg-amber-400'
-                  : 'bg-teal-400'
+                  : 'bg-[#8CD3BE]'
             }`}
           />
           <span className="flex-1">{toastMessage.text}</span>
@@ -716,7 +717,7 @@ export default function App() {
                 toastMessage.onAction?.();
                 setToastMessage(null);
               }}
-              className="ml-2 h-7 px-2.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="ml-2 h-7 px-2.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white text-[11px] font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>{toastMessage.actionLabel || 'Hoàn tác'}</span>

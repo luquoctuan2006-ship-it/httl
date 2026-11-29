@@ -85,15 +85,15 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
 
   return (
     <>
-      <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden">
+      <div className="bg-white text-[#2F3437] rounded-xl border border-[#E6E4DF] overflow-hidden">
         {/* Toolbar */}
-        <div className="px-4 py-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center bg-zinc-100 p-1 rounded-xl text-xs font-semibold gap-1">
+        <div className="px-4 py-3 border-b border-[#E6E4DF] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center bg-[#F7F6F3] p-0.5 rounded-lg border border-[#E6E4DF] text-xs font-semibold gap-0.5">
             <button
               type="button"
               onClick={() => setActiveTab('invoices')}
-              className={`h-8 px-3 rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'invoices' ? 'bg-[#142423] text-white' : 'text-zinc-600 hover:text-zinc-950'
+              className={`h-8 px-3 rounded-md transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'invoices' ? 'bg-[#1F6E58] text-white' : 'text-zinc-600 hover:text-[#2F3437]'
               }`}
             >
               <Receipt className="w-3.5 h-3.5" />
@@ -105,8 +105,8 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
             <button
               type="button"
               onClick={() => setActiveTab('activities')}
-              className={`h-8 px-3 rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'activities' ? 'bg-[#142423] text-white' : 'text-zinc-600 hover:text-zinc-950'
+              className={`h-8 px-3 rounded-md transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'activities' ? 'bg-[#1F6E58] text-white' : 'text-zinc-600 hover:text-[#2F3437]'
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -138,7 +138,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
             )}
 
             {filteredInvoices.length > 0 && (
-              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-[#F7F6F3] border-b border-[#E6E4DF] text-[11px] font-semibold text-zinc-500">
                 <div className="col-span-6">Nội dung &amp; Chứng từ</div>
                 <div className="col-span-3">Hạng mục / Ngày</div>
                 <div className="col-span-2 text-right">Thực chi</div>
@@ -158,7 +158,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                   <button
                     type="button"
                     onClick={onClearSearch}
-                    className="text-teal-700 font-semibold hover:underline cursor-pointer"
+                    className="text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                   >
                     Xem tất cả hóa đơn
                   </button>
@@ -166,14 +166,14 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                   <button
                     type="button"
                     onClick={onCreateInvoice}
-                    className="text-teal-700 font-semibold hover:underline cursor-pointer"
+                    className="text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                   >
                     + Ghi nhận hóa đơn / phiếu chi đầu tiên
                   </button>
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100">
+              <div className="divide-y divide-[#F0EFEA]">
                 {filteredInvoices.map((inv) => {
                   const linkedActTitle = inv.linkedActivityId
                     ? activityTitleById.get(inv.linkedActivityId)
@@ -186,7 +186,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                   return (
                     <div
                       key={inv.id}
-                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2.5 md:gap-4 hover:bg-zinc-50/80 transition"
+                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2.5 md:gap-4 hover:bg-[#FAF9F7] transition"
                     >
                       <div className="md:col-span-6 flex items-start gap-3 min-w-0">
                         {hasReceipt ? (
@@ -194,7 +194,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                             type="button"
                             onClick={() => onPreviewReceipt(inv)}
                             title="Xem ảnh chứng từ đính kèm"
-                            className="w-9 h-9 rounded-lg overflow-hidden border border-teal-200 shrink-0 relative group cursor-pointer"
+                            className="w-9 h-9 rounded-lg overflow-hidden border border-[#CBE4DA] shrink-0 relative group cursor-pointer"
                           >
                             <ReceiptImage
                               tripId={trip.id}
@@ -208,21 +208,21 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                             </span>
                           </button>
                         ) : (
-                          <div className="w-9 h-9 rounded-lg bg-zinc-100 text-teal-800 flex items-center justify-center shrink-0 border border-zinc-200">
+                          <div className="w-9 h-9 rounded-lg bg-[#F7F6F3] text-[#1F6E58] flex items-center justify-center shrink-0 border border-[#E6E4DF]">
                             <Receipt className="w-4 h-4" />
                           </div>
                         )}
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h5 className="font-semibold text-zinc-950 text-[13px] truncate">
+                            <h5 className="font-semibold text-[#2F3437] text-[13px] truncate">
                               {inv.title}
                             </h5>
                             {hasReceipt && (
                               <button
                                 type="button"
                                 onClick={() => onPreviewReceipt(inv)}
-                                className="text-[11px] font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                className="text-[11px] font-semibold text-[#1F6E58] hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
                               >
                                 <Eye className="w-3 h-3" />
                                 <span>Xem ảnh</span>
@@ -236,7 +236,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                             )}
                             {inv.vendor && <span>{inv.vendor}</span>}
                             {linkedActTitle && (
-                              <span className="text-teal-700 font-medium inline-flex items-center gap-1">
+                              <span className="text-[#1F6E58] font-medium inline-flex items-center gap-1">
                                 <Link2 className="w-3 h-3 shrink-0" />
                                 <span>Thay dự toán: {linkedActTitle}</span>
                               </span>
@@ -248,7 +248,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                       </div>
 
                       <div className="md:col-span-3 text-[11px] text-zinc-600 flex flex-wrap md:flex-col gap-x-2 gap-y-0.5 pl-12 md:pl-0">
-                        <span className="font-medium text-zinc-800">
+                        <span className="font-medium text-[#2F3437]">
                           {INVOICE_CATEGORY_LABELS[inv.category] || inv.category}
                         </span>
                         <span className="text-zinc-500 tabular-nums">
@@ -268,7 +268,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                           <button
                             type="button"
                             onClick={() => onEditInvoice(inv)}
-                            className="p-1.5 rounded-lg hover:bg-teal-50 text-zinc-400 hover:text-teal-700 transition cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-[#EBF5F1] text-zinc-400 hover:text-[#1F6E58] transition cursor-pointer"
                             title="Chỉnh sửa hóa đơn"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -276,7 +276,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                           <button
                             type="button"
                             onClick={() => setInvoiceToDelete(inv)}
-                            className="p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
                             title="Xóa hóa đơn"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -295,7 +295,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
         {activeTab === 'activities' && (
           <div className="text-xs">
             {filteredActivities.length > 0 && (
-              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-[#F7F6F3] border-b border-[#E6E4DF] text-[11px] font-semibold text-zinc-500">
                 <div className="col-span-6">Hoạt động &amp; Địa điểm</div>
                 <div className="col-span-3">Loại &amp; Trạng thái tính chi</div>
                 <div className="col-span-2 text-right">Dự kiến</div>
@@ -315,14 +315,14 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                   <button
                     type="button"
                     onClick={onClearSearch}
-                    className="text-teal-700 font-semibold hover:underline cursor-pointer"
+                    className="text-[#1F6E58] font-semibold hover:underline cursor-pointer"
                   >
                     Xem tất cả hoạt động có chi phí
                   </button>
                 )}
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100">
+              <div className="divide-y divide-[#F0EFEA]">
                 {filteredActivities.map((act) => {
                   const isLinkedToInvoice = linkedActivityIds.has(act.id);
                   const isPendingApproval = act.status === 'Chờ duyệt';
@@ -341,26 +341,26 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                           : 'Dự kiến lịch trình';
 
                   const statusTone = isLinkedToInvoice
-                    ? 'text-teal-700'
+                    ? 'text-[#1F6E58]'
                     : isPendingApproval
                       ? 'text-amber-700'
                       : isBriefing
                         ? 'text-zinc-500'
                         : act.status === 'Hoàn tất'
-                          ? 'text-emerald-700'
+                          ? 'text-[#1F6E58]'
                           : 'text-zinc-700';
 
                   return (
                     <div
                       key={act.id}
-                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2 md:gap-4 hover:bg-zinc-50/80 transition"
+                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2 md:gap-4 hover:bg-[#FAF9F7] transition"
                     >
                       <div className="md:col-span-6 flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-600 flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#F7F6F3] border border-[#E6E4DF] text-zinc-600 flex items-center justify-center shrink-0">
                           <Tag className="w-3.5 h-3.5" />
                         </div>
                         <div className="min-w-0">
-                          <h5 className="font-semibold text-zinc-950 text-[13px] truncate">
+                          <h5 className="font-semibold text-[#2F3437] text-[13px] truncate">
                             {act.title}
                           </h5>
                           <div className="text-[11px] text-zinc-500 truncate mt-0.5 tabular-nums">
@@ -381,7 +381,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                         <div className="md:col-span-2 md:text-right">
                           <span
                             className={`font-mono font-bold text-sm tabular-nums ${
-                              isExcludedFromTotal ? 'line-through text-zinc-400' : 'text-zinc-950'
+                              isExcludedFromTotal ? 'line-through text-zinc-400' : 'text-[#2F3437]'
                             }`}
                           >
                             {(act.cost || 0).toLocaleString('vi-VN')} ₫
@@ -392,7 +392,7 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                           <button
                             type="button"
                             onClick={() => onEditActivity(act)}
-                            className="p-1.5 rounded-lg hover:bg-zinc-200 text-zinc-500 hover:text-zinc-950 transition cursor-pointer"
+                            className="p-1.5 rounded-md hover:bg-[#F7F6F3] text-zinc-500 hover:text-[#2F3437] transition cursor-pointer"
                             title="Chỉnh sửa chi phí hoạt động"
                           >
                             <Edit3 className="w-3.5 h-3.5" />

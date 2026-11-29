@@ -42,7 +42,7 @@ body {
 }
 
 ::selection {
-  background-color: #0f766e;
+  background-color: #1F6E58;
   color: #ffffff;
 }
 
@@ -56,12 +56,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.35);
+  background: rgba(113, 113, 122, 0.3);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(15, 118, 110, 0.6);
+  background: rgba(31, 110, 88, 0.6);
 }
 
 @keyframes fade-in {

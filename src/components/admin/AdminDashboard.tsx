@@ -1,6 +1,5 @@
-import React, { Suspense, lazy, useState } from "react";
-import { Sidebar } from "../dashboard/Sidebar";
-import { Header } from "../dashboard/Header";
+import React, { Suspense, lazy } from "react";
+import { WorkspaceTopShell, type WorkspaceTabItem } from "../dashboard/WorkspaceTopShell";
 import { TimelineSchedule } from "../dashboard/TimelineSchedule";
 import { OfflineIndicator } from "../dashboard/OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
@@ -97,6 +96,7 @@ export function AdminDashboard({
   onAddGuestCompanion,
   onRemoveGuestCompanion,
   onOpenGuestModeWithCode,
+  onRefreshCoverPhoto,
   isMemberRealtimeConnected = false,
 }: {
   trip: TripData | null;
@@ -157,23 +157,22 @@ export function AdminDashboard({
   onAddGuestCompanion?: (payload: { name: string; phone?: string; specialPreference?: string }) => Promise<void>;
   onRemoveGuestCompanion?: (memberId: string) => Promise<void>;
   onOpenGuestModeWithCode?: (joinCode: string, guestName?: string) => Promise<void>;
+  onRefreshCoverPhoto?: () => Promise<void>;
   isMemberRealtimeConnected?: boolean;
 }) {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-
   const emptyTripNotice = (
-    <div className="rounded-2xl bg-white border border-zinc-200 p-10 text-center space-y-4">
-      <div className="w-12 h-12 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center mx-auto">
+    <div className="rounded-xl bg-[#F7F6F3] border border-[#E6E4DF] p-10 text-center space-y-4">
+      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E4DF] text-[#1F6E58] flex items-center justify-center mx-auto">
         <Compass className="w-6 h-6" />
       </div>
-      <h3 className="text-lg font-bold text-zinc-950">Chưa có chuyến đi nào được chọn</h3>
+      <h3 className="text-lg font-bold text-[#2F3437]">Chưa có chuyến đi nào được chọn</h3>
       <p className="text-xs text-zinc-500 max-w-md mx-auto">
         Chọn một chuyến đi trong mục Quản lý chuyến đi hoặc tạo mới để điều phối lịch trình, bản đồ, thành viên và ngân sách.
       </p>
       <button
         type="button"
         onClick={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-        className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+        className="h-9 px-4 rounded-lg bg-[#1F6E58] hover:bg-[#185745] text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
       >
         + Tạo chuyến đi mới
       </button>
@@ -182,49 +181,56 @@ export function AdminDashboard({
 
   const activeAlertsCount = trip ? (trip.alerts || []).length : 0;
 
+  const adminTabs: WorkspaceTabItem[] = [
+    { id: 'users', label: 'Người dùng' },
+    { id: 'trips', label: 'Quản lý chuyến đi', badge: trips.length },
+    { id: 'ai', label: 'Quản lý AI' },
+  ];
+
+  const tripSecondaryTabs: WorkspaceTabItem[] = trip
+    ? [
+        { id: 'schedule', label: '1. Lịch trình' },
+        { id: 'map', label: '2. Bản đồ tuyến' },
+        { id: 'members', label: '3. Thành viên' },
+        { id: 'budget', label: '4. Ngân sách' },
+      ]
+    : [];
+
   return (
-    <div className="relative flex min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#F5F6F4] text-zinc-900 font-['Plus_Jakarta_Sans',sans-serif]">
-      <div className="relative flex min-h-full lg:h-full w-full min-w-0">
-      <Sidebar
+    <div className="min-h-screen w-full bg-white text-[#2F3437] flex flex-col">
+      <WorkspaceTopShell
+        trip={trip}
+        authUser={authUser}
+        role="admin"
         currentTab={currentTab}
-        userName={authUser.name}
-        userRole={authUser.role}
-        onLogout={onLogout}
-        onOpenAccount={onOpenAccount}
+        tabs={adminTabs}
+        secondaryTabs={tripSecondaryTabs}
         onSelectTab={handleSelectTab}
-        tripCount={trips.length}
-        hasActiveTrip={Boolean(trip)}
-        onOpenAIPlanner={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-        isMobileOpen={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSelectActivity={(act, dayIdx) => {
+          setSelectedActivity(act);
+          setCurrentDayIndex(dayIdx);
+          setCurrentTab('schedule');
+        }}
+        onSelectLocation={() => setCurrentTab('map')}
+        onSelectMember={() => setCurrentTab('members')}
+        onToggleAttendance={handleToggleMemberAttendance}
+        onOpenEditTripModal={trip ? () => onOpenEditTripModal?.(trip) : undefined}
+        onDeleteCurrentTrip={trip ? () => onDeleteTrip?.(trip.id) : undefined}
+        onRefreshCoverPhoto={trip ? onRefreshCoverPhoto : undefined}
+        onOpenCreateTrip={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
+        onOpenAccount={onOpenAccount}
+        onLogout={onLogout}
+        currentUserUid={authUser.id}
       />
 
-      <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-y-auto">
-        <Header
-          trip={trip}
-          role="admin"
-          currentUserUid={authUser.id}
-          onOpenEditTripModal={trip ? () => onOpenEditTripModal?.(trip) : undefined}
-          onDeleteCurrentTrip={trip ? () => onDeleteTrip?.(trip.id) : undefined}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          onSelectActivity={(act, dayIdx) => {
-            setSelectedActivity(act);
-            setCurrentDayIndex(dayIdx);
-            setCurrentTab('schedule');
-          }}
-          onSelectLocation={() => setCurrentTab('map')}
-          onSelectMember={() => setCurrentTab('members')}
-          onToggleAttendance={handleToggleMemberAttendance}
-          onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
+      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-6 space-y-6 min-w-0">
+        <OfflineIndicator
+          pendingSyncCount={pendingSyncCount}
+          cachedAt={cachedAt}
+          onRetrySync={onRetryOfflineSync}
         />
-
-        <main className="flex-1 p-3 sm:p-5 md:p-6 space-y-6 max-w-[1680px] w-full mx-auto min-w-0">
-          <OfflineIndicator
-            pendingSyncCount={pendingSyncCount}
-            cachedAt={cachedAt}
-            onRetrySync={onRetryOfflineSync}
-          />
 
           {firebaseStatus === 'error' && (
             <div
@@ -356,7 +362,6 @@ export function AdminDashboard({
           )}
 
         </main>
-      </div>
 
       {trip && isAddActivityOpen && (
         <Suspense fallback={null}>
@@ -401,7 +406,6 @@ export function AdminDashboard({
           />
         </Suspense>
       )}
-      </div>
     </div>
   );
 }

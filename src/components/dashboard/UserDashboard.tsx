@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
-import { Sidebar } from "./Sidebar";
-import { Header } from "./Header";
+import { WorkspaceTopShell, type WorkspaceTabItem } from "./WorkspaceTopShell";
 import { TimelineSchedule } from "./TimelineSchedule";
 import { OfflineIndicator } from "./OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
@@ -99,6 +98,7 @@ export function UserDashboard({
   onRemoveGuestCompanion,
   onOpenGuestModeWithCode,
   onLeaveTrip,
+  onRefreshCoverPhoto,
   isMemberRealtimeConnected = false,
 }: {
   trip: TripData | null;
@@ -165,9 +165,9 @@ export function UserDashboard({
   onRemoveGuestCompanion?: (memberId: string) => Promise<void>;
   onOpenGuestModeWithCode?: (joinCode: string, guestName?: string) => Promise<void>;
   onLeaveTrip?: () => Promise<void>;
+  onRefreshCoverPhoto?: () => Promise<void>;
   isMemberRealtimeConnected?: boolean;
 }) {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const isTripOwner = trip ? isUserTripOwnerOrAdmin(trip, authUser.id, authUser.role) : true;
   const isParticipant = Boolean(trip && !isTripOwner);
@@ -198,12 +198,12 @@ export function UserDashboard({
   };
 
   const renderEmptyState = () => (
-    <div className="rounded-2xl bg-white border border-zinc-200 p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto my-8">
-      <div className="w-12 h-12 rounded-xl bg-[#142423] text-teal-300 flex items-center justify-center mx-auto">
+    <div className="rounded-xl bg-[#F7F6F3] border border-[#E6E4DF] p-8 sm:p-12 text-center space-y-5 max-w-2xl mx-auto my-8">
+      <div className="w-12 h-12 rounded-xl bg-white border border-[#E6E4DF] text-[#1F6E58] flex items-center justify-center mx-auto shadow-2xs">
         <Compass className="w-6 h-6" />
       </div>
       <div className="space-y-2">
-        <h2 className="text-xl sm:text-2xl font-bold text-zinc-950">
+        <h2 className="text-xl sm:text-2xl font-bold text-[#2F3437]">
           Chào {authUser.name}, bạn chưa có chuyến đi nào
         </h2>
         <p className="text-xs sm:text-sm text-zinc-500 max-w-lg mx-auto leading-relaxed">
@@ -214,7 +214,7 @@ export function UserDashboard({
         <button
           type="button"
           onClick={onOpenAIPlanner || onOpenTraditionalPlanner || (() => setIsAIPlannerOpen(true))}
-          className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+          className="h-9 px-4 rounded-lg bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold text-xs transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <CalendarPlus className="w-4 h-4" />
           <span>Tạo chuyến đi đầu tiên</span>
@@ -223,9 +223,9 @@ export function UserDashboard({
           <button
             type="button"
             onClick={onOpenJoinModal}
-            className="h-9 px-4 rounded-xl bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs border border-zinc-200 transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            className="h-9 px-4 rounded-lg bg-white hover:bg-[#FAF9F7] text-[#2F3437] font-semibold text-xs border border-[#E6E4DF] transition inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
-            <KeyRound className="w-4 h-4 text-teal-700" />
+            <KeyRound className="w-4 h-4 text-[#1F6E58]" />
             <span>Tham gia bằng mã</span>
           </button>
         )}
@@ -233,51 +233,54 @@ export function UserDashboard({
     </div>
   );
 
+  const workspaceTabs: WorkspaceTabItem[] = [
+    { id: "schedule", label: "1. Lịch trình" },
+    { id: "map", label: "2. Bản đồ tuyến" },
+    { id: "members", label: "3. Thành viên" },
+    ...(!isParticipant ? [{ id: "budget", label: "4. Ngân sách" }] : []),
+    {
+      id: "trips",
+      label: isParticipant ? "4. Danh sách chuyến" : "5. Danh sách chuyến",
+      badge: trips.length,
+    },
+  ];
+
   return (
-    <div className="relative flex min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden bg-[#F5F6F4] text-zinc-900">
-      <div className="relative flex min-h-full lg:h-full w-full min-w-0">
-        <Sidebar
-          currentTab={currentTab}
-          userName={authUser.name}
-          userRole={authUser.role}
-          onLogout={onLogout}
-          onOpenAccount={onOpenAccount}
-          onSelectTab={(tab) => setCurrentTab(tab)}
-          tripCount={trips.length}
-          onOpenAIPlanner={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
-          onOpenJoinTrip={onOpenJoinModal}
-          hideBudgetTab={isParticipant}
-          isMobileOpen={isMobileSidebarOpen}
-          onCloseMobile={() => setIsMobileSidebarOpen(false)}
+    <div className="min-h-screen w-full bg-white text-[#2F3437] flex flex-col">
+      <WorkspaceTopShell
+        trip={trip}
+        authUser={authUser}
+        role="user"
+        currentTab={currentTab}
+        tabs={workspaceTabs}
+        onSelectTab={(tab) => setCurrentTab(tab)}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSelectActivity={(act, dayIdx) => {
+          setSelectedActivity(act);
+          setCurrentDayIndex(dayIdx);
+          setCurrentTab("schedule");
+        }}
+        onSelectLocation={() => setCurrentTab("map")}
+        onSelectMember={() => setCurrentTab("members")}
+        onToggleAttendance={handleToggleMemberAttendance}
+        onOpenEditTripModal={trip && isTripOwner ? () => onOpenEditTripModal?.(trip) : undefined}
+        onDeleteCurrentTrip={trip && isTripOwner ? () => onDeleteTrip?.(trip.id) : undefined}
+        onRefreshCoverPhoto={trip && isTripOwner ? onRefreshCoverPhoto : undefined}
+        onOpenCreateTrip={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
+        onOpenJoinTrip={onOpenJoinModal}
+        onOpenAccount={onOpenAccount}
+        onLogout={onLogout}
+        isTripParticipant={isParticipant}
+        currentUserUid={authUser.id}
+      />
+
+      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-6 space-y-6 min-w-0">
+        <OfflineIndicator
+          pendingSyncCount={pendingSyncCount}
+          cachedAt={cachedAt}
+          onRetrySync={onRetryOfflineSync}
         />
-
-        <div className="flex-1 flex flex-col min-w-0 lg:h-screen lg:overflow-y-auto">
-          <Header
-            trip={trip}
-            role="user"
-            isTripParticipant={isParticipant}
-            currentUserUid={authUser.id}
-            onOpenEditTripModal={trip && isTripOwner ? () => onOpenEditTripModal?.(trip) : undefined}
-            onDeleteCurrentTrip={trip && isTripOwner ? () => onDeleteTrip?.(trip.id) : undefined}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onSelectActivity={(act, dayIdx) => {
-              setSelectedActivity(act);
-              setCurrentDayIndex(dayIdx);
-              setCurrentTab("schedule");
-            }}
-            onSelectLocation={() => setCurrentTab("map")}
-            onSelectMember={() => setCurrentTab("members")}
-            onToggleAttendance={handleToggleMemberAttendance}
-            onOpenMobileMenu={() => setIsMobileSidebarOpen(true)}
-          />
-
-          <main className="flex-1 p-4 sm:p-6 space-y-5 max-w-[1480px] w-full mx-auto min-w-0">
-            <OfflineIndicator
-              pendingSyncCount={pendingSyncCount}
-              cachedAt={cachedAt}
-              onRetrySync={onRetryOfflineSync}
-            />
 
             {trip && firebaseStatus === "error" && (
               <div
@@ -289,7 +292,7 @@ export function UserDashboard({
             )}
 
             {searchQuery && (
-              <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 flex items-center justify-between text-xs text-teal-950">
+              <div className="rounded-lg border border-[#CBE4DA] bg-[#EBF5F1] px-4 py-2.5 flex items-center justify-between text-xs text-[#1F6E58]">
                 <span className="font-medium">
                   Đang lọc theo từ khóa: <strong className="font-semibold">&quot;{searchQuery}&quot;</strong>
                 </span>
@@ -304,7 +307,7 @@ export function UserDashboard({
             )}
 
             {!tripsLoaded ? (
-              <div className="rounded-xl bg-white border border-zinc-200 p-12 text-center text-sm text-zinc-500 font-medium">
+              <div className="rounded-xl bg-[#F7F6F3] border border-[#E6E4DF] p-12 text-center text-sm text-zinc-500 font-medium">
                 Đang tải dữ liệu chuyến đi của bạn...
               </div>
             ) : currentTab === "trips" ? (
@@ -418,15 +421,15 @@ export function UserDashboard({
 
                 {currentTab === "budget" &&
                   (isParticipant ? (
-                    <div className="rounded-xl bg-white border border-zinc-200 p-8 text-center space-y-3">
-                      <h3 className="text-base font-bold text-zinc-950">Thông tin ngân sách nội bộ</h3>
+                    <div className="rounded-xl bg-[#F7F6F3] border border-[#E6E4DF] p-8 text-center space-y-3">
+                      <h3 className="text-base font-bold text-[#2F3437]">Thông tin ngân sách nội bộ</h3>
                       <p className="text-xs text-zinc-500 max-w-md mx-auto">
                         Ngân sách và chứng từ chi phí chỉ hiển thị cho chủ chuyến đi hoặc quản trị viên.
                       </p>
                       <button
                         type="button"
                         onClick={() => setCurrentTab("schedule")}
-                        className="h-9 px-4 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer"
+                        className="h-9 px-4 rounded-lg bg-[#1F6E58] hover:bg-[#185745] text-white text-xs font-semibold transition cursor-pointer"
                       >
                         Quay lại Lịch trình
                       </button>
@@ -445,54 +448,52 @@ export function UserDashboard({
                   ))}
               </>
             )}
-          </main>
-        </div>
+      </main>
 
-        {trip && isTripOwner && isAddActivityOpen && (
-          <Suspense fallback={null}>
-            <AddActivityModal
-              isOpen={isAddActivityOpen}
-              onClose={() => setIsAddActivityOpen(false)}
-              dayIndex={currentDayIndex}
-              days={trip.days}
-              defaultLocation={trip.destinationFull}
-              onAdd={handleAddActivity}
-            />
-          </Suspense>
-        )}
-        {trip && isAlertsModalOpen && (
-          <Suspense fallback={null}>
-            <AlertsListModal
-              isOpen={isAlertsModalOpen}
-              onClose={() => setIsAlertsModalOpen(false)}
-              alerts={visibleTripAlerts}
-              onDismissAlert={isTripOwner ? handleDismissAlert : undefined}
-              onTriggerAI={
-                isTripOwner && onOpenScheduleOptimize
-                  ? () => {
-                      setIsAlertsModalOpen(false);
-                      onOpenScheduleOptimize("ai");
-                    }
-                  : undefined
-              }
-              onScanAlerts={isTripOwner ? onScanAlerts : undefined}
-              isScanningAlerts={isScanningAlerts}
-            />
-          </Suspense>
-        )}
-        {selectedActivity && (
-          <Suspense fallback={null}>
-            <ActivityDetailModal
-              activity={selectedActivity}
-              onClose={() => setSelectedActivity(null)}
-              onUpdateStatus={isTripOwner ? handleUpdateActivityStatus : undefined}
-              onDeleteActivity={isTripOwner ? handleDeleteActivity : undefined}
-              onEditActivity={isTripOwner ? handleEditActivity : undefined}
-              canEdit={isTripOwner}
-            />
-          </Suspense>
-        )}
-      </div>
+      {trip && isTripOwner && isAddActivityOpen && (
+        <Suspense fallback={null}>
+          <AddActivityModal
+            isOpen={isAddActivityOpen}
+            onClose={() => setIsAddActivityOpen(false)}
+            dayIndex={currentDayIndex}
+            days={trip.days}
+            defaultLocation={trip.destinationFull}
+            onAdd={handleAddActivity}
+          />
+        </Suspense>
+      )}
+      {trip && isAlertsModalOpen && (
+        <Suspense fallback={null}>
+          <AlertsListModal
+            isOpen={isAlertsModalOpen}
+            onClose={() => setIsAlertsModalOpen(false)}
+            alerts={visibleTripAlerts}
+            onDismissAlert={isTripOwner ? handleDismissAlert : undefined}
+            onTriggerAI={
+              isTripOwner && onOpenScheduleOptimize
+                ? () => {
+                    setIsAlertsModalOpen(false);
+                    onOpenScheduleOptimize("ai");
+                  }
+                : undefined
+            }
+            onScanAlerts={isTripOwner ? onScanAlerts : undefined}
+            isScanningAlerts={isScanningAlerts}
+          />
+        </Suspense>
+      )}
+      {selectedActivity && (
+        <Suspense fallback={null}>
+          <ActivityDetailModal
+            activity={selectedActivity}
+            onClose={() => setSelectedActivity(null)}
+            onUpdateStatus={isTripOwner ? handleUpdateActivityStatus : undefined}
+            onDeleteActivity={isTripOwner ? handleDeleteActivity : undefined}
+            onEditActivity={isTripOwner ? handleEditActivity : undefined}
+            canEdit={isTripOwner}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

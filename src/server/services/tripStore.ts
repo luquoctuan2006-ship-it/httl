@@ -28,6 +28,7 @@ const TRIP_SUMMARY_FIELDS = [
   'originFull',
   'destination',
   'destinationFull',
+  'coverImageUrl',
   'destinationsCount',
   'totalKm',
   'vehicle',
