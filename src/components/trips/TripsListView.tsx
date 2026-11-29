@@ -15,7 +15,10 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { fetchDestinationCoverPhoto } from '../../services/destinationPhotoClient';
+import {
+  fetchDestinationCoverPhoto,
+  getDestinationCoverImageSrc,
+} from '../../services/destinationPhotoClient';
 import { TripData } from '../../types/travel';
 import { isUserTripOwnerOrAdmin } from '../../utils/trip/tripJoinHelpers';
 
@@ -90,9 +93,9 @@ const TripCoverPhoto: React.FC<{ trip: Pick<TripData, 'coverImageUrl' | 'destina
     >
       {photoUrl && !loadError ? (
         <img
-          src={photoUrl}
+          src={getDestinationCoverImageSrc(photoUrl) || undefined}
           alt={trip.destinationFull ? `Cảnh quan ${trip.destinationFull}` : trip.title}
-          referrerPolicy="no-referrer"
+          referrerPolicy="strict-origin-when-cross-origin"
           onError={() => {
             setLoadError(true);
             if (!trip.coverImageUrl || coverRetryRef.current) return;

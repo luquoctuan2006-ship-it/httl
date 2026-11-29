@@ -130,6 +130,8 @@ test('isAllowedPixabayImageUrl and trip normalizers validate coverImageUrl stric
   assert.equal(isAllowedPixabayImageUrl('https://cdn.pixabay.com/photo/2024/01/01/abc_1280.jpg'), true);
   assert.equal(isAllowedPixabayImageUrl('http://cdn.pixabay.com/photo/2024/01/01/abc_1280.jpg'), false);
   assert.equal(isAllowedPixabayImageUrl('https://evil-pixabay.com/abc.jpg'), false);
+  assert.equal(isAllowedPixabayImageUrl('https://images.pixabay.com/photo/2024/01/01/abc.jpg'), false);
+  assert.equal(isAllowedPixabayImageUrl('https://cdn.pixabay.com/other/abc.jpg'), false);
   assert.equal(isAllowedPixabayImageUrl('javascript:alert(1)'), false);
 
   const validUrl = 'https://cdn.pixabay.com/photo/2024/01/01/202_1280.jpg';
@@ -219,6 +221,36 @@ test('POST /api/trips and GET /api/trips/destination-photo resolve Pixabay cover
     const lookupJson = (await lookupRes.json()) as { success: boolean; photo: { url: string } | null };
     assert.equal(lookupJson.success, true);
     assert.ok(lookupJson.photo?.url.includes('v=2'));
+
+    const originalFetch = globalThis.fetch;
+    let upstreamRequest: Request | string | URL | undefined;
+    globalThis.fetch = async (input) => {
+      upstreamRequest = input;
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        headers: { 'Content-Type': 'image/jpeg' },
+      });
+    };
+    try {
+      const imageUrl = 'https://cdn.pixabay.com/photo/2024/01/01/cover_1280.jpg';
+      const proxyRes = await originalFetch(
+        `${baseUrl}/api/trips/cover-image?url=${encodeURIComponent(imageUrl)}`,
+      );
+      assert.equal(proxyRes.status, 200);
+      assert.equal(proxyRes.headers.get('content-type'), 'image/jpeg');
+      assert.equal(proxyRes.headers.get('cache-control'), 'public, max-age=86400, stale-while-revalidate=604800');
+      assert.deepEqual(new Uint8Array(await proxyRes.arrayBuffer()), new Uint8Array([0xff, 0xd8, 0xff]));
+      assert.equal(
+        upstreamRequest instanceof Request ? upstreamRequest.url : String(upstreamRequest),
+        imageUrl,
+      );
+
+      const rejectedProxyRes = await originalFetch(
+        `${baseUrl}/api/trips/cover-image?url=${encodeURIComponent('https://example.com/image.jpg')}`,
+      );
+      assert.equal(rejectedProxyRes.status, 400);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }

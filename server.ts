@@ -49,6 +49,7 @@ app.use(
     crossOriginEmbedderPolicy: false,
     crossOriginOpenerPolicy: false,
     crossOriginResourcePolicy: false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -149,6 +150,17 @@ const joinCodeRateLimiter = rateLimit({
   },
 });
 
+const coverImageRateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Bạn đã tải quá nhiều ảnh trong thời gian ngắn. Vui lòng thử lại sau.',
+  },
+});
+
 const geocodeRateLimiter = rateLimit({
   windowMs: 60 * 1000,
   limit: 20,
@@ -182,6 +194,7 @@ geminiService.startFirestoreCleanupInterval();
 registerTripManagementRoutes(app, {
   requireAuth,
   joinRateLimiter: joinCodeRateLimiter,
+  coverImageRateLimiter,
   requireFirestore,
   listTripsForUser: tripStore.listTripsForUser,
   loadUserTrips: tripStore.loadUserTrips,

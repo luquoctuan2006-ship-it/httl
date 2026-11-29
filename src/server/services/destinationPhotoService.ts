@@ -371,9 +371,14 @@ export function isAllowedPixabayImageUrl(raw: unknown): raw is string {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 500) return false;
   try {
     const parsed = new URL(raw.trim());
+    const isPixabayImagePath =
+      (parsed.hostname === 'pixabay.com' && parsed.pathname.startsWith('/get/')) ||
+      (parsed.hostname === 'cdn.pixabay.com' && parsed.pathname.startsWith('/photo/'));
     return (
       parsed.protocol === 'https:' &&
-      (parsed.hostname === 'pixabay.com' || parsed.hostname.endsWith('.pixabay.com'))
+      !parsed.username &&
+      !parsed.password &&
+      isPixabayImagePath
     );
   } catch {
     return false;

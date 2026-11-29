@@ -7,7 +7,10 @@ import {
   MapPin,
   RefreshCw,
 } from 'lucide-react';
-import { fetchDestinationCoverPhoto } from '../../services/destinationPhotoClient';
+import {
+  fetchDestinationCoverPhoto,
+  getDestinationCoverImageSrc,
+} from '../../services/destinationPhotoClient';
 import type { DaySchedule } from '../../types/travel';
 import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
 
@@ -233,13 +236,13 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
     >
       {imageSrc ? (
         <img
-          src={imageSrc}
+          src={getDestinationCoverImageSrc(imageSrc) || undefined}
           alt={
             isTripContextTab && trip?.destinationFull
               ? `Cảnh quan ${trip.destinationFull}`
               : 'Cảnh quan hành trình Voyager'
           }
-          referrerPolicy="no-referrer"
+          referrerPolicy="strict-origin-when-cross-origin"
           onError={() => {
             setCoverLoadError(true);
             if (!trip || coverRetryRef.current) return;

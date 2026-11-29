@@ -1,5 +1,23 @@
 import { authenticatedFetch, safeJsonResponse } from '../api';
 
+export function getDestinationCoverImageSrc(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const isPixabayImage =
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      ((parsed.hostname === 'pixabay.com' && parsed.pathname.startsWith('/get/')) ||
+        (parsed.hostname === 'cdn.pixabay.com' && parsed.pathname.startsWith('/photo/')));
+    return isPixabayImage
+      ? `/api/trips/cover-image?url=${encodeURIComponent(parsed.toString())}`
+      : url;
+  } catch {
+    return url;
+  }
+}
+
 export interface DestinationCoverPhotoResponse {
   url: string;
   queryUsed: string;

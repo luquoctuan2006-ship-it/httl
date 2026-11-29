@@ -34,6 +34,7 @@ import {
   type RouteWeatherTarget,
 } from '../../utils/route/weatherParser';
 import {
+  isAllowedPixabayImageUrl,
   resolveDestinationCoverPhoto,
   type DestinationPhotoResult,
   type ResolveDestinationPhotoInput,
@@ -44,6 +45,7 @@ type AuthenticatedRequest = Request & { authUser?: DecodedIdToken };
 interface TripManagementRouteDependencies {
   requireAuth: RequestHandler;
   joinRateLimiter?: RequestHandler;
+  coverImageRateLimiter?: RequestHandler;
   requireFirestore: () => Firestore;
   listTripsForUser: (
     user: DecodedIdToken,
@@ -73,6 +75,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
   const {
     requireAuth,
     joinRateLimiter,
+    coverImageRateLimiter,
     requireFirestore,
     listTripsForUser,
     loadUserTrips,
@@ -88,6 +91,70 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
 
   const passThrough: RequestHandler = (_req, _res, next) => next();
   const joinLimiter = joinRateLimiter || passThrough;
+  const coverImageLimiter = coverImageRateLimiter || passThrough;
+
+  app.get('/api/trips/cover-image', coverImageLimiter, async (req, res) => {
+    const imageUrl = req.query.url;
+    if (!isAllowedPixabayImageUrl(imageUrl)) {
+      return res.status(400).json({ success: false, error: 'URL ảnh Pixabay không hợp lệ.' });
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+    try {
+      const upstream = await fetch(imageUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      if (!upstream.ok) {
+        return res.status(502).json({ success: false, error: 'Không thể tải ảnh từ Pixabay.' });
+      }
+
+      const contentType = upstream.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+      const allowedContentTypes = new Set(['image/avif', 'image/jpeg', 'image/png', 'image/webp']);
+      if (!contentType || !allowedContentTypes.has(contentType) || !upstream.body) {
+        return res.status(502).json({ success: false, error: 'Pixabay trả về định dạng ảnh không được hỗ trợ.' });
+      }
+
+      const maxImageBytes = 8 * 1024 * 1024;
+      const contentLength = Number(upstream.headers.get('content-length'));
+      if (Number.isFinite(contentLength) && contentLength > maxImageBytes) {
+        return res.status(413).json({ success: false, error: 'Ảnh Pixabay vượt quá dung lượng cho phép.' });
+      }
+
+      const reader = upstream.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxImageBytes) {
+          await reader.cancel();
+          return res.status(413).json({ success: false, error: 'Ảnh Pixabay vượt quá dung lượng cho phép.' });
+        }
+        chunks.push(value);
+      }
+
+      const image = Buffer.concat(chunks, totalBytes);
+      res.set({
+        'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+        'Content-Length': String(totalBytes),
+        'Content-Type': contentType,
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.status(200).send(image);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return res.status(504).json({ success: false, error: 'Pixabay không phản hồi kịp thời.' });
+      }
+      console.warn('[Pixabay Photo] Không thể tải ảnh proxy:', error);
+      return res.status(502).json({ success: false, error: 'Không thể tải ảnh từ Pixabay.' });
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
 
   async function resolveTripByJoinCode(rawCode: string): Promise<TripData | null> {
     if (findTripByJoinCode) {
