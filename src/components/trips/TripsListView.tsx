@@ -247,6 +247,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                     key={trip.coverImageUrl || 'default'}
                     src={trip.coverImageUrl || coastalRouteImg}
                     alt={trip.destinationFull ? `Cảnh quan ${trip.destinationFull}` : trip.title}
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       if (e.currentTarget.dataset.fallbackApplied) return;
                       e.currentTarget.dataset.fallbackApplied = '1';

@@ -1192,7 +1192,9 @@ export function useTripActions({
 
   const handleRefreshCoverPhoto = async () => {
     if (!ensureTripOwner(trip)) return;
-    const nextVariant = (coverVariantByTripIdRef.current[trip.id] ?? 0) + 1;
+    const nextVariant = trip.coverImageUrl
+      ? (coverVariantByTripIdRef.current[trip.id] ?? 0) + 1
+      : 0;
     coverVariantByTripIdRef.current[trip.id] = nextVariant;
 
     const photo = await fetchDestinationCoverPhoto({

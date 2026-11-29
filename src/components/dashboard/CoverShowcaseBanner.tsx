@@ -217,6 +217,7 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
             ? `Cảnh quan ${trip.destinationFull}`
             : 'Cảnh quan hành trình Voyager'
         }
+        referrerPolicy="no-referrer"
         onError={() => setCoverLoadError(true)}
         className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 ${
           isExpanded && canExpand ? 'scale-[1.01] opacity-100' : 'opacity-90'
