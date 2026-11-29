@@ -11,7 +11,6 @@ import {
   MapPin,
   Plane,
   Plus,
-  RefreshCw,
   Search,
   Trash2,
   UserCog,
@@ -20,7 +19,7 @@ import {
 import type { Activity, TripData } from '../../types/travel';
 import type { AuthUser } from '../../types/auth';
 import { Modal } from '../common/Modal';
-import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
+import { CoverShowcaseBanner } from './CoverShowcaseBanner';
 
 export interface WorkspaceTabItem {
   id: string;
@@ -39,6 +38,7 @@ interface WorkspaceTopShellProps {
   searchQuery: string;
   onSearchChange: (query: string) => void;
   onSelectActivity?: (activity: Activity, dayIndex: number) => void;
+  onSelectDay?: (dayIndex: number) => void;
   onSelectLocation?: (locationName: string) => void;
   onSelectMember?: (memberId: string) => void;
   onToggleAttendance?: (memberId: string) => void;
@@ -64,6 +64,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   searchQuery,
   onSearchChange,
   onSelectActivity,
+  onSelectDay,
   onSelectLocation,
   onSelectMember,
   onToggleAttendance,
@@ -83,17 +84,11 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isTripDetailsOpen, setIsTripDetailsOpen] = useState(false);
-  const [coverLoadError, setCoverLoadError] = useState(false);
-  const [isRefreshingCover, setIsRefreshingCover] = useState(false);
 
   useEffect(() => {
     setIsDeleteConfirmOpen(false);
     setIsTripDetailsOpen(false);
   }, [trip?.id]);
-
-  useEffect(() => {
-    setCoverLoadError(false);
-  }, [trip?.id, trip?.coverImageUrl]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -458,51 +453,14 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
         </div>
       </header>
 
-      {/* Scenic Panoramic Cover Banner (Travel Planner OS style) */}
-      <div className="relative h-24 sm:h-32 w-full overflow-hidden border-b border-[#E4E2DC] bg-[#ECEAE3]">
-        <img
-          src={isTripContextTab && trip?.coverImageUrl && !coverLoadError ? trip.coverImageUrl : coastalRouteImg}
-          alt={isTripContextTab && trip?.destinationFull ? `Cảnh quan ${trip.destinationFull}` : 'Cảnh quan hành trình Voyager'}
-          onError={() => setCoverLoadError(true)}
-          className="w-full h-full object-cover object-center opacity-90 transition-opacity duration-300"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-transparent via-[#F5F4EF]/15 to-[#F5F4EF]/80"
-        />
-        <div className="absolute inset-0 max-w-[1360px] mx-auto px-4 sm:px-8 py-2.5 flex items-start justify-between pointer-events-none">
-          <div>
-            {isTripContextTab && trip && onRefreshCoverPhoto && (
-              <button
-                type="button"
-                disabled={isRefreshingCover}
-                onClick={async () => {
-                  if (isRefreshingCover) return;
-                  setIsRefreshingCover(true);
-                  try {
-                    await onRefreshCoverPhoto();
-                  } finally {
-                    setIsRefreshingCover(false);
-                  }
-                }}
-                title="Tìm ảnh bìa mới theo nơi đến qua Pixabay"
-                className="pointer-events-auto h-7 px-2.5 rounded-md bg-white/90 hover:bg-white text-[#2F3437] border border-[#E6E4DF] shadow-2xs text-[11px] font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
-              >
-                <RefreshCw className={`w-3 h-3 text-[#1F6E58] ${isRefreshingCover ? 'animate-spin' : ''}`} />
-                <span>{isRefreshingCover ? 'Đang tìm ảnh...' : 'Đổi ảnh bìa'}</span>
-              </button>
-            )}
-          </div>
-          <div className="text-right hidden sm:block self-end">
-            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold tracking-[0.14em] uppercase bg-[#1F6E58] text-white shadow-2xs">
-              VOYAGER WORKSPACE
-            </span>
-            <div className="text-xs font-bold tracking-wider uppercase text-[#2F3437] mt-1 drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">
-              {trip ? `${trip.origin} — ${trip.destination}` : 'TRAVEL PLANNER OS'}
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Scenic Panoramic Cover Banner (mở rộng full ảnh + full lịch trình khi lăn/kéo lên) */}
+      <CoverShowcaseBanner
+        trip={trip}
+        isTripContextTab={isTripContextTab}
+        onRefreshCoverPhoto={onRefreshCoverPhoto}
+        onSelectDay={onSelectDay}
+        variantLabel="VOYAGER WORKSPACE"
+      />
 
       {/* Document Page Header + Horizontal Section Tabs (Transparent over soft canvas) */}
       <div className="bg-transparent border-b border-[#E4E2DC]">

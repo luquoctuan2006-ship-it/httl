@@ -30,7 +30,7 @@ import {
   isStaffRole,
 } from '../../utils/trip/tripJoinHelpers';
 import { OfflineIndicator } from '../dashboard/OfflineIndicator';
-import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
+import { CoverShowcaseBanner } from '../dashboard/CoverShowcaseBanner';
 
 const LiveRouteMap = lazy(() =>
   import('../dashboard/LiveRouteMap').then((m) => ({ default: m.LiveRouteMap })),
@@ -226,24 +226,33 @@ export const GuestTripView: React.FC<GuestTripViewProps> = ({
         </div>
       </header>
 
-      {/* Panoramic Scenic Cover Strip */}
-      <div className="relative h-24 sm:h-28 w-full overflow-hidden border-b border-[#E4E2DC] bg-[#ECEAE3]">
-        <img
-          key={guestTrip.coverImageUrl || 'default'}
-          src={guestTrip.coverImageUrl || coastalRouteImg}
-          alt={guestTrip.destinationFull ? `Cảnh quan ${guestTrip.destinationFull}` : guestTrip.title}
-          onError={(e) => {
-            if (e.currentTarget.dataset.fallbackApplied) return;
-            e.currentTarget.dataset.fallbackApplied = '1';
-            e.currentTarget.src = coastalRouteImg;
-          }}
-          className="w-full h-full object-cover object-center opacity-85"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-transparent via-[#F5F4EF]/15 to-[#F5F4EF]/80"
-        />
-      </div>
+      {/* Panoramic Scenic Cover Strip (lăn chuột lên để mở full ảnh & lịch trình) */}
+      <CoverShowcaseBanner
+        trip={{
+          id: guestTrip.id,
+          code: guestTrip.code,
+          title: guestTrip.title,
+          status: guestTrip.status,
+          dates: guestTrip.dates,
+          origin: guestTrip.origin,
+          originFull: guestTrip.originFull,
+          destination: guestTrip.destination,
+          destinationFull: guestTrip.destinationFull,
+          coverImageUrl: guestTrip.coverImageUrl,
+          totalKm: guestTrip.totalKm,
+          vehicle: guestTrip.vehicle,
+          totalDays: guestTrip.totalDays,
+          totalActivities: guestTrip.totalActivities,
+          membersTotal: guestTrip.membersTotal,
+          days: guestTrip.days,
+        }}
+        isTripContextTab
+        onSelectDay={(dayIdx) => {
+          setSelectedDayIndex(dayIdx);
+          setActiveTab('schedule');
+        }}
+        variantLabel="HÀNH KHÁCH · LỊCH TRÌNH"
+      />
 
       {/* Document Title Header + Editorial Tabs */}
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 bg-transparent">

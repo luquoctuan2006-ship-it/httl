@@ -261,6 +261,10 @@ export function UserDashboard({
           setCurrentDayIndex(dayIdx);
           setCurrentTab("schedule");
         }}
+        onSelectDay={(dayIdx) => {
+          setCurrentDayIndex(dayIdx);
+          setCurrentTab("schedule");
+        }}
         onSelectLocation={() => setCurrentTab("map")}
         onSelectMember={() => setCurrentTab("members")}
         onToggleAttendance={handleToggleMemberAttendance}
