@@ -3,6 +3,7 @@ import type { ReferenceCostRecord, SystemConfig } from '../types/systemConfig';
 
 export const ALLOWED_AI_MODELS = [
   'gemini-4-hydrogen',
+  'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
 ];
 

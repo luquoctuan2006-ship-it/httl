@@ -55,7 +55,7 @@ Menu quản trị có bốn mục chính: **Tổng quan**, **Quản lý người
    - `VITE_CARTO_API_KEY` dùng để tải tile bản đồ CARTO; key này được gửi từ trình duyệt nên hãy giới hạn domain được phép sử dụng trong CARTO.
    - `GEMINI_API_KEY` chỉ dùng phía server; không đổi thành `VITE_*` và không đưa vào mã client.
    - Đặt Firebase Admin service account ở `secrets/firebase-service-account.json`, hoặc chỉ định đường dẫn bằng `FIREBASE_SERVICE_ACCOUNT_PATH`.
-   - `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CACHE_TTL_MS` và `GEMINI_TIMEOUT_MS` là tùy chọn. Mặc định lần lượt là `gemini-3.5-flash`, `gemini-3.1-flash-lite`, `300000` ms và `30000` ms.
+   - `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CACHE_TTL_MS` và `GEMINI_TIMEOUT_MS` là tùy chọn. Mặc định lần lượt là `gemini-4-hydrogen`, `gemini-3.5-flash-lite`, `300000` ms và `30000` ms.
 
    Không commit `.env`, service account hoặc dữ liệu runtime trong `data/`. Không chia sẻ API key và thông tin xác thực.
 

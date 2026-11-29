@@ -26,7 +26,7 @@ export async function fetchDestinationCoverPhoto(params: {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 14_000);
   try {
     const response = await authenticatedFetch(`/api/trips/destination-photo?${query.toString()}`, {
       signal: controller.signal,

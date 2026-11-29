@@ -201,8 +201,8 @@ const KNOWN_INTERNATIONAL_KEYWORDS = new Set([
 
 const CACHE_MAX_ENTRIES = 400;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // Pixabay API yêu cầu cache kết quả tối thiểu 24 giờ
-const PIXABAY_TIMEOUT_MS = 2500;
-const PIXABAY_TOTAL_BUDGET_MS = 4500;
+const PIXABAY_TIMEOUT_MS = 6000;
+const PIXABAY_TOTAL_BUDGET_MS = 12_000;
 const photoCache = new Map<string, { photos: PixabayHitItem[]; cachedAt: number }>();
 
 function stripAdminPrefixes(segment: string): string {
@@ -449,10 +449,8 @@ async function searchPixabayPhotos(query: string, apiKey: string): Promise<Pixab
     });
 
     if (!response.ok) {
-      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 429) {
-        // Không log url.toString() vì Pixabay truyền API key qua query string
-        console.warn(`[Pixabay Photo] Phản hồi HTTP ${response.status} cho truy vấn "${normalizedQuery}"`);
-      }
+      // Không log URL vì Pixabay truyền API key qua query string.
+      console.warn(`[Pixabay Photo] Phản hồi HTTP ${response.status} cho truy vấn "${normalizedQuery}"`);
       return [];
     }
 
@@ -469,7 +467,9 @@ async function searchPixabayPhotos(query: string, apiKey: string): Promise<Pixab
       setBoundedCache(cacheKey, finalList);
     }
     return finalList;
-  } catch {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[Pixabay Photo] Không thể tải ảnh cho truy vấn "${normalizedQuery}": ${message}`);
     return [];
   } finally {
     clearTimeout(timer);
@@ -482,11 +482,13 @@ export async function resolveDestinationCoverPhoto(
 ): Promise<DestinationPhotoResult | null> {
   const apiKey = (options?.apiKey ?? process.env.PIXABAY_API_KEY ?? '').trim();
   if (!apiKey) {
+    console.warn('[Pixabay Photo] Thiếu PIXABAY_API_KEY ở môi trường server.');
     return null;
   }
 
   const queries = buildDestinationPhotoQueries(input);
   if (queries.length === 0) {
+    console.warn('[Pixabay Photo] Không tạo được truy vấn từ tên điểm đến.');
     return null;
   }
 
@@ -518,6 +520,7 @@ export async function resolveDestinationCoverPhoto(
     };
   }
 
+  console.warn(`[Pixabay Photo] Không tìm thấy ảnh phù hợp. Đã thử: ${queries.join(' | ')}`);
   return null;
 }
 

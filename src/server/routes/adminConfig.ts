@@ -36,7 +36,11 @@ export function registerAdminConfigRoutes(app: Express, dependencies: AdminConfi
       config: activeSystemConfig,
       availableModels: allowedModels.map((id) => ({
         id,
-        label: id === 'gemini-4-hydrogen' ? `${id} (Khuyến nghị)` : id === 'gemini-3.1-flash-lite' ? `${id} (Nhanh & kinh tế)` : id,
+        label: id === 'gemini-4-hydrogen'
+          ? `${id} (Khuyến nghị)`
+          : id === 'gemini-3.5-flash-lite' || id === 'gemini-3.1-flash-lite'
+            ? `${id} (Nhanh & kinh tế)`
+            : id,
       })),
     });
   });

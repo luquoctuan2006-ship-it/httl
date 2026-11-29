@@ -85,7 +85,7 @@ export function createGeminiService({
   const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
   const envFallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim();
   const geminiFallbackModel =
-    envFallbackModel && ALLOWED_AI_MODELS.includes(envFallbackModel) ? envFallbackModel : 'gemini-3.1-flash-lite';
+    envFallbackModel && ALLOWED_AI_MODELS.includes(envFallbackModel) ? envFallbackModel : 'gemini-3.5-flash-lite';
   const geminiCacheTtlMs = Math.max(0, Number.parseInt(process.env.GEMINI_CACHE_TTL_MS || '300000', 10));
   const geminiRequestTimeoutMs = Math.max(30_000, Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '60000', 10));
 
@@ -199,7 +199,7 @@ export function createGeminiService({
       const modelId = models[index];
       try {
         const isGemini4 = /^gemini-4/.test(modelId);
-        const isGemini3Lite = modelId === 'gemini-3.1-flash-lite';
+        const isGemini3Lite = /^gemini-3/.test(modelId) && /flash-lite/.test(modelId);
         const isGemini3 = /^gemini-3/.test(modelId);
         const isGemini25Flash = /^gemini-2\.5-flash/.test(modelId);
         const thinkingConfig = isGemini4
@@ -287,15 +287,15 @@ export function createGeminiService({
           status === 400 ||
           status === 404 ||
           status === 408 ||
+          status === 429 ||
           status === 500 ||
           status === 502 ||
           status === 503 ||
           status === 504 ||
           isTransientNetworkOrTimeout;
-        const isRateLimit = status === 429 || /RATE_LIMIT|RESOURCE_EXHAUSTED/i.test(message);
         console.error('[Gemini]', modelId, status || '', message.slice(0, 500));
 
-        if (isRateLimit || !retryable || index === models.length - 1) {
+        if (!retryable || index === models.length - 1) {
           const db = getFirestoreOrNull();
           if (db) {
             void recordAIErrorLog(db, {

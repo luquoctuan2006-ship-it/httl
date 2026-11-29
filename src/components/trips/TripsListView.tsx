@@ -15,9 +15,9 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { fetchDestinationCoverPhoto } from '../../services/destinationPhotoClient';
 import { TripData } from '../../types/travel';
 import { isUserTripOwnerOrAdmin } from '../../utils/trip/tripJoinHelpers';
-import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
 
 interface TripsListViewProps {
   trips: TripData[];
@@ -37,6 +37,90 @@ interface TripsListViewProps {
 
 type StatusFilter = 'all' | TripData['status'];
 type SortMode = 'recent' | 'title_asc' | 'budget_desc' | 'days_desc';
+
+const TripCoverPhoto: React.FC<{ trip: Pick<TripData, 'coverImageUrl' | 'destinationFull' | 'originFull' | 'title'> }> = ({ trip }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const coverRetryRef = useRef(false);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(trip.coverImageUrl || null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    coverRetryRef.current = false;
+    setPhotoUrl(trip.coverImageUrl || null);
+    setLoadError(false);
+    if (trip.coverImageUrl) return;
+
+    let cancelled = false;
+    const loadPhoto = () => {
+      void fetchDestinationCoverPhoto({
+        destination: trip.destinationFull,
+        origin: trip.originFull,
+        title: trip.title,
+      }).then((photo) => {
+        if (!cancelled) setPhotoUrl(photo?.url || null);
+      });
+    };
+
+    const element = containerRef.current;
+    if (!element || typeof IntersectionObserver === 'undefined') {
+      loadPhoto();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        observer.disconnect();
+        loadPhoto();
+      }
+    }, { rootMargin: '200px' });
+    observer.observe(element);
+
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [trip.coverImageUrl, trip.destinationFull, trip.originFull, trip.title]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="h-24 w-full overflow-hidden rounded-lg mb-3 border border-[#E6E4DF] bg-gradient-to-br from-[#DCEBE5] to-[#F7F6F3]"
+    >
+      {photoUrl && !loadError ? (
+        <img
+          src={photoUrl}
+          alt={trip.destinationFull ? `Cảnh quan ${trip.destinationFull}` : trip.title}
+          referrerPolicy="no-referrer"
+          onError={() => {
+            setLoadError(true);
+            if (!trip.coverImageUrl || coverRetryRef.current) return;
+            coverRetryRef.current = true;
+            void fetchDestinationCoverPhoto({
+              destination: trip.destinationFull,
+              origin: trip.originFull,
+              title: trip.title,
+              variant: 1,
+            }).then((photo) => {
+              if (photo?.url && photo.url !== trip.coverImageUrl) {
+                setPhotoUrl(photo.url);
+                setLoadError(false);
+              }
+            });
+          }}
+          className="w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-300"
+          loading="lazy"
+        />
+      ) : (
+        <div className="w-full h-full flex items-center justify-center px-4 text-center text-xs font-medium text-[#1F6E58]">
+          <MapPin className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+          <span className="line-clamp-1">{trip.destinationFull || 'Đang tìm ảnh điểm đến...'}</span>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const TripsListView: React.FC<TripsListViewProps> = ({
   trips,
@@ -242,21 +326,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               }`}
             >
               <div>
-                <div className="h-24 w-full overflow-hidden rounded-lg mb-3 border border-[#E6E4DF] bg-[#F7F6F3]">
-                  <img
-                    key={trip.coverImageUrl || 'default'}
-                    src={trip.coverImageUrl || coastalRouteImg}
-                    alt={trip.destinationFull ? `Cảnh quan ${trip.destinationFull}` : trip.title}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      if (e.currentTarget.dataset.fallbackApplied) return;
-                      e.currentTarget.dataset.fallbackApplied = '1';
-                      e.currentTarget.src = coastalRouteImg;
-                    }}
-                    className="w-full h-full object-cover object-center group-hover:scale-[1.02] transition-transform duration-300"
-                    loading="lazy"
-                  />
-                </div>
+                <TripCoverPhoto trip={trip} />
                 <div className="flex items-center justify-between mb-1.5 gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap text-xs">
                     <span className="font-mono font-bold text-[#1F6E58]">{trip.code}</span>

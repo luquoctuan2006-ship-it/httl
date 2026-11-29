@@ -27,6 +27,7 @@ export const AdminAIManagementView: React.FC<AdminAIManagementProps> = ({
   const [modelChoice, setModelChoice] = useState('gemini-4-hydrogen');
   const [availableModels, setAvailableModels] = useState<Array<{ id: string; label: string }>>([
     { id: 'gemini-4-hydrogen', label: 'gemini-4-hydrogen (Khuyến nghị)' },
+    { id: 'gemini-3.5-flash-lite', label: 'gemini-3.5-flash-lite (Nhanh & kinh tế)' },
     { id: 'gemini-3.1-flash-lite', label: 'gemini-3.1-flash-lite (Nhanh & kinh tế)' },
   ]);
   const [temperature, setTemperature] = useState('0.55');

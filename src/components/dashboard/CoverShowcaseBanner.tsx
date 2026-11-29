@@ -7,6 +7,7 @@ import {
   MapPin,
   RefreshCw,
 } from 'lucide-react';
+import { fetchDestinationCoverPhoto } from '../../services/destinationPhotoClient';
 import type { DaySchedule } from '../../types/travel';
 import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
 
@@ -47,17 +48,38 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
   const [coverLoadError, setCoverLoadError] = useState(false);
   const [isRefreshingCover, setIsRefreshingCover] = useState(false);
+  const [resolvedCoverImageUrl, setResolvedCoverImageUrl] = useState<string | null>(trip?.coverImageUrl || null);
 
   const bannerRef = useRef<HTMLDivElement>(null);
   const lastToggleAtRef = useRef(0);
   const dragStateRef = useRef<{ active: boolean; button: number; startY: number } | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const coverRetryRef = useRef(false);
 
   const canExpand = Boolean(isTripContextTab && trip);
 
   useEffect(() => {
     setCoverLoadError(false);
+    setResolvedCoverImageUrl(trip?.coverImageUrl || null);
+    coverRetryRef.current = false;
   }, [trip?.id, trip?.coverImageUrl]);
+
+  useEffect(() => {
+    if (!isTripContextTab || !trip || trip.coverImageUrl) return;
+
+    let cancelled = false;
+    void fetchDestinationCoverPhoto({
+      destination: trip.destinationFull,
+      origin: trip.originFull,
+      title: trip.title,
+    }).then((photo) => {
+      if (!cancelled && photo?.url) setResolvedCoverImageUrl(photo.url);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isTripContextTab, trip?.id, trip?.coverImageUrl, trip?.destinationFull, trip?.originFull, trip?.title]);
 
   useEffect(() => {
     setIsExpanded(false);
@@ -185,10 +207,9 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
     }
   };
 
-  const imageSrc =
-    isTripContextTab && trip?.coverImageUrl && !coverLoadError
-      ? trip.coverImageUrl
-      : coastalRouteImg;
+  const imageSrc = isTripContextTab && trip
+    ? (coverLoadError ? null : trip.coverImageUrl || resolvedCoverImageUrl)
+    : coastalRouteImg;
 
   return (
     <div
@@ -210,19 +231,38 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
           : 'h-24 sm:h-32'
       }`}
     >
-      <img
-        src={imageSrc}
-        alt={
-          isTripContextTab && trip?.destinationFull
-            ? `Cảnh quan ${trip.destinationFull}`
-            : 'Cảnh quan hành trình Voyager'
-        }
-        referrerPolicy="no-referrer"
-        onError={() => setCoverLoadError(true)}
-        className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 ${
-          isExpanded && canExpand ? 'scale-[1.01] opacity-100' : 'opacity-90'
-        }`}
-      />
+      {imageSrc ? (
+        <img
+          src={imageSrc}
+          alt={
+            isTripContextTab && trip?.destinationFull
+              ? `Cảnh quan ${trip.destinationFull}`
+              : 'Cảnh quan hành trình Voyager'
+          }
+          referrerPolicy="no-referrer"
+          onError={() => {
+            setCoverLoadError(true);
+            if (!trip || coverRetryRef.current) return;
+            coverRetryRef.current = true;
+            void fetchDestinationCoverPhoto({
+              destination: trip.destinationFull,
+              origin: trip.originFull,
+              title: trip.title,
+              variant: 1,
+            }).then((photo) => {
+              if (photo?.url && photo.url !== imageSrc) {
+                setResolvedCoverImageUrl(photo.url);
+                setCoverLoadError(false);
+              }
+            });
+          }}
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 ${
+            isExpanded && canExpand ? 'scale-[1.01] opacity-100' : 'opacity-90'
+          }`}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-gradient-to-br from-[#DCEBE5] via-[#ECEAE3] to-[#D5E3DE]" />
+      )}
 
       {/* Scrim overlay: dịu xuống nền ấm khi thu gọn, tối sâu có kiểm soát khi mở full ảnh + lịch trình */}
       <div
