@@ -17,7 +17,11 @@ import {
 } from '../utils/trip/tripSyncHelpers';
 import { computeTripBudgetSummaryFields, syncBudgetAlertsIntoTrip } from '../utils/trip/budgetAlerts';
 import { detectScheduleAndWeatherAlerts } from '../utils/schedule/alertDetector';
-import { emitJoinSignal, markAwaitingParticipantSync } from '../services/memberRealtimeSync';
+import {
+  emitJoinSignal,
+  markAwaitingParticipantSync,
+  resolveServerSnapshotForLocalTrip,
+} from '../services/memberRealtimeSync';
 
 const HAS_EXPLICIT_DATE_REGEX =
   /(\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*[–—-]\s*\d{1,2}\s*THG\s*\d{1,2})/i;
@@ -697,78 +701,167 @@ export function useTripActions({
     if (member.attendanceStatus === attendanceStatus) return;
 
     const tripId = trip.id;
-    const optimisticMembers = trip.members.map((item) => (item.id === id ? { ...item, attendanceStatus } : item));
-    const optimisticPresent = optimisticMembers.filter((item) => item.attendanceStatus === 'Có mặt').length;
+    const buildUpdatedMembersState = (sourceMembers: TripMember[]) => {
+      const members = sourceMembers.map((item) => (item.id === id ? { ...item, attendanceStatus } : item));
+      const presentCount = members.filter((item) => item.attendanceStatus === 'Có mặt').length;
+      return {
+        members,
+        membersTotal: members.length,
+        membersOnline: members.filter((m) => m.status === 'online').length,
+        membersStatus:
+          members.length > 0 ? `${presentCount}/${members.length} đã điểm danh` : 'Chưa có thành viên',
+      };
+    };
+
+    const optimisticDerived = buildUpdatedMembersState(trip.members);
     const optimisticTrip: TripData = {
       ...trip,
-      members: optimisticMembers,
-      membersTotal: optimisticMembers.length,
-      membersOnline: optimisticMembers.filter((m) => m.status === 'online').length,
-      membersStatus: `${optimisticPresent}/${optimisticMembers.length} đã điểm danh`,
+      ...optimisticDerived,
     };
+
+    let shouldSkipFullTripFallback = false;
 
     try {
       await saveQueueRef.current.enqueue(async () => {
-        const versionToUse = latestServerVersionByTripIdRef.current[tripId] ?? trip.version;
-        const response = await authenticatedFetch(
-          `/api/trips/${encodeURIComponent(tripId)}/members/${encodeURIComponent(id)}/attendance`,
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ attendanceStatus, version: versionToUse }),
-          },
-        );
-        const result = await safeJsonResponse(response);
-        if (response.status === 401 || response.status === 403) {
-          throw new AuthSessionError(response.status, result?.error || undefined);
-        }
-        if (response.status === 409) {
+        const sendAttendancePatch = async (versionToUse?: number) => {
+          const response = await authenticatedFetch(
+            `/api/trips/${encodeURIComponent(tripId)}/members/${encodeURIComponent(id)}/attendance`,
+            {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ attendanceStatus, version: versionToUse }),
+            },
+          );
+          const result = await safeJsonResponse(response);
+          if (response.status === 401 || response.status === 403) {
+            throw new AuthSessionError(response.status, result?.error || undefined);
+          }
+          return { response, result };
+        };
+
+        const initialVersion = latestServerVersionByTripIdRef.current[tripId] ?? trip.version;
+        const firstAttempt = await sendAttendancePatch(initialVersion);
+        let activeResult = firstAttempt.result;
+        let syncedServerSnapshot: TripData | null = null;
+
+        if (firstAttempt.response.status === 409) {
           const freshNormalized = await fetchServerTripSnapshot(tripId);
-          if (freshNormalized) {
-            if (typeof freshNormalized.version === 'number') {
-              latestServerVersionByTripIdRef.current[freshNormalized.id] = freshNormalized.version;
-            }
-            if (getTripComparableJson(optimisticTrip) === getTripComparableJson(freshNormalized)) {
-              lastSavedContentByTripIdRef.current[freshNormalized.id] = getTripComparableJson(freshNormalized);
-              setTrip(freshNormalized);
-              return;
-            }
-            setTrip(optimisticTrip);
-            setConflictState({ localTrip: optimisticTrip, serverTrip: freshNormalized });
-            showToast('Phát hiện xung đột điểm danh với máy chủ — hãy chọn phiên bản muốn giữ.', 'info');
+          if (!freshNormalized) {
+            shouldSkipFullTripFallback = true;
+            throw new Error(firstAttempt.result?.error || 'Không thể đồng bộ dữ liệu điểm danh mới nhất từ máy chủ.');
+          }
+          if (typeof freshNormalized.version === 'number') {
+            latestServerVersionByTripIdRef.current[freshNormalized.id] = freshNormalized.version;
+          }
+
+          const freshMember = freshNormalized.members.find((item) => item.id === id);
+          if (!freshMember) {
+            shouldSkipFullTripFallback = true;
+            setTrip((prev) => {
+              if (!prev || prev.id !== tripId) return prev;
+              const resolved = resolveServerSnapshotForLocalTrip(
+                prev,
+                freshNormalized,
+                lastSavedContentByTripIdRef.current[tripId],
+              );
+              if (resolved.shouldMarkClean) {
+                lastSavedContentByTripIdRef.current[tripId] = getTripComparableJson(resolved.nextTrip);
+              }
+              return resolved.nextTrip;
+            });
+            showToast('Thành viên này không còn trong danh sách mới nhất trên máy chủ.', 'info');
             return;
           }
-          throw new Error(result?.error || 'Xung đột phiên bản điểm danh');
-        }
-        if (!response.ok || !result.success) {
-          throw new Error(result.error || 'Không thể lưu điểm danh');
+
+          if (freshMember.attendanceStatus === attendanceStatus) {
+            let adoptedTrip: TripData = freshNormalized;
+            setTrip((prev) => {
+              if (!prev || prev.id !== tripId) return prev;
+              const resolved = resolveServerSnapshotForLocalTrip(
+                prev,
+                freshNormalized,
+                lastSavedContentByTripIdRef.current[tripId],
+              );
+              adoptedTrip = resolved.nextTrip;
+              if (resolved.shouldMarkClean) {
+                lastSavedContentByTripIdRef.current[tripId] = getTripComparableJson(resolved.nextTrip);
+              }
+              return resolved.nextTrip;
+            });
+            void publishMemberChange?.(adoptedTrip);
+            showToast(`Đã lưu điểm danh: ${member.name} (${attendanceStatus})`, 'success');
+            return;
+          }
+
+          const retryAttempt = await sendAttendancePatch(freshNormalized.version);
+          if (retryAttempt.response.status === 409) {
+            shouldSkipFullTripFallback = true;
+            throw new Error(
+              retryAttempt.result?.error || 'Dữ liệu thành viên vừa được cập nhật ở phiên khác. Vui lòng thử bấm lại.',
+            );
+          }
+          if (!retryAttempt.response.ok || !retryAttempt.result?.success) {
+            if (retryAttempt.response.status >= 400 && retryAttempt.response.status < 500) {
+              shouldSkipFullTripFallback = true;
+            }
+            throw new Error(retryAttempt.result?.error || 'Không thể lưu điểm danh');
+          }
+          activeResult = retryAttempt.result;
+          syncedServerSnapshot = freshNormalized;
+        } else if (!firstAttempt.response.ok || !firstAttempt.result?.success) {
+          if (firstAttempt.response.status >= 400 && firstAttempt.response.status < 500) {
+            shouldSkipFullTripFallback = true;
+          }
+          throw new Error(firstAttempt.result?.error || 'Không thể lưu điểm danh');
         }
 
-        if (typeof result.version === 'number') {
-          latestServerVersionByTripIdRef.current[tripId] = result.version;
+        const authoritativeVersion =
+          typeof activeResult?.version === 'number'
+            ? activeResult.version
+            : syncedServerSnapshot?.version;
+        if (typeof authoritativeVersion === 'number') {
+          latestServerVersionByTripIdRef.current[tripId] = authoritativeVersion;
         }
 
-        let syncedNextTrip: TripData | null = null;
+        const serverAuthoritativeTrip = syncedServerSnapshot
+          ? {
+              ...syncedServerSnapshot,
+              ...buildUpdatedMembersState(syncedServerSnapshot.members),
+              ...(typeof authoritativeVersion === 'number' ? { version: authoritativeVersion } : {}),
+            }
+          : null;
+
+        let syncedNextTrip: TripData | null = serverAuthoritativeTrip;
         setTrip((prev) => {
           if (!prev || prev.id !== tripId) return prev;
           const prevWasClean = getTripComparableJson(prev) === lastSavedContentByTripIdRef.current[tripId];
-          const members = prev.members.map((item) => (item.id === id ? { ...item, attendanceStatus } : item));
-          const presentCount = members.filter((item) => item.attendanceStatus === 'Có mặt').length;
-          const nextTrip: TripData = {
-            ...prev,
-            members,
-            membersTotal: members.length,
-            membersOnline: members.filter((m) => m.status === 'online').length,
-            membersStatus: `${presentCount}/${members.length} đã điểm danh`,
-            ...(typeof result.version === 'number' ? { version: result.version } : {}),
-          };
+          let nextTrip: TripData;
+          if (serverAuthoritativeTrip) {
+            const resolved = resolveServerSnapshotForLocalTrip(
+              prev,
+              serverAuthoritativeTrip,
+              lastSavedContentByTripIdRef.current[tripId],
+            );
+            nextTrip = resolved.nextTrip;
+          } else {
+            nextTrip = {
+              ...prev,
+              ...buildUpdatedMembersState(prev.members),
+              ...(typeof authoritativeVersion === 'number' ? { version: authoritativeVersion } : {}),
+            };
+          }
           syncedNextTrip = nextTrip;
           if (prevWasClean) {
             lastSavedContentByTripIdRef.current[tripId] = getTripComparableJson(nextTrip);
           }
           return nextTrip;
         });
-        void publishMemberChange?.(syncedNextTrip || { ...optimisticTrip, ...(typeof result.version === 'number' ? { version: result.version } : {}) });
+        void publishMemberChange?.(
+          syncedNextTrip || {
+            ...optimisticTrip,
+            ...(typeof authoritativeVersion === 'number' ? { version: authoritativeVersion } : {}),
+          },
+        );
         showToast(`Đã lưu điểm danh: ${member.name} (${attendanceStatus})`, 'success');
       });
     } catch (error) {
@@ -781,7 +874,7 @@ export function useTripActions({
         showToast('Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị vô hiệu hóa.', 'error');
         return;
       }
-      if (!isUserTripOwnerOrAdmin(trip, authUserId, authUserRole)) {
+      if (shouldSkipFullTripFallback || !isUserTripOwnerOrAdmin(trip, authUserId, authUserRole)) {
         showToast(error instanceof Error ? error.message : 'Không thể lưu trạng thái điểm danh.', 'error');
         return;
       }
