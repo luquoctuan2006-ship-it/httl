@@ -438,15 +438,14 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
 
               {/* Trạng thái đang sinh gợi ý hoặc Tóm tắt ngân sách & phương pháp chuẩn bị */}
               {aiIsLoading ? (
-                <div className="p-4 rounded-xl border border-teal-200 bg-teal-50/70 space-y-2.5">
+                <div className="p-4 rounded-xl border border-teal-200 bg-teal-50/70 space-y-2">
                   <div className="flex items-center gap-2 text-teal-950 font-bold">
                     <Loader2 className="w-4 h-4 animate-spin text-teal-700 shrink-0" />
                     <span>{aiJobStatus || 'Đang tổng hợp quán ăn, khách sạn, điểm tham quan...'}</span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    <div className="h-14 rounded-lg bg-white/80 border border-teal-100 animate-pulse" />
-                    <div className="h-14 rounded-lg bg-white/80 border border-teal-100 animate-pulse" />
-                  </div>
+                  <p className="text-[11px] text-teal-800/90 leading-relaxed pl-6">
+                    Hệ thống đang đối chiếu vị trí dọc tuyến, giờ mở cửa thực tế và hạn mức ngân sách bạn đã chọn.
+                  </p>
                 </div>
               ) : (
                 <div className="p-4 rounded-xl border border-zinc-200 bg-zinc-50/80 space-y-3">
@@ -561,8 +560,8 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                   <span aria-hidden="true" className="text-zinc-300">
                     |
                   </span>
-                  <span className="font-mono tabular-nums text-zinc-600">
-                    {matrixSource === 'osrm-table' ? 'OSRM Table' : 'ROAD_FACTOR 1.3'}
+                  <span className="text-zinc-600 font-medium">
+                    {matrixSource === 'osrm-table' ? 'Đường bộ thực tế' : 'Ước tính theo tuyến'}
                   </span>
                   {ttdpSolveMeta && (
                     <>
@@ -573,7 +572,7 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                         className="font-mono tabular-nums text-teal-800 font-bold"
                         title={ttdpSolveMeta.modelAssumptions}
                       >
-                        Điểm {ttdpSolveMeta.utilityScore} ({ttdpSolveMeta.runtimeMs} ms)
+                        Điểm phù hợp: {ttdpSolveMeta.utilityScore}
                       </span>
                     </>
                   )}

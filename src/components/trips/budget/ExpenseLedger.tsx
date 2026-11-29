@@ -63,51 +63,86 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
   const hasQuery = Boolean(searchQuery.trim());
   const invoiceLimitReached = invoices.length >= MAX_INVOICES_PER_TRIP;
 
-  const activityTitleById = useMemo(() => {
-    const map = new Map<string, string>();
+  const { activityTitleById, activityDayById } = useMemo(() => {
+    const titleMap = new Map<string, string>();
+    const dayMap = new Map<string, number>();
     for (const day of trip.days || []) {
       for (const act of day.activities || []) {
-        map.set(act.id, act.title);
+        titleMap.set(act.id, act.title);
+        dayMap.set(act.id, day.dayIndex);
       }
     }
-    return map;
+    return { activityTitleById: titleMap, activityDayById: dayMap };
   }, [trip.days]);
+
+  const memberNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const member of trip.members || []) {
+      map.set(member.id, member.name);
+    }
+    return map;
+  }, [trip.members]);
 
   return (
     <>
-      {/* Tabs: Hóa đơn chứng từ vs Chi tiêu theo lịch trình */}
-      <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 shadow-2xs overflow-hidden">
-        <div className="p-3 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden">
+        {/* Toolbar */}
+        <div className="px-4 py-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center bg-zinc-100 p-1 rounded-xl text-xs font-semibold gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('invoices')}
               className={`h-8 px-3 rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'invoices' ? 'bg-[#142423] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-950'
+                activeTab === 'invoices' ? 'bg-[#142423] text-white' : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
               <Receipt className="w-3.5 h-3.5" />
-              <span>Hóa đơn &amp; Chứng từ ({invoices.length}/{MAX_INVOICES_PER_TRIP})</span>
+              <span>
+                Hóa đơn &amp; Chứng từ ({hasQuery ? `${filteredInvoices.length}/` : ''}
+                {invoices.length}/{MAX_INVOICES_PER_TRIP})
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('activities')}
               className={`h-8 px-3 rounded-lg transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTab === 'activities' ? 'bg-[#142423] text-white shadow-2xs' : 'text-zinc-600 hover:text-zinc-950'
+                activeTab === 'activities' ? 'bg-[#142423] text-white' : 'text-zinc-600 hover:text-zinc-950'
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>Chi phí hoạt động theo lịch trình ({expenseActivities.length})</span>
+              <span>
+                Chi phí theo lịch trình ({hasQuery ? `${filteredActivities.length}/` : ''}
+                {expenseActivities.length})
+              </span>
             </button>
           </div>
+
+          {hasQuery && onClearSearch && (
+            <button
+              type="button"
+              onClick={onClearSearch}
+              className="text-xs font-semibold text-rose-600 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              Xóa lọc &quot;{searchQuery}&quot;
+            </button>
+          )}
         </div>
 
         {/* Tab 1: Real Invoices & Receipts */}
         {activeTab === 'invoices' && (
-          <div className="divide-y divide-zinc-100 text-xs">
+          <div className="text-xs">
             {invoiceLimitReached && (
-              <div className="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-[11px] font-semibold text-rose-800">
+              <div className="px-5 py-2.5 bg-rose-50 border-b border-rose-200 text-[11px] font-semibold text-rose-800">
                 Chuyến đi đã đạt tối đa {MAX_INVOICES_PER_TRIP} hóa đơn. Hãy chỉnh sửa hoặc xóa bớt hóa đơn cũ nếu cần ghi nhận thêm.
+              </div>
+            )}
+
+            {filteredInvoices.length > 0 && (
+              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+                <div className="col-span-6">Nội dung &amp; Chứng từ</div>
+                <div className="col-span-3">Hạng mục / Ngày</div>
+                <div className="col-span-2 text-right">Thực chi</div>
+                <div className="col-span-1 text-right">Thao tác</div>
               </div>
             )}
 
@@ -138,109 +173,136 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                 )}
               </div>
             ) : (
-              filteredInvoices.map((inv) => {
-                const linkedActTitle = inv.linkedActivityId ? activityTitleById.get(inv.linkedActivityId) : undefined;
-                return (
-                  <div key={inv.id} className="p-4 flex items-center justify-between hover:bg-zinc-50 gap-4 transition">
-                    <div className="flex items-start gap-3">
-                      {inv.receiptImage || inv.receiptId ? (
-                        <button
-                          type="button"
-                          onClick={() => onPreviewReceipt(inv)}
-                          title="Xem ảnh chứng từ đính kèm"
-                          className="w-10 h-10 rounded-xl overflow-hidden border border-teal-200 shrink-0 relative group cursor-pointer"
-                        >
-                          <ReceiptImage
-                            tripId={trip.id}
-                            receiptId={inv.receiptId}
-                            receiptImage={inv.receiptImage}
-                            alt={inv.title}
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="inset-0 absolute bg-zinc-950/45 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition">
-                            <Eye className="w-3.5 h-3.5" />
-                          </span>
-                        </button>
-                      ) : (
-                        <div className="w-9 h-9 rounded-xl bg-[#142423] text-teal-300 font-bold flex items-center justify-center shrink-0 border border-[#26403E]">
-                          <Receipt className="w-4 h-4" />
-                        </div>
-                      )}
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h5 className="font-bold text-zinc-950">{inv.title}</h5>
-                          {inv.invoiceNumber && (
-                            <span className="text-[10px] bg-zinc-100 text-zinc-700 px-2 py-0.5 rounded font-mono">
-                              HD: {inv.invoiceNumber}
+              <div className="divide-y divide-zinc-100">
+                {filteredInvoices.map((inv) => {
+                  const linkedActTitle = inv.linkedActivityId
+                    ? activityTitleById.get(inv.linkedActivityId)
+                    : undefined;
+                  const payerName = inv.paidByMemberId
+                    ? memberNameById.get(inv.paidByMemberId)
+                    : undefined;
+                  const hasReceipt = Boolean(inv.receiptImage || inv.receiptId);
+
+                  return (
+                    <div
+                      key={inv.id}
+                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2.5 md:gap-4 hover:bg-zinc-50/80 transition"
+                    >
+                      <div className="md:col-span-6 flex items-start gap-3 min-w-0">
+                        {hasReceipt ? (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewReceipt(inv)}
+                            title="Xem ảnh chứng từ đính kèm"
+                            className="w-9 h-9 rounded-lg overflow-hidden border border-teal-200 shrink-0 relative group cursor-pointer"
+                          >
+                            <ReceiptImage
+                              tripId={trip.id}
+                              receiptId={inv.receiptId}
+                              receiptImage={inv.receiptImage}
+                              alt={inv.title}
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="inset-0 absolute bg-zinc-950/45 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition">
+                              <Eye className="w-3.5 h-3.5" />
                             </span>
-                          )}
-                          <span className="text-[10px] bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-md font-semibold">
-                            {INVOICE_CATEGORY_LABELS[inv.category] || inv.category}
-                          </span>
-                          {linkedActTitle && (
-                            <span className="text-[10px] bg-[#142423] text-white px-2 py-0.5 rounded-md font-semibold inline-flex items-center gap-1">
-                              <Link2 className="w-3 h-3 text-teal-300" />
-                              <span>Thay dự toán: {linkedActTitle}</span>
-                            </span>
-                          )}
-                          {(inv.receiptImage || inv.receiptId) && (
-                            <button
-                              type="button"
-                              onClick={() => onPreviewReceipt(inv)}
-                              className="text-[10px] bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-md font-semibold hover:bg-teal-100 transition inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>Xem chứng từ</span>
-                            </button>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-zinc-500 mt-1 flex flex-wrap items-center gap-3">
-                          {inv.vendor && <span>Đơn vị: <strong className="text-zinc-700">{inv.vendor}</strong></span>}
-                          <span>
-                            {inv.dayIndex ? `Ngày ${inv.dayIndex}` : 'Chứng từ chung'}
-                            {inv.date ? ` · ${inv.date}` : ''}
-                          </span>
-                          {inv.note && <span className="text-zinc-400 italic">· {inv.note}</span>}
+                          </button>
+                        ) : (
+                          <div className="w-9 h-9 rounded-lg bg-zinc-100 text-teal-800 flex items-center justify-center shrink-0 border border-zinc-200">
+                            <Receipt className="w-4 h-4" />
+                          </div>
+                        )}
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h5 className="font-semibold text-zinc-950 text-[13px] truncate">
+                              {inv.title}
+                            </h5>
+                            {hasReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => onPreviewReceipt(inv)}
+                                className="text-[11px] font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Xem ảnh</span>
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="text-[11px] text-zinc-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {inv.invoiceNumber && (
+                              <span className="font-mono text-zinc-700">#{inv.invoiceNumber}</span>
+                            )}
+                            {inv.vendor && <span>{inv.vendor}</span>}
+                            {linkedActTitle && (
+                              <span className="text-teal-700 font-medium inline-flex items-center gap-1">
+                                <Link2 className="w-3 h-3 shrink-0" />
+                                <span>Thay dự toán: {linkedActTitle}</span>
+                              </span>
+                            )}
+                            {payerName && <span>Ứng tiền: {payerName}</span>}
+                            {inv.note && <span className="italic text-zinc-400">{inv.note}</span>}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <div className="text-right mr-1">
-                        <span className="font-mono font-bold text-rose-600 text-sm block tabular-nums">
-                          -{inv.amount.toLocaleString('vi-VN')} ₫
+                      <div className="md:col-span-3 text-[11px] text-zinc-600 flex flex-wrap md:flex-col gap-x-2 gap-y-0.5 pl-12 md:pl-0">
+                        <span className="font-medium text-zinc-800">
+                          {INVOICE_CATEGORY_LABELS[inv.category] || inv.category}
                         </span>
-                        <span className="text-[10px] text-zinc-400 font-medium">Thực chi</span>
+                        <span className="text-zinc-500 tabular-nums">
+                          {inv.dayIndex ? `Ngày ${inv.dayIndex}` : 'Chứng từ chung'}
+                          {inv.date ? ` · ${inv.date}` : ''}
+                        </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onEditInvoice(inv)}
-                        className="p-1.5 rounded-lg hover:bg-teal-50 text-zinc-400 hover:text-teal-700 transition cursor-pointer"
-                        title="Chỉnh sửa hóa đơn"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center justify-between md:contents pl-12 md:pl-0">
+                        <div className="md:col-span-2 md:text-right">
+                          <span className="font-mono font-bold text-rose-600 text-sm tabular-nums">
+                            -{inv.amount.toLocaleString('vi-VN')} ₫
+                          </span>
+                        </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setInvoiceToDelete(inv)}
-                        className="p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
-                        title="Xóa hóa đơn"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <div className="md:col-span-1 flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onEditInvoice(inv)}
+                            className="p-1.5 rounded-lg hover:bg-teal-50 text-zinc-400 hover:text-teal-700 transition cursor-pointer"
+                            title="Chỉnh sửa hóa đơn"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInvoiceToDelete(inv)}
+                            className="p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
+                            title="Xóa hóa đơn"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
 
         {/* Tab 2: Activity Expenses */}
         {activeTab === 'activities' && (
-          <div className="divide-y divide-zinc-100 text-xs">
+          <div className="text-xs">
+            {filteredActivities.length > 0 && (
+              <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+                <div className="col-span-6">Hoạt động &amp; Địa điểm</div>
+                <div className="col-span-3">Loại &amp; Trạng thái tính chi</div>
+                <div className="col-span-2 text-right">Dự kiến</div>
+                <div className="col-span-1 text-right">Sửa</div>
+              </div>
+            )}
+
             {filteredActivities.length === 0 ? (
               <div className="p-10 text-center text-xs text-zinc-400 space-y-2">
                 <Calendar className="w-8 h-8 text-zinc-300 mx-auto" />
@@ -260,75 +322,87 @@ export function ExpenseLedger(props: ExpenseLedgerProps) {
                 )}
               </div>
             ) : (
-              filteredActivities.map((act) => {
-                const isLinkedToInvoice = linkedActivityIds.has(act.id);
-                const isPendingApproval = act.status === 'Chờ duyệt';
-                const isBriefing = act.type === 'briefing';
-                const isExcludedFromTotal = isLinkedToInvoice || isPendingApproval || isBriefing;
+              <div className="divide-y divide-zinc-100">
+                {filteredActivities.map((act) => {
+                  const isLinkedToInvoice = linkedActivityIds.has(act.id);
+                  const isPendingApproval = act.status === 'Chờ duyệt';
+                  const isBriefing = act.type === 'briefing';
+                  const isExcludedFromTotal = isLinkedToInvoice || isPendingApproval || isBriefing;
+                  const actDayIndex = activityDayById.get(act.id);
 
-                return (
-                  <div key={act.id} className="p-3.5 flex items-center justify-between hover:bg-zinc-50 gap-3 group transition">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-700 font-bold flex items-center justify-center shrink-0">
-                        <Tag className="w-4 h-4 text-zinc-600" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h5 className="font-bold text-zinc-950">{act.title}</h5>
-                          {isLinkedToInvoice ? (
-                            <span className="text-[10px] bg-teal-50 text-teal-800 border border-teal-200 px-2 py-0.5 rounded-md font-semibold">
-                              Đã có hóa đơn thực tế (không cộng trùng)
-                            </span>
-                          ) : isPendingApproval ? (
-                            <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md font-semibold">
-                              Chờ duyệt — chưa tính vào tổng chi
-                            </span>
-                          ) : isBriefing ? (
-                            <span className="text-[10px] bg-zinc-100 text-zinc-600 border border-zinc-200 px-2 py-0.5 rounded-md font-semibold">
-                              Điều hành — không tính vào 5 hạng mục
-                            </span>
-                          ) : act.status === 'Hoàn tất' ? (
-                            <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold">
-                              Hoàn tất
-                            </span>
-                          ) : (
-                            <span className="text-[10px] bg-zinc-100 text-zinc-700 border border-zinc-200 px-2 py-0.5 rounded-md font-semibold">
-                              Dự kiến lịch trình
-                            </span>
-                          )}
+                  const statusLabel = isLinkedToInvoice
+                    ? 'Đã có hóa đơn (không cộng trùng)'
+                    : isPendingApproval
+                      ? 'Chờ duyệt (chưa tính tổng)'
+                      : isBriefing
+                        ? 'Điều hành (ngoài 5 hạng mục)'
+                        : act.status === 'Hoàn tất'
+                          ? 'Hoàn tất'
+                          : 'Dự kiến lịch trình';
+
+                  const statusTone = isLinkedToInvoice
+                    ? 'text-teal-700'
+                    : isPendingApproval
+                      ? 'text-amber-700'
+                      : isBriefing
+                        ? 'text-zinc-500'
+                        : act.status === 'Hoàn tất'
+                          ? 'text-emerald-700'
+                          : 'text-zinc-700';
+
+                  return (
+                    <div
+                      key={act.id}
+                      className="px-5 py-3 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2 md:gap-4 hover:bg-zinc-50/80 transition"
+                    >
+                      <div className="md:col-span-6 flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-600 flex items-center justify-center shrink-0">
+                          <Tag className="w-3.5 h-3.5" />
                         </div>
-                        <span className="text-[11px] text-zinc-500 font-medium">
-                          {act.location} · {act.timeStart}
-                        </span>
+                        <div className="min-w-0">
+                          <h5 className="font-semibold text-zinc-950 text-[13px] truncate">
+                            {act.title}
+                          </h5>
+                          <div className="text-[11px] text-zinc-500 truncate mt-0.5 tabular-nums">
+                            {actDayIndex ? `Ngày ${actDayIndex} · ` : ''}
+                            {act.timeStart} · {act.location}
+                          </div>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-3 text-right shrink-0">
-                      <div>
-                        <span
-                          className={`font-mono font-bold block text-sm tabular-nums ${
-                            isExcludedFromTotal ? 'line-through text-zinc-400' : 'text-zinc-950'
-                          }`}
-                        >
-                          {(act.cost || 0).toLocaleString('vi-VN')} ₫
-                        </span>
-                        <span className="text-[10px] text-zinc-500 font-semibold">
+                      <div className="md:col-span-3 text-[11px] flex flex-wrap md:flex-col gap-x-2 gap-y-0.5 pl-11 md:pl-0">
+                        <span className="text-zinc-600 font-medium">
                           {ACTIVITY_TYPE_LABELS[act.type] || act.type}
                         </span>
+                        <span className={`font-semibold ${statusTone}`}>{statusLabel}</span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => onEditActivity(act)}
-                        className="p-1.5 rounded-lg hover:bg-zinc-200 text-zinc-500 hover:text-zinc-950 transition cursor-pointer"
-                        title="Chỉnh sửa chi phí hoạt động"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center justify-between md:contents pl-11 md:pl-0">
+                        <div className="md:col-span-2 md:text-right">
+                          <span
+                            className={`font-mono font-bold text-sm tabular-nums ${
+                              isExcludedFromTotal ? 'line-through text-zinc-400' : 'text-zinc-950'
+                            }`}
+                          >
+                            {(act.cost || 0).toLocaleString('vi-VN')} ₫
+                          </span>
+                        </div>
+
+                        <div className="md:col-span-1 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onEditActivity(act)}
+                            className="p-1.5 rounded-lg hover:bg-zinc-200 text-zinc-500 hover:text-zinc-950 transition cursor-pointer"
+                            title="Chỉnh sửa chi phí hoạt động"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
           </div>
         )}

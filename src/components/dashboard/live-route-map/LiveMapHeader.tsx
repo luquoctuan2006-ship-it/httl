@@ -1,5 +1,5 @@
 import React from 'react';
-import { Map, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import { formatTravelDuration, type RouteProgressSummary } from '../../../utils/route/routeProgress';
 
@@ -39,49 +39,41 @@ export const LiveMapHeader: React.FC<LiveMapHeaderProps> = (props) => {
   } = props;
 
   const routeSourceLabel = isRoutingLoading
-    ? 'Đang tính đường bộ OSRM...'
+    ? 'Đang tính đường bộ...'
     : routingSource === 'osrm' || matrixSource === 'osrm-table'
-      ? 'Ma trận & đường bộ OSRM'
+      ? 'Đường bộ thực tế'
       : routingSource === 'mixed'
-        ? 'OSRM + ước tính'
-        : 'Ước tính tọa độ';
+        ? 'Đường bộ kết hợp ước tính'
+        : 'Ước tính theo tuyến';
 
   return (
     <div className="p-4 sm:px-5 border-b border-zinc-200 bg-white z-10 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[#142423] text-teal-300 flex items-center justify-center shrink-0">
-            <Map className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-zinc-950 leading-tight">
-              Bản đồ tuyến đường & Tiến độ lịch trình
-            </h2>
-            <p className="text-xs text-zinc-500 font-medium mt-0.5 tabular-nums">
-              {trip.originFull} → {trip.destinationFull} · {stopCount} địa điểm tham quan · {totalRouteKm} km · ~{formatTravelDuration(totalTravelMinutes)} ({routeSourceLabel})
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-zinc-950 leading-tight">
+            Bản đồ tuyến đường &amp; Điểm dừng
+          </h2>
+          <p className="text-xs text-zinc-500 mt-0.5 tabular-nums truncate">
+            {trip.originFull} → {trip.destinationFull} · {stopCount} điểm dừng · {totalRouteKm} km · ~{formatTravelDuration(totalTravelMinutes)} · {routeSourceLabel}
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-
-          <button
-            type="button"
-            onClick={handleFetchLiveWeather}
-            disabled={isRefreshingWeather}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
-            title="Tự động cập nhật thời tiết hiện tại (hôm nay) tại các điểm dọc tuyến mỗi 10 phút khi đang mở; nhấn để làm mới và lưu ngay"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingWeather ? 'animate-spin' : ''}`} />
-            <span>{isRefreshingWeather ? 'Đang cập nhật...' : 'Làm mới thời tiết'}</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleFetchLiveWeather}
+          disabled={isRefreshingWeather}
+          className="h-8 flex items-center gap-1.5 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-800 text-xs font-semibold transition disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0"
+          title="Cập nhật thời tiết tại các điểm dọc tuyến"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingWeather ? 'animate-spin' : ''}`} />
+          <span>{isRefreshingWeather ? 'Đang cập nhật...' : 'Cập nhật thời tiết'}</span>
+        </button>
       </div>
 
       {/* Day Filter & Color Mode Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         {trip.days && trip.days.length > 0 ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
             <button
               type="button"
               onClick={() => setDayFilter('all')}

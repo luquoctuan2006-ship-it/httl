@@ -3,8 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo, useState } from 'react';
-import { Calendar, MapPin, Plus, Edit2, Trash2, AlertTriangle, Copy, ArrowUpDown, Filter, KeyRound } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Calendar,
+  Copy,
+  Edit2,
+  KeyRound,
+  MapPin,
+  MoreHorizontal,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { TripData } from '../../types/travel';
 import { isUserTripOwnerOrAdmin } from '../../utils/trip/tripJoinHelpers';
 
@@ -45,7 +55,19 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
   const [tripToDelete, setTripToDelete] = useState<TripData | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortMode, setSortMode] = useState<SortMode>('recent');
+  const [openMenuTripId, setOpenMenuTripId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
   const normalizedQuery = (searchQuery || '').trim().toLowerCase();
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(event.target as Node)) {
+        setOpenMenuTripId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const statusCounts = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
@@ -106,12 +128,14 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-bold text-zinc-950">Danh sách Chuyến đi</h2>
-          <p className="text-xs font-medium text-zinc-500 mt-0.5 tabular-nums">
-            {trips.length} chuyến đi đang lưu trong hệ thống · Quản lý, lọc, nhân bản làm mẫu và sắp xếp lịch trình
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-950 tracking-tight">
+            Danh sách Chuyến đi
+          </h2>
+          <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
+            {trips.length} chuyến đi đang lưu · Chọn chuyến để mở lịch trình, bản đồ và ngân sách
           </p>
         </div>
         {!readOnly && (
@@ -120,31 +144,27 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenJoinModal}
-                className="h-9 flex items-center gap-2 px-3.5 bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 hover:border-teal-600 text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
+                className="h-9 flex items-center gap-1.5 px-3 bg-white hover:bg-zinc-50 text-zinc-800 border border-zinc-200 text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
               >
-                <KeyRound className="w-4 h-4 text-teal-700" />
+                <KeyRound className="w-3.5 h-3.5 text-teal-700" />
                 <span>Tham gia bằng mã</span>
               </button>
             )}
             <button
               type="button"
               onClick={onOpenCreateModal}
-              className="h-9 flex items-center gap-2 px-4 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
+              className="h-9 flex items-center gap-1.5 px-3.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
-              <span>{isAdmin ? 'Tạo tour tự động' : 'Tạo tour mới'}</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>{isAdmin ? 'Tạo tour mới' : 'Tạo chuyến đi'}</span>
             </button>
           </div>
         )}
       </div>
 
-      {/* Bộ lọc trạng thái & Sắp xếp */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-zinc-200">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-semibold text-zinc-400 flex items-center gap-1 mr-1">
-            <Filter className="w-3.5 h-3.5" />
-            Trạng thái:
-          </span>
+      {/* Underline Status Filter & Sort Bar */}
+      <div className="border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1 overflow-x-auto">
           {(
             [
               { id: 'all', label: 'Tất cả' },
@@ -157,14 +177,10 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => setStatusFilter(item.id)}
-              className={`h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer whitespace-nowrap tabular-nums ${
+              className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer whitespace-nowrap tabular-nums shrink-0 ${
                 statusFilter === item.id
-                  ? item.id === 'Đang vận hành'
-                    ? 'bg-amber-600 text-white'
-                    : item.id === 'Hoàn thành'
-                      ? 'bg-[#142423] text-white'
-                      : 'bg-teal-700 text-white'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                  ? 'border-teal-700 text-teal-800'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
               }`}
             >
               {item.label} ({statusCounts[item.id]})
@@ -172,13 +188,15 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs">
-          <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
-          <label className="font-semibold text-zinc-500">Sắp xếp:</label>
+        <div className="flex items-center gap-2 text-xs pb-1.5">
+          <label htmlFor="trips-sort-select" className="text-zinc-500 font-medium">
+            Sắp xếp:
+          </label>
           <select
+            id="trips-sort-select"
             value={effectiveSortMode}
             onChange={(e) => setSortMode(e.target.value as SortMode)}
-            className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-800 font-semibold outline-none focus:border-teal-700 cursor-pointer"
+            className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-800 font-semibold outline-none focus:border-teal-700 cursor-pointer"
           >
             <option value="recent">Mới cập nhật</option>
             <option value="title_asc">Tên tour (A → Z)</option>
@@ -189,7 +207,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       </div>
 
       {normalizedQuery && (
-        <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between text-xs text-teal-950">
+        <div className="px-4 py-2.5 bg-teal-50/70 border border-teal-200 rounded-lg flex items-center justify-between text-xs text-teal-950">
           <span>Tìm kiếm chuyến đi theo: <strong>&quot;{searchQuery}&quot;</strong> ({filteredTrips.length} kết quả)</span>
           {onClearSearch && (
             <button
@@ -203,105 +221,126 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div ref={menuContainerRef} className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {filteredTrips.map((trip) => {
           const isCurrent = currentTrip?.id === trip.id;
           const isOwnerOrAdmin = isUserTripOwnerOrAdmin(trip, currentUserUid, isAdmin ? 'admin' : 'user');
           const route = `${trip.originFull} → ${trip.destinationFull}`;
           const budget = `${((trip.budgetTotal || 0) / 1_000_000).toLocaleString('vi-VN')} triệu`;
+          const hasOverflowActions = !readOnly && isOwnerOrAdmin && Boolean(onCloneTrip || onEditTrip || onDeleteTrip);
+          const menuOpen = openMenuTripId === trip.id;
+
           return (
             <div
               key={trip.id}
               onClick={() => onSelectTrip(trip)}
-              className={`p-5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between group relative ${
+              className={`p-4 rounded-xl border transition cursor-pointer flex flex-col justify-between group relative ${
                 isCurrent
-                  ? 'bg-white border-2 border-teal-700 ring-4 ring-teal-700/10'
-                  : 'bg-white border-zinc-200 hover:border-teal-500'
+                  ? 'bg-teal-50/25 border-teal-700'
+                  : 'bg-white border-zinc-200 hover:border-zinc-400'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between mb-2 gap-2">
-                  <div className="flex items-center gap-2 flex-wrap text-xs">
-                    <span className="font-mono font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
-                      {trip.code}
-                    </span>
+                <div className="flex items-center justify-between mb-1.5 gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                    <span className="font-mono font-bold text-teal-800">{trip.code}</span>
+                    <span aria-hidden="true" className="text-zinc-300">·</span>
                     <span
-                      className={`text-[11px] font-semibold ${
+                      className={`font-semibold ${
                         trip.status === 'Đang vận hành'
                           ? 'text-amber-700'
                           : trip.status === 'Hoàn thành'
                             ? 'text-emerald-700'
-                            : 'text-teal-700'
+                            : 'text-zinc-600'
                       }`}
                     >
-                      · {trip.status}
+                      {trip.status}
                     </span>
                     {!isOwnerOrAdmin && (
-                      <span className="text-[11px] font-medium text-zinc-500">
-                        · Hành khách
-                      </span>
+                      <>
+                        <span aria-hidden="true" className="text-zinc-300">·</span>
+                        <span className="text-zinc-500">Hành khách</span>
+                      </>
+                    )}
+                    {isCurrent && (
+                      <>
+                        <span aria-hidden="true" className="text-zinc-300">·</span>
+                        <span className="font-semibold text-teal-700">Đang mở</span>
+                      </>
                     )}
                   </div>
 
-                  {/* Actions: Clone, Edit & Delete buttons (Edit & Delete only for Owner/Admin) */}
-                  {!readOnly && (
-                    <div className="flex items-center gap-1 opacity-90 group-hover:opacity-100 transition shrink-0">
-                      {onCloneTrip && isOwnerOrAdmin && (
-                        <button
-                          type="button"
-                          title="Nhân bản làm tour mẫu mới"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onCloneTrip(trip);
-                          }}
-                          className="p-1.5 text-zinc-500 hover:text-teal-800 hover:bg-teal-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {onEditTrip && isOwnerOrAdmin && (
-                        <button
-                          type="button"
-                          title="Sửa thông tin chuyến đi"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onEditTrip(trip);
-                          }}
-                          className="p-1.5 text-zinc-500 hover:text-zinc-950 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {onDeleteTrip && isOwnerOrAdmin && (
-                        <button
-                          type="button"
-                          title="Xóa chuyến đi"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setTripToDelete(trip);
-                          }}
-                          className="p-1.5 text-zinc-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                  {hasOverflowActions && (
+                    <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        aria-label={`Tùy chọn cho ${trip.title}`}
+                        onClick={() => setOpenMenuTripId((prev) => (prev === trip.id ? null : trip.id))}
+                        className="p-1.5 text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg transition cursor-pointer"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+
+                      {menuOpen && (
+                        <div className="absolute right-0 mt-1 w-44 rounded-xl bg-white border border-zinc-200 shadow-lg py-1 z-20 text-xs">
+                          {onEditTrip && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuTripId(null);
+                                onEditTrip(trip);
+                              }}
+                              className="w-full px-3 py-2 text-left text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 font-medium flex items-center gap-2 cursor-pointer"
+                            >
+                              <Edit2 className="w-3.5 h-3.5 text-zinc-500" />
+                              <span>Chỉnh sửa thông tin</span>
+                            </button>
+                          )}
+                          {onCloneTrip && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuTripId(null);
+                                onCloneTrip(trip);
+                              }}
+                              className="w-full px-3 py-2 text-left text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 font-medium flex items-center gap-2 cursor-pointer"
+                            >
+                              <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                              <span>Nhân bản tour mới</span>
+                            </button>
+                          )}
+                          {onDeleteTrip && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenMenuTripId(null);
+                                setTripToDelete(trip);
+                              }}
+                              className="w-full px-3 py-2 text-left text-rose-600 hover:bg-rose-50 font-medium flex items-center gap-2 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Xóa chuyến đi</span>
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
                 </div>
 
-                <h3 className="text-base font-bold text-zinc-950 mb-1 group-hover:text-teal-800 transition">
+                <h3 className="text-[15px] font-bold text-zinc-950 mb-1 group-hover:text-teal-800 transition truncate">
                   {trip.title}
                 </h3>
-                <div className="text-xs text-zinc-500 font-medium flex items-center gap-1.5 mb-3">
+                <div className="text-xs text-zinc-500 flex items-center gap-1.5 mb-3">
                   <MapPin className="w-3.5 h-3.5 text-teal-700 shrink-0" />
                   <span className="truncate">{route || 'Chưa cập nhật tuyến đường'}</span>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500 tabular-nums">
-                <span className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-teal-700" />
-                  {trip.dates || `${trip.totalDays} ngày`}
+              <div className="pt-2.5 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500 tabular-nums">
+                <span className="flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-zinc-400" />
+                  <span>{trip.dates || `${trip.totalDays} ngày`}</span>
                 </span>
                 <span className="font-semibold text-zinc-900">
                   {isOwnerOrAdmin ? `${budget} · ` : ''}{trip.membersTotal} khách
@@ -312,7 +351,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
         })}
 
         {filteredTrips.length === 0 && (
-          <div className="col-span-full rounded-2xl border border-dashed border-zinc-300 bg-white p-8 text-center space-y-3">
+          <div className="col-span-full rounded-xl border border-dashed border-zinc-300 bg-white p-8 text-center space-y-3">
             <p className="text-sm text-zinc-500 font-medium">
               {trips.length === 0
                 ? 'Bạn chưa có chuyến đi nào. Hãy tạo chuyến đi đầu tiên hoặc nhập mã tham gia để vào đoàn!'
@@ -324,7 +363,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                   <button
                     type="button"
                     onClick={onOpenJoinModal}
-                    className="h-9 inline-flex items-center gap-2 px-4 bg-white border border-zinc-200 hover:border-teal-600 text-zinc-800 text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
+                    className="h-9 inline-flex items-center gap-2 px-4 bg-white border border-zinc-200 hover:border-teal-600 text-zinc-800 text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
                   >
                     <KeyRound className="w-4 h-4 text-teal-700" />
                     <span>Tham gia bằng mã</span>
@@ -333,7 +372,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCreateModal}
-                  className="h-9 inline-flex items-center gap-2 px-4 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl transition cursor-pointer whitespace-nowrap"
+                  className="h-9 inline-flex items-center gap-2 px-4 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg transition cursor-pointer whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Tạo chuyến đi đầu tiên</span>
@@ -359,14 +398,14 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               <button
                 type="button"
                 onClick={() => setTripToDelete(null)}
-                className="h-9 px-4 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-xl transition cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold text-zinc-700 hover:text-zinc-950 bg-zinc-100 hover:bg-zinc-200 rounded-lg transition cursor-pointer"
               >
                 Hủy bỏ
               </button>
               <button
                 type="button"
                 onClick={confirmDelete}
-                className="h-9 px-4 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition cursor-pointer"
+                className="h-9 px-4 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition cursor-pointer"
               >
                 Xác nhận xóa
               </button>

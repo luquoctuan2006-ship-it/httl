@@ -9,11 +9,9 @@ import { isUserTripOwnerOrAdmin } from "../../utils/trip/tripJoinHelpers";
 import { isBudgetAlert } from "../../utils/trip/budgetAlerts";
 import { countUnreadAlerts, getSeenAlertIds, markAlertsAsSeen } from "../../utils/schedule/seenAlerts";
 import {
-  Bell,
   CalendarPlus,
   Compass,
   KeyRound,
-  RotateCcw,
   Users,
 } from "lucide-react";
 
@@ -331,64 +329,20 @@ export function UserDashboard({
             ) : (
               <>
                 {currentTab === "schedule" && (
-                  <div className="min-w-0 w-full space-y-4">
-                    <div className="rounded-xl bg-white border border-zinc-200 px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-600">
-                        <span className="font-semibold text-zinc-950">
-                          {trip.originFull} → {trip.destinationFull}
-                        </span>
-                        <span aria-hidden="true" className="text-zinc-300">·</span>
-                        <span className="tabular-nums">{trip.dates}</span>
-                        <span aria-hidden="true" className="text-zinc-300">·</span>
-                        <span className="tabular-nums">{trip.totalDays} ngày</span>
-                        {trip.vehicle && (
-                          <>
-                            <span aria-hidden="true" className="text-zinc-300">·</span>
-                            <span>{trip.vehicle}</span>
-                          </>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {isParticipant && (
-                          <button
-                            type="button"
-                            onClick={() => setCurrentTab("members")}
-                            className="h-9 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                          >
-                            <Users className="w-3.5 h-3.5 text-teal-700" />
-                            <span>Đoàn &amp; Người thân</span>
-                          </button>
-                        )}
-                        {canUndo && onUndo && (
-                          <button
-                            type="button"
-                            onClick={onUndo}
-                            className="h-9 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5 text-zinc-600" />
-                            <span>Hoàn tác</span>
-                          </button>
-                        )}
+                  <div className="min-w-0 w-full space-y-3">
+                    {isParticipant && (
+                      <div className="flex items-center justify-between gap-2 text-xs text-zinc-600 px-1">
+                        <span>Bạn đang xem lịch trình với tư cách Hành khách.</span>
                         <button
                           type="button"
-                          onClick={handleOpenAlertsModal}
-                          className={`h-9 px-3 rounded-lg border text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                            unreadAlertCount > 0
-                              ? "border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950"
-                              : "border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800"
-                          }`}
+                          onClick={() => setCurrentTab("members")}
+                          className="font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                         >
-                          <Bell className={`w-3.5 h-3.5 ${unreadAlertCount > 0 ? "text-amber-700" : "text-zinc-500"}`} />
-                          <span>Cảnh báo</span>
-                          {visibleTripAlerts.length > 0 && (
-                            <span className="font-mono tabular-nums text-[11px] px-1.5 py-0.5 rounded bg-white/80 border border-current/15">
-                              {unreadAlertCount > 0 ? `${unreadAlertCount} mới` : visibleTripAlerts.length}
-                            </span>
-                          )}
+                          <Users className="w-3.5 h-3.5" />
+                          <span>Đoàn &amp; Người thân →</span>
                         </button>
                       </div>
-                    </div>
+                    )}
 
                     <TimelineSchedule
                       days={trip.days}
@@ -410,6 +364,11 @@ export function UserDashboard({
                           ? () => onOpenScheduleOptimize("arrange")
                           : undefined
                       }
+                      canUndo={Boolean(canUndo && onUndo)}
+                      onUndo={onUndo}
+                      alertsCount={visibleTripAlerts.length}
+                      unreadAlertsCount={unreadAlertCount}
+                      onOpenAlerts={handleOpenAlertsModal}
                     />
                   </div>
                 )}

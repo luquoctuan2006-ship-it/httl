@@ -98,8 +98,9 @@ export const MembersView: React.FC<MembersViewProps> = ({
   const [guestPreviewName, setGuestPreviewName] = useState('');
   const [isOpeningGuestPreview, setIsOpeningGuestPreview] = useState(false);
 
-  // Filter tabs
+  // Filter tabs & collapsible invite controls
   const [memberFilter, setMemberFilter] = useState<'all' | 'passenger' | 'staff' | 'guest'>('all');
+  const [showInviteDetails, setShowInviteDetails] = useState(false);
 
   // Leave confirmation
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
@@ -407,18 +408,17 @@ export const MembersView: React.FC<MembersViewProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-zinc-950">Thành viên &amp; Mời Hành khách</h2>
-          <p className="text-xs mt-0.5 tabular-nums flex flex-wrap items-center gap-2 text-zinc-500">
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-950 tracking-tight">
+            Thành viên đoàn
+          </h2>
+          <p className="text-xs mt-0.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5 text-zinc-500">
             <span>{members.length} thành viên · {presentCount} có mặt · {onlineCount} trực tuyến</span>
             {isRealtimeSyncActive && (
-              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                <span>Đồng bộ trực tiếp</span>
-              </span>
+              <span className="font-semibold text-emerald-700">· Đồng bộ trực tiếp</span>
             )}
           </p>
         </div>
@@ -433,7 +433,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
                   ? `Mỗi hành khách chỉ có thể thêm tối đa ${MAX_GUEST_COMPANIONS_PER_PASSENGER} người thân đi cùng`
                   : 'Đăng ký người thân không có tài khoản'
               }
-              className={`h-9 flex items-center gap-1.5 px-3.5 rounded-xl border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`h-9 flex items-center gap-1.5 px-3 rounded-lg border text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                 companionLimitReached
                   ? 'border-rose-300 bg-rose-50 text-rose-800 hover:bg-rose-100'
                   : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800'
@@ -450,7 +450,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
             <button
               type="button"
               onClick={handleOpenAddModal}
-              className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="h-9 flex items-center gap-1.5 px-3.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Thêm thành viên</span>
@@ -461,7 +461,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
             <button
               type="button"
               onClick={() => setIsLeaveConfirmOpen(true)}
-              className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+              className="h-9 flex items-center gap-1.5 px-3 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Rời chuyến</span>
@@ -470,116 +470,119 @@ export const MembersView: React.FC<MembersViewProps> = ({
         </div>
       </div>
 
-      {/* Share / Join Code Management & Guest Handoff Card */}
+      {/* Compact Collapsible Join Code & Guest Bar */}
       {(joinCode || (isTripOwner && onManageJoinCode)) && (
-        <div className="rounded-2xl bg-white text-zinc-900 border border-zinc-200 p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 space-y-2.5">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-950">
-                <KeyRound className="w-4 h-4 text-teal-700" />
-                <span>Mã tham gia chuyến đi</span>
-              </span>
-              {joinCode && (
-                <span
-                  className={`text-xs font-semibold ${
-                    effectiveCodeEnabled ? 'text-emerald-700' : 'text-rose-600'
-                  }`}
-                >
-                  · {codeExpired ? 'Đã hết hạn · Tự động khóa' : joinCodeEnabled ? 'Đang mở tham gia' : 'Đang tạm khóa'}
-                </span>
-              )}
-              {joinCode && (
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-semibold tabular-nums ${
-                    codeExpired
-                      ? 'text-rose-600'
-                      : 'text-zinc-500'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{formatJoinCodeRemaining(joinCodeExpiresAt, nowMs)}</span>
-                </span>
+        <div className="rounded-xl bg-white text-zinc-900 border border-zinc-200 overflow-hidden">
+          <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+              <KeyRound className="w-4 h-4 text-teal-700 shrink-0" />
+              <span className="font-semibold text-zinc-900">Mã mời tham gia:</span>
+              {joinCode ? (
+                <>
+                  <span className="font-mono font-bold tracking-wider text-sm text-teal-800 select-all">
+                    {joinCode}
+                  </span>
+                  <span className={`font-semibold ${effectiveCodeEnabled ? 'text-emerald-700' : 'text-rose-600'}`}>
+                    · {codeExpired ? 'Đã hết hạn' : joinCodeEnabled ? 'Đang mở' : 'Tạm khóa'}
+                  </span>
+                  <span className={`tabular-nums flex items-center gap-1 ${codeExpired ? 'text-rose-600' : 'text-zinc-500'}`}>
+                    <Clock className="w-3 h-3" />
+                    <span>{formatJoinCodeRemaining(joinCodeExpiresAt, nowMs)}</span>
+                  </span>
+                </>
+              ) : (
+                <span className="text-zinc-500">Chưa tạo mã mời cho chuyến này</span>
               )}
             </div>
 
-            <p className="text-xs text-zinc-500 leading-relaxed">
-              {isTripOwner
-                ? 'Chia sẻ mã này để bạn bè tham gia chuyến với tư cách Hành khách có tài khoản, hoặc nhập giúp cho người thân không tài khoản. Khi hết thời hạn đã đặt, mã sẽ tự động khóa.'
-                : 'Dùng mã này để mời thêm người thân không tài khoản cùng theo dõi lịch trình.'}
-            </p>
-
-            {joinCode ? (
-              <div className="space-y-2.5 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="px-3.5 py-2 rounded-xl bg-[#142423] text-teal-300 border border-[#26403E] font-mono text-base font-bold tracking-[0.2em] select-all">
-                    {joinCode}
-                  </div>
-
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+              {joinCode ? (
+                <>
                   <button
                     type="button"
                     onClick={() => void handleCopy('code')}
-                    className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
                     {copiedType === 'code' ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedType === 'code' ? 'Đã chép mã' : 'Sao chép mã'}</span>
+                    <span>{copiedType === 'code' ? 'Đã chép' : 'Chép mã'}</span>
                   </button>
-
                   <button
                     type="button"
                     onClick={() => void handleCopy('link')}
-                    className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                    className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-teal-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
                   >
                     {copiedType === 'link' ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Link2 className="w-3.5 h-3.5" />}
-                    <span>{copiedType === 'link' ? 'Đã chép link mời' : 'Sao chép link mời'}</span>
+                    <span>{copiedType === 'link' ? 'Đã chép link' : 'Chép link'}</span>
                   </button>
-
-                  {isTripOwner && onManageJoinCode && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={isManagingCode}
-                        onClick={() => void handleCodeAction('rotate')}
-                        className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                        title="Đổi sang mã mời mới (mã cũ sẽ hết hiệu lực)"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isManagingCode ? 'animate-spin' : ''}`} />
-                        <span>Đổi mã mới</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isManagingCode}
-                        onClick={() => void handleCodeAction('toggle')}
-                        className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                      >
-                        {effectiveCodeEnabled ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-teal-700" />}
-                        <span>{effectiveCodeEnabled ? 'Khóa mã' : codeExpired ? 'Gia hạn & Mở lại' : 'Mở lại mã'}</span>
-                      </button>
-                    </>
+                  {(isTripOwner || (effectiveCodeEnabled && onOpenGuestModeWithCode)) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowInviteDetails((prev) => !prev)}
+                      className="h-8 px-2.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+                    >
+                      {showInviteDetails ? 'Thu gọn' : 'Tùy chỉnh & Cổng khách'}
+                    </button>
                   )}
-                </div>
+                </>
+              ) : (
+                isTripOwner &&
+                onManageJoinCode && (
+                  <button
+                    type="button"
+                    disabled={isManagingCode}
+                    onClick={() => void handleCodeAction('generate')}
+                    className="h-8 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>{isManagingCode ? 'Đang tạo...' : 'Tạo mã mời'}</span>
+                  </button>
+                )
+              )}
+            </div>
+          </div>
 
-                {isTripOwner && onManageJoinCode && (
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                    <label htmlFor="join-code-expiry-select" className="text-zinc-600 font-semibold whitespace-nowrap">
-                      Thời hạn mã guest:
-                    </label>
+          {showInviteDetails && joinCode && (
+            <div className="px-4 py-3.5 border-t border-zinc-200 bg-zinc-50/70 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start text-xs">
+              {isTripOwner && onManageJoinCode && (
+                <div className="lg:col-span-7 space-y-2.5">
+                  <p className="text-zinc-600">
+                    Chia sẻ mã này để bạn bè tự tham gia bằng tài khoản hoặc xem lịch trình không cần tài khoản.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isManagingCode}
+                      onClick={() => void handleCodeAction('rotate')}
+                      className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isManagingCode ? 'animate-spin' : ''}`} />
+                      <span>Đổi mã mới</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isManagingCode}
+                      onClick={() => void handleCodeAction('toggle')}
+                      className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      {effectiveCodeEnabled ? <Lock className="w-3.5 h-3.5 text-rose-600" /> : <Unlock className="w-3.5 h-3.5 text-teal-700" />}
+                      <span>{effectiveCodeEnabled ? 'Khóa mã' : codeExpired ? 'Gia hạn & Mở lại' : 'Mở lại mã'}</span>
+                    </button>
                     <select
-                      id="join-code-expiry-select"
+                      aria-label="Thời hạn mã mời"
                       value={selectedExpiryMinutes === null ? 'unlimited' : String(selectedExpiryMinutes)}
                       onChange={(e) => {
                         const raw = e.target.value;
                         setSelectedExpiryMinutes(raw === 'unlimited' ? null : Number(raw));
                       }}
                       disabled={isManagingCode}
-                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-800 outline-none focus:border-teal-700 cursor-pointer"
+                      className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 font-semibold text-zinc-800 outline-none focus:border-teal-700 cursor-pointer"
                     >
                       {JOIN_CODE_EXPIRY_PRESETS.map((preset) => (
                         <option
                           key={preset.label}
                           value={preset.minutes === null ? 'unlimited' : String(preset.minutes)}
                         >
-                          {preset.label}
+                          Thời hạn: {preset.label}
                         </option>
                       ))}
                     </select>
@@ -587,121 +590,51 @@ export const MembersView: React.FC<MembersViewProps> = ({
                       type="button"
                       disabled={isManagingCode}
                       onClick={() => void handleCodeAction('set_expiry')}
-                      className="h-8 px-3 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                      className="h-8 px-3 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
-                      Đặt thời hạn
+                      Áp dụng
                     </button>
                   </div>
-                )}
-              </div>
-            ) : (
-              isTripOwner &&
-              onManageJoinCode && (
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <select
-                    aria-label="Thời hạn mã mời"
-                    value={selectedExpiryMinutes === null ? 'unlimited' : String(selectedExpiryMinutes)}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      setSelectedExpiryMinutes(raw === 'unlimited' ? null : Number(raw));
-                    }}
-                    disabled={isManagingCode}
-                    className="h-9 rounded-xl border border-zinc-200 bg-white px-2.5 text-xs font-semibold text-zinc-800 outline-none focus:border-teal-700 cursor-pointer"
-                  >
-                    {JOIN_CODE_EXPIRY_PRESETS.map((preset) => (
-                      <option
-                        key={preset.label}
-                        value={preset.minutes === null ? 'unlimited' : String(preset.minutes)}
-                      >
-                        Thời hạn: {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={isManagingCode}
-                    onClick={() => void handleCodeAction('generate')}
-                    className="h-9 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    <span>{isManagingCode ? 'Đang tạo mã...' : 'Tạo mã mời vào chuyến'}</span>
-                  </button>
                 </div>
-              )
-            )}
-          </div>
+              )}
 
-          {/* Direct Guest Portal Handoff */}
-          {joinCode && effectiveCodeEnabled && onOpenGuestModeWithCode && (
-            <div className="lg:col-span-5 border-t lg:border-t-0 lg:border-l border-zinc-100 pt-4 lg:pt-0 lg:pl-5 space-y-2.5 text-xs">
-              <div className="font-bold text-zinc-950">
-                Mở giao diện Hành khách (Không tài khoản)
-              </div>
-              <p className="text-xs text-zinc-500">
-                Nhập tên người thân (nếu cần) và mở nhanh bằng mã <strong className="font-mono text-teal-700">{joinCode}</strong>.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
-                  value={guestPreviewName}
-                  onChange={(e) => setGuestPreviewName(e.target.value)}
-                  placeholder="Tên người thân (tùy chọn)"
-                  className="flex-1 h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-teal-700"
-                />
-                <button
-                  type="button"
-                  disabled={isOpeningGuestPreview}
-                  onClick={() => void handleOpenGuestForRelative()}
-                  className="h-9 px-3.5 rounded-xl bg-[#142423] hover:bg-[#192B29] text-white font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-teal-300" />
-                  <span>{isOpeningGuestPreview ? 'Đang mở...' : 'Mở giao diện'}</span>
-                </button>
-              </div>
+              {effectiveCodeEnabled && onOpenGuestModeWithCode && (
+                <div className={`${isTripOwner && onManageJoinCode ? 'lg:col-span-5 lg:border-l lg:border-zinc-200 lg:pl-4' : 'lg:col-span-12'} space-y-2`}>
+                  <div className="font-semibold text-zinc-900">Mở nhanh giao diện Hành khách</div>
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={guestPreviewName}
+                      onChange={(e) => setGuestPreviewName(e.target.value)}
+                      placeholder="Tên người thân (tùy chọn)"
+                      className="flex-1 h-8 rounded-lg border border-zinc-200 bg-white px-3 text-xs text-zinc-900 outline-none focus:border-teal-700"
+                    />
+                    <button
+                      type="button"
+                      disabled={isOpeningGuestPreview}
+                      onClick={() => void handleOpenGuestForRelative()}
+                      className="h-8 px-3 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-teal-300" />
+                      <span>{isOpeningGuestPreview ? 'Đang mở...' : 'Mở giao diện'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
       )}
 
       {errorMessage && (
-        <p role="alert" className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+        <p role="alert" className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-3">
           {errorMessage}
         </p>
       )}
 
-      {/* Quick Filter Tabs */}
-      {members.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap border-b border-zinc-200 pb-3">
-          {(
-            [
-              { id: 'all', label: 'Tất cả', count: members.length },
-              { id: 'passenger', label: 'Hành khách', count: passengerCount },
-              { id: 'staff', label: 'Điều hành / Xe', count: staffCount },
-              { id: 'guest', label: 'Người thân không TK', count: guestCount },
-            ] as const
-          ).map((tab) => {
-            const active = memberFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMemberFilter(tab.id)}
-                className={`h-8 px-3 rounded-lg text-xs font-semibold transition cursor-pointer tabular-nums whitespace-nowrap ${
-                  active
-                    ? 'bg-[#142423] text-white'
-                    : 'bg-white border border-zinc-200 text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       {/* Search active notice */}
       {normalizedQuery && (
-        <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl flex items-center justify-between text-xs text-teal-950">
+        <div className="px-4 py-2.5 bg-teal-50/70 border border-teal-200 rounded-lg flex items-center justify-between text-xs text-teal-950">
           <span>Tìm kiếm thành viên theo: <strong>&quot;{searchQuery}&quot;</strong> ({filteredMembers.length} kết quả)</span>
           {onClearSearch && (
             <button
@@ -715,230 +648,251 @@ export const MembersView: React.FC<MembersViewProps> = ({
         </div>
       )}
 
-      {/* Members Grid */}
-      {filteredMembers.length === 0 ? (
-        <div className="p-10 text-center bg-white rounded-2xl border border-dashed border-zinc-200 text-xs text-zinc-500">
-          {normalizedQuery ? (
-            <>
-              Không tìm thấy thành viên nào khớp với từ khóa &quot;{searchQuery}&quot;.
-              {onClearSearch && (
+      {/* Clean Member Ledger Table */}
+      <div className="rounded-xl bg-white border border-zinc-200 overflow-hidden">
+        {members.length > 0 && (
+          <div className="px-4 sm:px-5 bg-zinc-50/60 border-b border-zinc-200 flex items-center gap-1 overflow-x-auto">
+            {(
+              [
+                { id: 'all', label: 'Tất cả', count: members.length },
+                { id: 'passenger', label: 'Hành khách', count: passengerCount },
+                { id: 'staff', label: 'Điều hành / Xe', count: staffCount },
+                { id: 'guest', label: 'Người thân không TK', count: guestCount },
+              ] as const
+            ).map((tab) => {
+              const active = memberFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMemberFilter(tab.id)}
+                  className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer tabular-nums whitespace-nowrap shrink-0 ${
+                    active
+                      ? 'border-teal-700 text-teal-800'
+                      : 'border-transparent text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {filteredMembers.length > 0 && (
+          <div className="hidden lg:grid lg:grid-cols-12 lg:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+            <div className="col-span-4">Thành viên &amp; Vai trò</div>
+            <div className="col-span-4">Liên hệ &amp; Lưu ý</div>
+            <div className="col-span-3">Điểm danh</div>
+            <div className="col-span-1 text-right">Thao tác</div>
+          </div>
+        )}
+
+        {filteredMembers.length === 0 ? (
+          <div className="p-10 text-center text-xs text-zinc-500">
+            {normalizedQuery ? (
+              <>
+                Không tìm thấy thành viên nào khớp với từ khóa &quot;{searchQuery}&quot;.
+                {onClearSearch && (
+                  <button
+                    type="button"
+                    onClick={onClearSearch}
+                    className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    Xem tất cả thành viên
+                  </button>
+                )}
+              </>
+            ) : memberFilter !== 'all' ? (
+              <>
+                Không có thành viên nào trong nhóm lọc này.
                 <button
                   type="button"
-                  onClick={onClearSearch}
+                  onClick={() => setMemberFilter('all')}
                   className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
                 >
                   Xem tất cả thành viên
                 </button>
-              )}
-            </>
-          ) : memberFilter !== 'all' ? (
-            <>
-              Không có thành viên nào trong nhóm lọc này.
-              <button
-                type="button"
-                onClick={() => setMemberFilter('all')}
-                className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
-              >
-                Xem tất cả thành viên
-              </button>
-            </>
-          ) : (
-            <>
-              Chưa có thành viên nào trong đoàn.
-              {isTripOwner && onUpdateMembers && (
-                <button
-                  type="button"
-                  onClick={handleOpenAddModal}
-                  className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+              </>
+            ) : (
+              <>
+                Chưa có thành viên nào trong đoàn.
+                {isTripOwner && onUpdateMembers && (
+                  <button
+                    type="button"
+                    onClick={handleOpenAddModal}
+                    className="block mx-auto mt-2 text-teal-700 font-semibold hover:underline cursor-pointer"
+                  >
+                    + Thêm thành viên đầu tiên
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-100">
+            {filteredMembers.map((member) => {
+              const isOwnMember = Boolean(currentUserUid && member.uid === currentUserUid);
+              const isInvitedByMe = Boolean(currentUserUid && member.invitedByUid === currentUserUid);
+              const canToggleAttendance = isTripOwner || isOwnMember || isInvitedByMe;
+              const canDeleteThisMember =
+                (isTripOwner && Boolean(onUpdateMembers)) ||
+                (!isTripOwner && isInvitedByMe && Boolean(onRemoveGuestCompanion));
+
+              const accountLabel =
+                member.memberType === 'account'
+                  ? 'Có tài khoản'
+                  : member.memberType === 'guest'
+                    ? 'Không tài khoản'
+                    : 'Thủ công';
+
+              const roleColor =
+                member.role === 'Trưởng đoàn'
+                  ? 'text-zinc-950'
+                  : member.role === 'Hướng dẫn viên'
+                    ? 'text-teal-700'
+                    : member.role === 'Tài xế'
+                      ? 'text-teal-800'
+                      : member.role === 'Khách VIP'
+                        ? 'text-amber-700'
+                        : 'text-zinc-600';
+
+              const normalizedStatus =
+                member.attendanceStatus === 'Có mặt' || member.attendanceStatus === 'Vắng mặt'
+                  ? member.attendanceStatus
+                  : 'Chưa điểm danh';
+
+              return (
+                <div
+                  key={member.id}
+                  className="px-4 sm:px-5 py-3 grid grid-cols-1 lg:grid-cols-12 lg:items-center gap-2.5 lg:gap-4 hover:bg-zinc-50/75 transition text-xs"
                 >
-                  + Thêm thành viên đầu tiên
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredMembers.map((member) => {
-            const isOwnMember = Boolean(currentUserUid && member.uid === currentUserUid);
-            const isInvitedByMe = Boolean(currentUserUid && member.invitedByUid === currentUserUid);
-            const canToggleAttendance = isTripOwner || isOwnMember || isInvitedByMe;
-            const canDeleteThisMember =
-              (isTripOwner && Boolean(onUpdateMembers)) ||
-              (!isTripOwner && isInvitedByMe && Boolean(onRemoveGuestCompanion));
-
-            const accountLabel =
-              member.memberType === 'account'
-                ? 'Có tài khoản'
-                : member.memberType === 'guest'
-                  ? 'Không tài khoản'
-                  : 'Thêm thủ công';
-
-            const roleColor =
-              member.role === 'Trưởng đoàn'
-                ? 'text-zinc-950'
-                : member.role === 'Hướng dẫn viên'
-                  ? 'text-teal-700'
-                  : member.role === 'Tài xế'
-                    ? 'text-teal-800'
-                    : member.role === 'Khách VIP'
-                      ? 'text-amber-700'
-                      : 'text-zinc-600';
-
-            return (
-              <div
-                key={member.id}
-                className="p-4 rounded-2xl bg-white border border-zinc-200 hover:border-teal-500 transition flex flex-col justify-between group"
-              >
-                <div>
-                  {/* Header row with Avatar, Name, Role & Account status */}
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-[#142423] text-white font-bold text-xs flex items-center justify-center shrink-0">
-                        {member.avatar || getMemberInitials(member.name)}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-zinc-950 leading-snug truncate">
-                          {member.name}
-                          {isOwnMember && (
-                            <span className="ml-1.5 text-xs font-semibold text-teal-700">(Bạn)</span>
-                          )}
-                        </h4>
-                        <div className="text-xs mt-0.5 truncate">
-                          <span className={`font-semibold ${roleColor}`}>{member.role}</span>
-                          <span aria-hidden="true" className="text-zinc-300 mx-1.5">·</span>
-                          <span className="text-zinc-500">{accountLabel}</span>
-                        </div>
-                      </div>
+                  {/* Column 1: Avatar, Name, Role */}
+                  <div className="lg:col-span-4 flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#142423] text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                      {member.avatar || getMemberInitials(member.name)}
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          member.status === 'online'
-                            ? 'bg-emerald-600'
-                            : member.status === 'busy'
-                              ? 'bg-amber-500'
-                              : 'bg-zinc-300'
-                        }`}
-                        title={
-                          member.status === 'online'
-                            ? 'Trực tuyến'
-                            : member.status === 'busy'
-                              ? 'Đang bận'
-                              : 'Ngoại tuyến'
-                        }
-                      />
-                      {isTripOwner && onUpdateMembers && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditModal(member)}
-                          className="opacity-70 group-hover:opacity-100 p-1 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
-                          title="Chỉnh sửa thông tin"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {canDeleteThisMember && (
-                        <button
-                          type="button"
-                          onClick={() => setDeletingMemberId(member.id)}
-                          className="opacity-70 group-hover:opacity-100 p-1 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
-                          title="Xóa thành viên"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <h4 className="text-[13px] font-semibold text-zinc-950 truncate">
+                          {member.name}
+                        </h4>
+                        {isOwnMember && (
+                          <span className="text-[11px] font-semibold text-teal-700 shrink-0">(Bạn)</span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 truncate">
+                        <span className={`font-semibold ${roleColor}`}>{member.role}</span>
+                        <span aria-hidden="true" className="mx-1.5 text-zinc-300">·</span>
+                        <span>{accountLabel}</span>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Details */}
-                  <div className="space-y-2 text-xs text-zinc-600">
-                    {member.phone ? (
-                      <div className="flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                  {/* Column 2: Contact & Notes */}
+                  <div className="lg:col-span-4 pl-11 lg:pl-0 min-w-0 space-y-0.5 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-zinc-600">
+                      {member.phone ? (
                         <a
                           href={`tel:${member.phone}`}
-                          className="font-mono text-zinc-800 hover:text-teal-700 hover:underline tabular-nums"
+                          className="inline-flex items-center gap-1 font-mono text-zinc-800 hover:text-teal-700 hover:underline tabular-nums"
                         >
-                          {member.phone}
+                          <Phone className="w-3 h-3 text-zinc-400 shrink-0" />
+                          <span>{member.phone}</span>
                         </a>
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-zinc-400">Chưa có số điện thoại</div>
-                    )}
-
-                    {member.invitedByName && (
-                      <div className="text-[11px] font-medium text-teal-700">
-                        Đi cùng: <span className="font-semibold">{member.invitedByName}</span>
-                      </div>
-                    )}
-
+                      ) : (
+                        <span className="text-zinc-400">Chưa có SĐT</span>
+                      )}
+                      {member.invitedByName && (
+                        <span className="text-teal-700 font-medium">
+                          · Đi cùng {member.invitedByName}
+                        </span>
+                      )}
+                    </div>
                     {member.specialPreference && (
-                      <div className="p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-[11px] text-amber-950 flex items-start gap-1.5">
-                        <Heart className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                        <span><strong>Lưu ý:</strong> {member.specialPreference}</span>
+                      <div className="flex items-center gap-1 text-amber-800 truncate">
+                        <Heart className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span className="truncate">{member.specialPreference}</span>
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* Attendance segmented control (supports all 3 states) */}
-                <div className="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="text-zinc-500 font-medium shrink-0">Điểm danh:</span>
-                  {canToggleAttendance ? (
-                    <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 gap-0.5">
-                      {(
-                        [
-                          { value: 'Chưa điểm danh', label: 'Chưa ĐD', activeCls: 'bg-[#142423] text-white border-[#142423]' },
-                          { value: 'Có mặt', label: 'Có mặt', activeCls: 'bg-emerald-700 text-white border-emerald-700' },
-                          { value: 'Vắng mặt', label: 'Vắng mặt', activeCls: 'bg-rose-600 text-white border-rose-600' },
-                        ] as const
-                      ).map((opt) => {
-                        const normalizedStatus =
-                          member.attendanceStatus === 'Có mặt' || member.attendanceStatus === 'Vắng mặt'
-                            ? member.attendanceStatus
-                            : 'Chưa điểm danh';
-                        const isActive = normalizedStatus === opt.value;
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            disabled={updatingMemberId === member.id}
-                            title={`Đặt trạng thái: ${opt.value}`}
-                            aria-pressed={isActive}
-                            onClick={() => void setAttendance(member.id, opt.value)}
-                            className={`px-2 py-1 rounded-md text-[10px] font-semibold transition disabled:opacity-50 cursor-pointer ${
-                              isActive
-                                ? opt.activeCls
-                                : 'text-zinc-500 hover:text-zinc-900 hover:bg-white/80'
-                            }`}
-                          >
-                            {updatingMemberId === member.id && isActive ? '...' : opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <span
-                      className={`font-semibold flex items-center gap-1 ${
-                        member.attendanceStatus === 'Có mặt'
-                          ? 'text-emerald-700'
-                          : member.attendanceStatus === 'Vắng mặt'
-                            ? 'text-rose-700'
-                            : 'text-zinc-500'
-                      }`}
-                    >
-                      <CheckCircle2 className={`w-3.5 h-3.5 ${member.attendanceStatus === 'Có mặt' ? 'text-emerald-700' : 'text-zinc-400'}`} />
-                      <span>{member.attendanceStatus || 'Chưa điểm danh'}</span>
-                    </span>
-                  )}
+                  {/* Column 3: Attendance */}
+                  <div className="lg:col-span-3 pl-11 lg:pl-0 flex items-center justify-between lg:justify-start">
+                    {canToggleAttendance ? (
+                      <div className="inline-flex items-center rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 gap-0.5">
+                        {(
+                          [
+                            { value: 'Chưa điểm danh', label: 'Chưa ĐD', activeCls: 'bg-[#142423] text-white' },
+                            { value: 'Có mặt', label: 'Có mặt', activeCls: 'bg-emerald-700 text-white' },
+                            { value: 'Vắng mặt', label: 'Vắng mặt', activeCls: 'bg-rose-600 text-white' },
+                          ] as const
+                        ).map((opt) => {
+                          const isActive = normalizedStatus === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              disabled={updatingMemberId === member.id}
+                              title={`Đặt trạng thái: ${opt.value}`}
+                              aria-pressed={isActive}
+                              onClick={() => void setAttendance(member.id, opt.value)}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold transition disabled:opacity-50 cursor-pointer whitespace-nowrap ${
+                                isActive
+                                  ? opt.activeCls
+                                  : 'text-zinc-500 hover:text-zinc-900 hover:bg-white'
+                              }`}
+                            >
+                              {updatingMemberId === member.id && isActive ? '...' : opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span
+                        className={`font-semibold inline-flex items-center gap-1 ${
+                          member.attendanceStatus === 'Có mặt'
+                            ? 'text-emerald-700'
+                            : member.attendanceStatus === 'Vắng mặt'
+                              ? 'text-rose-700'
+                              : 'text-zinc-500'
+                        }`}
+                      >
+                        <CheckCircle2 className={`w-3.5 h-3.5 ${member.attendanceStatus === 'Có mặt' ? 'text-emerald-700' : 'text-zinc-400'}`} />
+                        <span>{member.attendanceStatus || 'Chưa điểm danh'}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Column 4: Row Actions */}
+                  <div className="lg:col-span-1 flex items-center justify-end gap-1 pl-11 lg:pl-0">
+                    {isTripOwner && onUpdateMembers && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(member)}
+                        className="p-1.5 rounded-lg hover:bg-zinc-100 text-zinc-400 hover:text-zinc-900 transition cursor-pointer"
+                        title="Chỉnh sửa thông tin"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {canDeleteThisMember && (
+                      <button
+                        type="button"
+                        onClick={() => setDeletingMemberId(member.id)}
+                        className="p-1.5 rounded-lg hover:bg-rose-50 text-zinc-400 hover:text-rose-600 transition cursor-pointer"
+                        title="Xóa thành viên"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Modal: Đăng ký người thân không có tài khoản */}
       <Modal

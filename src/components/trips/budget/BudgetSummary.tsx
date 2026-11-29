@@ -1,5 +1,13 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, Download, Plus, Printer, Sliders } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Download,
+  Plus,
+  Printer,
+  Scissors,
+  Sliders,
+} from 'lucide-react';
 import type { TripData } from '../../../types/travel';
 import type { BudgetCategory } from './types';
 
@@ -20,13 +28,13 @@ interface BudgetSummaryProps {
   activityCount: number;
   invoiceCount: number;
   invoiceLimitReached?: boolean;
-  categories: BudgetCategory[];
+  cutCandidateCount?: number;
   handleExportCsv: () => void;
   setIsReportPreviewOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  onOpenEditAllocations: () => void;
   onOpenEditBudget: () => void;
   openCreateInvoiceModal: () => void;
-  isAdmin?: boolean;
+  onOpenCutOptimizer?: () => void;
+  categories: BudgetCategory[];
 }
 
 export function BudgetSummary(props: BudgetSummaryProps) {
@@ -47,12 +55,13 @@ export function BudgetSummary(props: BudgetSummaryProps) {
     activityCount,
     invoiceCount,
     invoiceLimitReached = false,
+    cutCandidateCount = 0,
     categories,
     handleExportCsv,
     setIsReportPreviewOpen,
-    onOpenEditAllocations,
     onOpenEditBudget,
     openCreateInvoiceModal,
+    onOpenCutOptimizer,
   } = props;
 
   const overCategories = categories.filter((c) => c.level === 'over');
@@ -62,21 +71,23 @@ export function BudgetSummary(props: BudgetSummaryProps) {
   const allocationExceedsTotal = totalBudget > 0 && totalAllocatedSum > totalBudget;
 
   return (
-    <>
+    <div className="space-y-4">
       {/* Top Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-zinc-950">Quản lý Ngân sách Chuyến đi</h2>
-          <p className="text-xs mt-0.5 text-zinc-500">
-            Theo dõi chi phí dự kiến từ lịch trình đã duyệt &amp; hóa đơn chứng từ thực tế (tự khử trùng khi liên kết)
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-bold text-zinc-950 tracking-tight">
+            Quản lý Ngân sách Chuyến đi
+          </h2>
+          <p className="text-xs mt-0.5 text-zinc-500 truncate">
+            Tour {trip.code} · {activityCount} hoạt động · {invoiceCount} hóa đơn thực tế (tự khử trùng khi liên kết)
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={handleExportCsv}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             title="Tải xuống báo cáo chi tiêu định dạng CSV/Excel"
           >
             <Download className="w-3.5 h-3.5 text-teal-700" />
@@ -86,7 +97,7 @@ export function BudgetSummary(props: BudgetSummaryProps) {
           <button
             type="button"
             onClick={() => setIsReportPreviewOpen(true)}
-            className="h-9 flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+            className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0"
             title="Xem trước & in báo cáo quyết toán chi tiêu"
           >
             <Printer className="w-3.5 h-3.5 text-zinc-600" />
@@ -99,7 +110,7 @@ export function BudgetSummary(props: BudgetSummaryProps) {
             type="button"
             onClick={openCreateInvoiceModal}
             title={invoiceLimitReached ? 'Chuyến đi đã đạt giới hạn 100 hóa đơn' : 'Ghi nhận hóa đơn mới'}
-            className={`h-9 flex items-center gap-1.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+            className={`h-9 inline-flex items-center gap-1.5 px-4 rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
               invoiceLimitReached
                 ? 'bg-rose-600 hover:bg-rose-700 text-white'
                 : 'bg-teal-700 hover:bg-teal-800 text-white'
@@ -114,87 +125,88 @@ export function BudgetSummary(props: BudgetSummaryProps) {
       {/* Overrun / Near-limit Alert Banner */}
       {(hasAnyOver || hasAnyNear || allocationExceedsTotal) && (
         <div
-          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 ${
+          className={`rounded-2xl border px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 ${
             hasAnyOver
-              ? 'bg-rose-50 border-rose-200 text-rose-950'
-              : 'bg-amber-50 border-amber-200 text-amber-950'
+              ? 'bg-rose-50/85 border-rose-200 text-rose-950'
+              : 'bg-amber-50/85 border-amber-200 text-amber-950'
           }`}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
             <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                 hasAnyOver ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-700'
               }`}
             >
-              {hasAnyOver ? <AlertCircle className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+              {hasAnyOver ? <AlertCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
             </div>
-            <div className="space-y-1 text-xs">
-              <div className="font-bold text-sm">
+            <div className="space-y-0.5 text-xs min-w-0">
+              <div className="font-bold text-[13px]">
                 {hasAnyOver
-                  ? 'Cảnh báo vượt hạn mức ngân sách!'
+                  ? 'Cảnh báo vượt hạn mức ngân sách'
                   : hasAnyNear
-                    ? 'Cảnh báo chi tiêu sắp chạm hạn mức (≥85%)!'
-                    : 'Lưu ý phân bổ hạng mục vượt tổng dự toán'}
+                    ? 'Chi tiêu sắp chạm hạn mức (≥85%)'
+                    : 'Phân bổ hạng mục vượt tổng dự toán'}
               </div>
 
-              {isOverTotalBudget && (
-                <p className="font-medium">
-                  · Tổng chi (thực chi + dự kiến đã duyệt) đã vượt tổng hạn mức{' '}
-                  <span className="font-mono font-bold underline tabular-nums">
-                    +{overBudgetAmount.toLocaleString('vi-VN')} ₫
-                  </span>{' '}
-                  ({rawPercentUsed}% dự toán).
-                </p>
-              )}
-
-              {!isOverTotalBudget && isNearTotalBudget && (
-                <p className="font-medium">
-                  · Tổng chi (thực chi + dự kiến đã duyệt) đã đạt{' '}
-                  <span className="font-mono font-bold tabular-nums">{rawPercentUsed}%</span> hạn mức (còn lại{' '}
-                  <span className="font-mono font-bold tabular-nums">{remainingBudget.toLocaleString('vi-VN')} ₫</span>).
-                </p>
-              )}
-
-              {overCategories.length > 0 && (
-                <p className="font-medium">
-                  · Hạng mục vượt mức:{' '}
-                  {overCategories.map((c, idx) => (
-                    <span key={c.id} className="font-semibold tabular-nums">
-                      {idx > 0 ? ', ' : ''}
-                      {c.shortName} (+{c.overAmount.toLocaleString('vi-VN')} ₫)
-                    </span>
-                  ))}
-                  .
-                </p>
-              )}
-
-              {nearCategories.length > 0 && (
-                <p className="font-medium">
-                  · Hạng mục sắp chạm mức:{' '}
-                  {nearCategories.map((c, idx) => (
-                    <span key={c.id} className="font-semibold tabular-nums">
-                      {idx > 0 ? ', ' : ''}
-                      {c.shortName} ({c.rawPercent}%)
-                    </span>
-                  ))}
-                  .
-                </p>
-              )}
-
-              {allocationExceedsTotal && (
-                <p className="font-medium opacity-90 tabular-nums">
-                  · Tổng hạn mức 5 hạng mục ({totalAllocatedSum.toLocaleString('vi-VN')} ₫) đang cao hơn tổng ngân sách tour (
-                  {totalBudget.toLocaleString('vi-VN')} ₫) là{' '}
-                  <span className="font-mono font-bold">
-                    +{(totalAllocatedSum - totalBudget).toLocaleString('vi-VN')} ₫
+              <p className="font-medium leading-relaxed text-xs opacity-90 tabular-nums">
+                {isOverTotalBudget && (
+                  <span>
+                    Tổng chi vượt{' '}
+                    <strong className="font-mono">+{overBudgetAmount.toLocaleString('vi-VN')} ₫</strong> ({rawPercentUsed}% dự toán).{' '}
                   </span>
-                  .
-                </p>
-              )}
+                )}
+                {!isOverTotalBudget && isNearTotalBudget && (
+                  <span>
+                    Tổng chi đã đạt <strong className="font-mono">{rawPercentUsed}%</strong> (còn{' '}
+                    <strong className="font-mono">{remainingBudget.toLocaleString('vi-VN')} ₫</strong>).{' '}
+                  </span>
+                )}
+                {overCategories.length > 0 && (
+                  <span>
+                    Mục vượt:{' '}
+                    {overCategories.map((c, idx) => (
+                      <span key={c.id} className="font-semibold">
+                        {idx > 0 ? ', ' : ''}
+                        {c.shortName} (+{c.overAmount.toLocaleString('vi-VN')} ₫)
+                      </span>
+                    ))}
+                    .{' '}
+                  </span>
+                )}
+                {nearCategories.length > 0 && (
+                  <span>
+                    Mục sắp chạm:{' '}
+                    {nearCategories.map((c, idx) => (
+                      <span key={c.id} className="font-semibold">
+                        {idx > 0 ? ', ' : ''}
+                        {c.shortName} ({c.rawPercent}%)
+                      </span>
+                    ))}
+                    .{' '}
+                  </span>
+                )}
+                {allocationExceedsTotal && (
+                  <span>
+                    Tổng 5 mục vượt ngân sách tour +{(totalAllocatedSum - totalBudget).toLocaleString('vi-VN')} ₫.
+                  </span>
+                )}
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {isOverTotalBudget && onOpenCutOptimizer && (
+              <button
+                type="button"
+                onClick={onOpenCutOptimizer}
+                className="h-8 px-3 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5"
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>
+                  {cutCandidateCount > 0 ? `Gợi ý cắt (${cutCandidateCount} mục)` : 'Xem cắt giảm'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenEditBudget}
@@ -210,31 +222,40 @@ export function BudgetSummary(props: BudgetSummaryProps) {
         </div>
       )}
 
-      {/* Top 3 KPI stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-5 rounded-2xl bg-white text-zinc-900 border border-zinc-200">
-          <div className="flex items-center justify-between mb-1">
+      {/* Top 3 KPI stats - Compact & Aligned */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="px-4 py-3.5 rounded-2xl bg-white text-zinc-900 border border-zinc-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-zinc-500">Tổng hạn mức ngân sách</span>
             <button
               type="button"
               onClick={onOpenEditBudget}
-              className="text-xs text-teal-700 hover:underline font-semibold cursor-pointer"
+              className="text-xs text-teal-700 hover:underline font-semibold cursor-pointer whitespace-nowrap shrink-0"
             >
               Chỉnh sửa
             </button>
           </div>
-          <div className="text-2xl font-bold text-zinc-950 tracking-tight font-mono tabular-nums">
+          <div className="text-xl sm:text-2xl font-bold text-zinc-950 tracking-tight font-mono tabular-nums mt-1">
             {totalBudget.toLocaleString('vi-VN')} ₫
           </div>
-          <span className="text-xs text-zinc-500 mt-1.5 inline-block">
-            {totalBudget > 0 ? `100% dự toán tour ${trip.code}` : `Chưa thiết lập dự toán cho tour ${trip.code}`}
+          <span className="text-[11px] text-zinc-500 mt-1">
+            {totalBudget > 0 ? `100% dự toán tour ${trip.code}` : `Chưa đặt dự toán cho tour ${trip.code}`}
           </span>
         </div>
 
-        <div className="p-5 rounded-2xl bg-white text-zinc-900 border border-zinc-200">
-          <span className="text-xs font-medium text-zinc-500 block mb-1">Tổng chi dự kiến &amp; thực tế</span>
+        <div className="px-4 py-3.5 rounded-2xl bg-white text-zinc-900 border border-zinc-200 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-zinc-500">Tổng chi dự kiến &amp; thực tế</span>
+            <span
+              className={`text-xs font-mono font-bold tabular-nums ${
+                isOverTotalBudget ? 'text-rose-600' : isNearTotalBudget ? 'text-amber-700' : 'text-teal-700'
+              }`}
+            >
+              {rawPercentUsed}%
+            </span>
+          </div>
           <div
-            className={`text-2xl font-bold tracking-tight font-mono tabular-nums ${
+            className={`text-xl sm:text-2xl font-bold tracking-tight font-mono tabular-nums mt-1 ${
               isOverTotalBudget
                 ? 'text-rose-600'
                 : isNearTotalBudget
@@ -244,28 +265,27 @@ export function BudgetSummary(props: BudgetSummaryProps) {
           >
             {spentBudget.toLocaleString('vi-VN')} ₫
           </div>
-          <div className="text-xs text-zinc-500 mt-1.5 space-y-0.5 tabular-nums">
-            <div>
-              Chiếm{' '}
-              <strong className={isOverTotalBudget ? 'text-rose-600' : isNearTotalBudget ? 'text-amber-700' : 'text-zinc-900'}>
-                {rawPercentUsed}%
-              </strong>{' '}
-              tổng dự toán ({activityCount} hoạt động, {invoiceCount} hóa đơn)
-            </div>
-            <div className="text-[11px] text-zinc-500 font-mono">
-              Thực chi: <strong className="text-zinc-800">{actualSpentBudget.toLocaleString('vi-VN')} ₫</strong> · Dự kiến:{' '}
-              <strong className="text-zinc-800">{plannedCommittedBudget.toLocaleString('vi-VN')} ₫</strong>
-            </div>
+          <div className="text-[11px] text-zinc-500 mt-1 tabular-nums flex flex-wrap items-center gap-x-2">
+            <span>
+              Thực chi <strong className="font-mono text-zinc-800">{actualSpentBudget.toLocaleString('vi-VN')} ₫</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Dự kiến <strong className="font-mono text-zinc-800">{plannedCommittedBudget.toLocaleString('vi-VN')} ₫</strong>
+            </span>
             {pendingApprovalCount > 0 && (
-              <div className="text-[11px] text-amber-700 font-medium">
-                {pendingApprovalCount} mục Chờ duyệt ({pendingApprovalBudget.toLocaleString('vi-VN')} ₫) chưa tính vào tổng chi
-              </div>
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-amber-700 font-medium">
+                  {pendingApprovalCount} Chờ duyệt ({pendingApprovalBudget.toLocaleString('vi-VN')} ₫)
+                </span>
+              </>
             )}
           </div>
         </div>
 
         <div
-          className={`p-5 rounded-2xl border ${
+          className={`px-4 py-3.5 rounded-2xl border flex flex-col justify-between ${
             isOverTotalBudget
               ? 'bg-rose-50/70 border-rose-200'
               : isNearTotalBudget
@@ -273,11 +293,11 @@ export function BudgetSummary(props: BudgetSummaryProps) {
                 : 'bg-white text-zinc-900 border-zinc-200'
           }`}
         >
-          <span className="text-xs font-medium block mb-1 text-zinc-500">
+          <span className="text-xs font-medium text-zinc-500">
             {isOverTotalBudget ? 'Vượt hạn mức ngân sách' : 'Dự toán còn lại'}
           </span>
           <div
-            className={`text-2xl font-bold tracking-tight font-mono tabular-nums ${
+            className={`text-xl sm:text-2xl font-bold tracking-tight font-mono tabular-nums mt-1 ${
               isOverTotalBudget
                 ? 'text-rose-600'
                 : isNearTotalBudget
@@ -290,7 +310,7 @@ export function BudgetSummary(props: BudgetSummaryProps) {
               : `${remainingBudget.toLocaleString('vi-VN')} ₫`}
           </div>
           <span
-            className={`text-xs font-medium mt-1.5 inline-block tabular-nums ${
+            className={`text-[11px] font-medium mt-1 tabular-nums ${
               isOverTotalBudget
                 ? 'text-rose-600'
                 : isNearTotalBudget
@@ -308,101 +328,129 @@ export function BudgetSummary(props: BudgetSummaryProps) {
           </span>
         </div>
       </div>
+    </div>
+  );
+}
 
-      {/* 5 Categories Breakdown */}
-      <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h3 className="text-sm font-bold text-zinc-950">Chi tiết phân bổ 5 hạng mục dịch vụ</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Tính từ hoạt động đã duyệt (chưa gán hóa đơn) và hóa đơn thực tế · Hoạt động Điều hành không ăn vào Dự phòng 5%
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenEditAllocations}
-            className="text-xs font-semibold text-teal-700 hover:underline flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>Điều chỉnh tỷ lệ phân bổ</span>
-          </button>
+interface BudgetCategoryBreakdownProps {
+  categories: BudgetCategory[];
+  onOpenEditAllocations: () => void;
+}
+
+export function BudgetCategoryBreakdown({
+  categories,
+  onOpenEditAllocations,
+}: BudgetCategoryBreakdownProps) {
+  return (
+    <div className="bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-zinc-200 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h3 className="text-sm font-bold text-zinc-950">Phân bổ 5 hạng mục dịch vụ</h3>
+          <p className="text-[11px] text-zinc-500 mt-0.5">
+            Từ hoạt động đã duyệt (chưa gán hóa đơn) &amp; hóa đơn thực tế · Mục Điều hành không trừ vào Dự phòng 5%
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={onOpenEditAllocations}
+          className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+        >
+          <Sliders className="w-3.5 h-3.5" />
+          <span>Điều chỉnh tỷ lệ</span>
+        </button>
+      </div>
 
-        <div className="divide-y divide-zinc-100 text-xs">
-          {categories.map((cat) => (
-            <div key={cat.id} className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-zinc-50/80 transition">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <h4 className="font-semibold text-zinc-950 text-sm">{cat.name}</h4>
-                  <span className="text-xs text-zinc-400 tabular-nums">
-                    · {cat.count} mục chi
-                  </span>
-                </div>
-                <div className="w-full max-w-sm bg-zinc-100 h-1.5 rounded-full overflow-hidden mt-2">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      cat.level === 'over'
-                        ? 'bg-rose-600'
-                        : cat.level === 'near'
-                          ? 'bg-amber-600'
-                          : 'bg-teal-700'
-                    }`}
-                    style={{ width: `${cat.percent}%` }}
-                  />
-                </div>
-                {cat.level === 'over' ? (
-                  <p className="text-[11px] font-semibold text-rose-600 mt-1.5 tabular-nums">
-                    {cat.allocated > 0 ? `Đã dùng ${cat.rawPercent}% · ` : ''}
-                    Vượt hạn mức +{cat.overAmount.toLocaleString('vi-VN')} ₫
-                  </p>
-                ) : cat.level === 'near' ? (
-                  <p className="text-[11px] font-semibold text-amber-700 mt-1.5 tabular-nums">
-                    Đã dùng {cat.rawPercent}% · Còn lại {cat.remaining.toLocaleString('vi-VN')} ₫
-                  </p>
-                ) : cat.spent > 0 && cat.allocated > 0 ? (
-                  <p className="text-[11px] text-zinc-500 mt-1.5 tabular-nums">
-                    Đã dùng {cat.rawPercent}% · Còn {cat.remaining.toLocaleString('vi-VN')} ₫
-                  </p>
-                ) : null}
+      {/* Desktop Column Headers */}
+      <div className="hidden md:grid md:grid-cols-12 md:gap-4 px-5 py-2 bg-zinc-50/80 border-b border-zinc-200 text-[11px] font-semibold text-zinc-500">
+        <div className="col-span-5">Hạng mục &amp; Tiến độ</div>
+        <div className="col-span-2 text-right">Đã chi</div>
+        <div className="col-span-2 text-right">Hạn mức</div>
+        <div className="col-span-3 text-right">Trạng thái</div>
+      </div>
+
+      <div className="divide-y divide-zinc-100 text-xs">
+        {categories.map((cat) => (
+          <div
+            key={cat.id}
+            className="px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 md:items-center gap-2.5 md:gap-4 hover:bg-zinc-50/70 transition"
+          >
+            <div className="md:col-span-5 min-w-0">
+              <div className="flex items-baseline justify-between md:justify-start gap-2">
+                <h4 className="font-semibold text-zinc-950 text-[13px] truncate">{cat.name}</h4>
+                <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+                  {cat.count} mục
+                </span>
               </div>
-
-              <div className="flex items-center gap-6 sm:text-right shrink-0">
-                <div>
-                  <span className="text-zinc-400 block text-[11px]">Đã chi</span>
-                  <span
-                    className={`font-bold font-mono text-xs tabular-nums ${
-                      cat.level === 'over' ? 'text-rose-600' : 'text-zinc-950'
-                    }`}
-                  >
-                    {cat.spent.toLocaleString('vi-VN')} ₫
+              <div className="w-full bg-zinc-100 h-1.5 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    cat.level === 'over'
+                      ? 'bg-rose-600'
+                      : cat.level === 'near'
+                        ? 'bg-amber-600'
+                        : 'bg-teal-700'
+                  }`}
+                  style={{ width: `${cat.percent}%` }}
+                />
+              </div>
+              <div className="text-[11px] text-zinc-500 mt-1 tabular-nums">
+                {cat.level === 'over' ? (
+                  <span className="text-rose-600 font-semibold">
+                    {cat.allocated > 0 ? `Dùng ${cat.rawPercent}% · ` : ''}
+                    Vượt +{cat.overAmount.toLocaleString('vi-VN')} ₫
                   </span>
-                </div>
-                <div>
-                  <span className="text-zinc-400 block text-[11px]">Hạn mức</span>
-                  <span className="font-semibold text-zinc-500 font-mono text-xs tabular-nums">
-                    {cat.allocated.toLocaleString('vi-VN')} ₫
+                ) : cat.level === 'near' ? (
+                  <span className="text-amber-700 font-semibold">
+                    Dùng {cat.rawPercent}% · Còn {cat.remaining.toLocaleString('vi-VN')} ₫
                   </span>
-                </div>
-                <div className="min-w-[116px] sm:text-right">
-                  <span
-                    className={`text-xs font-semibold ${
-                      cat.level === 'over'
-                        ? 'text-rose-600'
-                        : cat.level === 'near'
-                          ? 'text-amber-700'
-                          : cat.level === 'normal'
-                            ? 'text-teal-700'
-                            : 'text-zinc-400'
-                    }`}
-                  >
-                    {cat.status === 'Sắp chạm mức' ? 'Sắp chạm (≥85%)' : cat.status}
+                ) : cat.spent > 0 && cat.allocated > 0 ? (
+                  <span>
+                    Dùng {cat.rawPercent}% · Còn {cat.remaining.toLocaleString('vi-VN')} ₫
                   </span>
-                </div>
+                ) : (
+                  <span>Chưa phát sinh chi phí</span>
+                )}
               </div>
             </div>
-          ))}
-        </div>
+
+            <div className="flex items-center justify-between md:contents gap-4">
+              <div className="md:col-span-2 md:text-right">
+                <span className="md:hidden text-[11px] text-zinc-400 mr-1.5">Đã chi:</span>
+                <span
+                  className={`font-bold font-mono text-xs tabular-nums ${
+                    cat.level === 'over' ? 'text-rose-600' : 'text-zinc-950'
+                  }`}
+                >
+                  {cat.spent.toLocaleString('vi-VN')} ₫
+                </span>
+              </div>
+
+              <div className="md:col-span-2 md:text-right">
+                <span className="md:hidden text-[11px] text-zinc-400 mr-1.5">Hạn mức:</span>
+                <span className="font-semibold text-zinc-500 font-mono text-xs tabular-nums">
+                  {cat.allocated.toLocaleString('vi-VN')} ₫
+                </span>
+              </div>
+
+              <div className="md:col-span-3 md:text-right">
+                <span
+                  className={`text-xs font-semibold ${
+                    cat.level === 'over'
+                      ? 'text-rose-600'
+                      : cat.level === 'near'
+                        ? 'text-amber-700'
+                        : cat.level === 'normal'
+                          ? 'text-teal-700'
+                          : 'text-zinc-400'
+                  }`}
+                >
+                  {cat.status === 'Sắp chạm mức' ? 'Sắp chạm (≥85%)' : cat.status}
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
-    </>
+    </div>
   );
 }

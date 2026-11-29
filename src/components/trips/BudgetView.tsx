@@ -1,15 +1,28 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  LayoutGrid,
+  Receipt,
+  Scissors,
+  TrendingUp,
+} from 'lucide-react';
 import { useBudgetCalculations } from './budget/useBudgetCalculations';
 import { useBudgetActions } from './budget/useBudgetActions';
 import { useBudgetSettings } from './budget/useBudgetSettings';
 import { TripData } from '../../types/travel';
 import { ReceiptPreviewModal } from './budget/ReceiptImage';
-import { BudgetSummary } from './budget/BudgetSummary';
+import { BudgetCategoryBreakdown, BudgetSummary } from './budget/BudgetSummary';
 import { ExpenseLedger } from './budget/ExpenseLedger';
 import { InvoiceEditorModal } from './budget/InvoiceEditorModal';
 import { ExpenseReportModal } from './budget/ExpenseReportModal';
 import { BudgetEditModals } from './budget/BudgetEditModals';
-import { BudgetOptimizationPanel } from './budget/BudgetOptimizationPanel';
+import { BudgetOptimizationPanel, type OptimizerTab } from './budget/BudgetOptimizationPanel';
+import {
+  forecastTripSpending,
+  solveMinimumLossBudgetCut,
+} from '../../utils/trip/budgetOptimizer';
+
+type BudgetWorkspaceSection = 'overview' | 'ledger' | 'forecast';
 
 interface BudgetViewProps {
   trip: TripData;
@@ -26,6 +39,9 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   onClearSearch,
   isAdmin = false,
 }) => {
+  const [section, setSection] = useState<BudgetWorkspaceSection>('overview');
+  const [requestedOptimizerTab, setRequestedOptimizerTab] = useState<OptimizerTab | null>(null);
+
   const budgetData = useBudgetCalculations(trip, searchQuery);
   const {
     currentAllocations,
@@ -49,6 +65,10 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     filteredInvoices,
     filteredActivities,
   } = budgetData;
+
+  const forecastResult = useMemo(() => forecastTripSpending(trip), [trip]);
+  const cutResult = useMemo(() => solveMinimumLossBudgetCut(trip), [trip]);
+
   const budgetActions = useBudgetActions({
     trip,
     onUpdateTripBudget,
@@ -60,6 +80,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     currentAllocations,
     totalBudget,
   });
+
   const {
     isInvoiceModalOpen,
     setIsInvoiceModalOpen,
@@ -109,6 +130,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     handleExportCsv,
     handleDeleteInvoice,
   } = budgetActions;
+
   const {
     isEditBudgetOpen,
     setIsEditBudgetOpen,
@@ -139,12 +161,42 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     handleSaveActivityCost,
   } = budgetSettings;
 
+  // Khi người dùng nhập từ khóa tìm kiếm trên thanh Header, tự chuyển sang Sổ chi tiêu để thấy kết quả ngay
+  useEffect(() => {
+    if (searchQuery.trim()) {
+      setSection('ledger');
+    }
+  }, [searchQuery]);
+
+  // Đặt lại tab mặc định khi đổi chuyến đi khác
+  useEffect(() => {
+    setSection('overview');
+    setRequestedOptimizerTab(null);
+  }, [trip.id]);
+
+  const openCutOptimizer = () => {
+    setRequestedOptimizerTab('cut');
+    setSection('forecast');
+  };
+
+  const openForecastView = () => {
+    setRequestedOptimizerTab('forecast');
+    setSection('forecast');
+  };
+
   const originalEditingInvoice = editingInvoiceId
     ? invoicesList.find((i) => i.id === editingInvoiceId) || null
     : null;
 
+  const ledgerCount = searchQuery.trim()
+    ? filteredInvoices.length + filteredActivities.length
+    : invoicesList.length + expenseActivities.length;
+
+  const recentInvoices = invoicesList.slice(0, 3);
+  const composite = forecastResult.compositeModel;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <BudgetSummary
         trip={trip}
         totalBudget={totalBudget}
@@ -162,41 +214,246 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         activityCount={allActivities.length}
         invoiceCount={invoicesList.length}
         invoiceLimitReached={invoiceLimitReached}
+        cutCandidateCount={cutResult.optimalPlan.selectedItems.length}
         categories={categories}
         handleExportCsv={handleExportCsv}
         setIsReportPreviewOpen={setIsReportPreviewOpen}
-        onOpenEditAllocations={openEditAllocationsModal}
         onOpenEditBudget={openEditBudgetModal}
         openCreateInvoiceModal={openCreateInvoiceModal}
-        isAdmin={isAdmin}
+        onOpenCutOptimizer={openCutOptimizer}
       />
 
-      <BudgetOptimizationPanel
-        trip={trip}
-        onApplyTripUpdate={onUpdateTripBudget}
-        isAdmin={isAdmin}
-      />
+      {/* Workspace Section Tabs — tránh chồng nhiều khối dài gây khó nhìn khi cuộn */}
+      <div className="border-b border-zinc-200 flex items-center justify-between gap-3 flex-wrap">
+        <div
+          role="tablist"
+          aria-label="Các phần quản lý ngân sách"
+          className="flex items-center gap-1 overflow-x-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'overview'}
+            onClick={() => setSection('overview')}
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              section === 'overview'
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>Tổng quan &amp; 5 Hạng mục</span>
+          </button>
 
-      <ExpenseLedger
-        trip={trip}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        invoices={invoicesList}
-        expenseActivities={expenseActivities}
-        linkedActivityIds={linkedActivityIds}
-        filteredInvoices={filteredInvoices}
-        filteredActivities={filteredActivities}
-        searchQuery={searchQuery}
-        onClearSearch={onClearSearch}
-        onCreateInvoice={openCreateInvoiceModal}
-        onPreviewReceipt={setPreviewReceiptInvoice}
-        onEditInvoice={openEditInvoiceModal}
-        onDeleteInvoice={handleDeleteInvoice}
-        onEditActivity={(activity) => {
-          setEditingActivity(activity);
-          setEditedCost(activity.cost || 0);
-        }}
-      />
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'ledger'}
+            onClick={() => setSection('ledger')}
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              section === 'ledger'
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            <span>
+              Sổ chi tiêu &amp; Hóa đơn ({ledgerCount})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={section === 'forecast'}
+            onClick={() => setSection('forecast')}
+            className={`min-h-[40px] px-3.5 py-2 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+              section === 'forecast'
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Dự báo &amp; Cắt giảm</span>
+            {cutResult.isOverBudget && (
+              <span className="text-[11px] font-semibold text-rose-600">
+                · Vượt mức
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2 text-[11px] text-zinc-500 pb-1.5 tabular-nums">
+          <span>
+            Nhịp dự kiến:{' '}
+            <strong className="font-mono text-zinc-800">
+              {composite.dailyBurnRate.toLocaleString('vi-VN')} ₫/ngày
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Section 1: Overview (2-column compact desktop view) */}
+      {section === 'overview' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8 min-w-0">
+            <BudgetCategoryBreakdown
+              categories={categories}
+              onOpenEditAllocations={openEditAllocationsModal}
+            />
+          </div>
+
+          <div className="xl:col-span-4 bg-white text-zinc-900 rounded-2xl border border-zinc-200 overflow-hidden divide-y divide-zinc-200">
+            {/* Quick Forecast Summary */}
+            <div className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-zinc-950">Dự báo cuối tour</h3>
+                <span
+                  className={`text-[11px] font-mono font-bold tabular-nums ${
+                    composite.warningLevel === 'critical'
+                      ? 'text-rose-600'
+                      : composite.warningLevel === 'watch'
+                        ? 'text-amber-700'
+                        : 'text-teal-700'
+                  }`}
+                >
+                  {composite.projectedPercentUsed}% dự toán
+                </span>
+              </div>
+
+              <div className="text-xl font-bold font-mono tabular-nums text-zinc-950">
+                {composite.projectedTotal.toLocaleString('vi-VN')} ₫
+              </div>
+
+              <p className="text-[11px] text-zinc-600 leading-relaxed tabular-nums">
+                {composite.projectedDelta > 0 ? (
+                  <span className="text-rose-600 font-semibold">
+                    Dự kiến vượt +{composite.projectedDelta.toLocaleString('vi-VN')} ₫
+                  </span>
+                ) : (
+                  <span className="text-emerald-700 font-semibold">
+                    Dự kiến dư {Math.abs(composite.projectedDelta).toLocaleString('vi-VN')} ₫
+                  </span>
+                )}
+                {forecastResult.hotspotCategory && (
+                  <span>
+                    {' '}· Áp lực nhất: <strong className="text-zinc-800">{forecastResult.hotspotCategory.shortName}</strong> ({forecastResult.hotspotCategory.projectedRatioPercent}%)
+                  </span>
+                )}
+              </p>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={openForecastView}
+                  className="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Xem bảng từng ngày</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+
+                {cutResult.isOverBudget && cutResult.optimalPlan.selectedItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openCutOptimizer}
+                    className="text-xs font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Scissors className="w-3.5 h-3.5" />
+                    <span>Gợi ý cắt ({cutResult.optimalPlan.selectedItems.length})</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Recent Invoices Quick Glance */}
+            <div className="p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-zinc-950">Hóa đơn gần đây</h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('invoices');
+                    setSection('ledger');
+                  }}
+                  className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer whitespace-nowrap"
+                >
+                  Mở sổ ({invoicesList.length})
+                </button>
+              </div>
+
+              {recentInvoices.length === 0 ? (
+                <div className="py-3 text-xs text-zinc-500 space-y-2">
+                  <p>Chưa có hóa đơn thực tế nào được ghi nhận.</p>
+                  <button
+                    type="button"
+                    onClick={openCreateInvoiceModal}
+                    className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
+                  >
+                    + Ghi nhận hóa đơn đầu tiên
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-zinc-100">
+                  {recentInvoices.map((inv) => (
+                    <div
+                      key={inv.id}
+                      className="py-2 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-zinc-900 truncate">{inv.title}</div>
+                        <div className="text-[11px] text-zinc-500 truncate">
+                          {inv.dayIndex ? `Ngày ${inv.dayIndex}` : 'Chung'}
+                          {inv.vendor ? ` · ${inv.vendor}` : ''}
+                        </div>
+                      </div>
+                      <span className="font-mono font-bold text-rose-600 tabular-nums shrink-0">
+                        -{inv.amount.toLocaleString('vi-VN')} ₫
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Section 2: Expense Ledger & Invoices */}
+      {section === 'ledger' && (
+        <ExpenseLedger
+          trip={trip}
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          invoices={invoicesList}
+          expenseActivities={expenseActivities}
+          linkedActivityIds={linkedActivityIds}
+          filteredInvoices={filteredInvoices}
+          filteredActivities={filteredActivities}
+          searchQuery={searchQuery}
+          onClearSearch={onClearSearch}
+          onCreateInvoice={openCreateInvoiceModal}
+          onPreviewReceipt={setPreviewReceiptInvoice}
+          onEditInvoice={openEditInvoiceModal}
+          onDeleteInvoice={handleDeleteInvoice}
+          onEditActivity={(activity) => {
+            setEditingActivity(activity);
+            setEditedCost(activity.cost || 0);
+          }}
+        />
+      )}
+
+      {/* Section 3: Forecast & Cut Optimizer */}
+      {section === 'forecast' && (
+        <BudgetOptimizationPanel
+          trip={trip}
+          onApplyTripUpdate={onUpdateTripBudget}
+          isAdmin={isAdmin}
+          requestedTab={requestedOptimizerTab}
+          onRequestedTabHandled={() => setRequestedOptimizerTab(null)}
+          forecastResult={forecastResult}
+          cutResult={cutResult}
+        />
+      )}
 
       <InvoiceEditorModal
         trip={trip}

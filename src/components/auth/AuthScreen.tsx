@@ -16,6 +16,7 @@ import { firebaseAuth } from '../../firebase';
 import type { GuestTripData } from '../../types/travel';
 import { isValidJoinCodeFormat, normalizeJoinCode } from '../../utils/trip/tripJoinHelpers';
 import { mapFirebaseAuthError, setPendingRegisteredDisplayName } from '../../utils/trip/tripSyncHelpers';
+import coastalRouteImg from '../../assets/images/voyager_coastal_route_1795948113235.jpg';
 
 interface AuthScreenProps {
   initialGuestCode?: string;
@@ -139,7 +140,9 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
         } catch {}
       } else {
         await sendPasswordResetEmail(firebaseAuth, cleanEmail);
-        setSuccessMessage(`Đã gửi liên kết đặt lại mật khẩu tới ${cleanEmail}. Vui lòng kiểm tra hộp thư (kể cả mục Spam).`);
+        setSuccessMessage(
+          `Đã gửi liên kết đặt lại mật khẩu tới ${cleanEmail}. Vui lòng kiểm tra hộp thư (kể cả mục Spam).`,
+        );
       }
     } catch (error: any) {
       console.warn('Firebase auth failed:', error?.code);
@@ -150,26 +153,71 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F6F4] text-zinc-900 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-2xl border border-zinc-200 bg-white shadow-lg overflow-hidden">
-        <div className="p-6 sm:p-8">
-          <div className="mb-6 text-center">
-            <div className="mx-auto mb-3.5 flex h-11 w-11 items-center justify-center rounded-xl bg-[#142423] text-teal-300 shadow-xs">
-              <Compass className="w-5 h-5" />
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-white text-zinc-900">
+      {/* Left Editorial Photography Column */}
+      <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 bg-[#142423] overflow-hidden flex-col justify-between p-10 xl:p-14 text-white">
+        <img
+          src={coastalRouteImg}
+          alt="Cung đường biển đèo Hải Vân buổi sớm"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#0B1716]/90 via-[#0B1716]/30 to-[#0B1716]/45"
+        />
+
+        <div className="relative z-10 flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-teal-700 flex items-center justify-center text-white">
+            <Compass className="w-4 h-4" />
+          </div>
+          <span className="text-lg font-bold tracking-tight">Voyager</span>
+        </div>
+
+        <div className="relative z-10 max-w-xl space-y-3">
+          <h2 className="text-3xl xl:text-4xl font-bold tracking-tight leading-tight text-balance">
+            Điều phối trọn vẹn từng chặng đường và chi phí chuyến đi.
+          </h2>
+          <p className="text-sm text-zinc-200/90 leading-relaxed">
+            Lịch trình theo khung giờ · Bản đồ tuyến đường thực tế · Theo dõi đoàn và quyết toán ngân sách minh bạch.
+          </p>
+        </div>
+      </div>
+
+      {/* Right Clean Form Column */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center px-6 py-10 sm:px-12 bg-white">
+        <div className="w-full max-w-[390px] mx-auto space-y-7">
+          {/* Mobile Brand Header */}
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <div className="w-8 h-8 rounded-lg bg-[#142423] text-teal-300 flex items-center justify-center">
+              <Compass className="w-4 h-4" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">Voyager</h1>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-500">
+            <span className="text-lg font-bold tracking-tight text-zinc-950">Voyager</span>
+          </div>
+
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-950">
               {mode === 'login'
-                ? 'Đăng nhập để quản lý lịch trình và ngân sách chuyến đi'
+                ? 'Đăng nhập'
                 : mode === 'register'
-                  ? 'Tạo tài khoản mới cho hành trình của bạn'
+                  ? 'Tạo tài khoản mới'
                   : mode === 'guest'
-                    ? 'Xem lịch trình đoàn dành cho Hành khách'
-                    : 'Khôi phục mật khẩu qua email'}
+                    ? 'Xem lịch trình đoàn'
+                    : 'Đặt lại mật khẩu'}
+            </h1>
+            <p className="text-xs sm:text-sm text-zinc-500">
+              {mode === 'login'
+                ? 'Truy cập bảng điều phối lịch trình, tuyến đường và ngân sách của bạn.'
+                : mode === 'register'
+                  ? 'Bắt đầu tạo và chia sẻ hành trình cùng đoàn.'
+                  : mode === 'guest'
+                    ? 'Nhập mã do trưởng đoàn cung cấp để theo dõi chuyến đi mà không cần tài khoản.'
+                    : 'Nhập email để nhận liên kết khôi phục mật khẩu.'}
             </p>
           </div>
 
-          <div className="mb-5 grid grid-cols-3 rounded-xl bg-zinc-100 border border-zinc-200 p-1 gap-1">
+          {/* Clean Underline Mode Tabs */}
+          <div className="grid grid-cols-3 border-b border-zinc-200">
             <button
               type="button"
               onClick={() => {
@@ -178,10 +226,10 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                 setMessage('');
                 setSuccessMessage('');
               }}
-              className={`rounded-lg px-2 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
                 mode === 'login' || mode === 'reset'
-                  ? 'bg-white text-zinc-950 shadow-2xs'
-                  : 'text-zinc-600 hover:text-zinc-950'
+                  ? 'border-teal-700 text-teal-800'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
               }`}
             >
               Đăng nhập
@@ -195,10 +243,10 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                 setMessage('');
                 setSuccessMessage('');
               }}
-              className={`rounded-lg px-2 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
                 mode === 'register'
-                  ? 'bg-white text-zinc-950 shadow-2xs'
-                  : 'text-zinc-600 hover:text-zinc-950'
+                  ? 'border-teal-700 text-teal-800'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
               }`}
             >
               Đăng ký
@@ -210,10 +258,10 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                 setMessage('');
                 setSuccessMessage('');
               }}
-              className={`rounded-lg px-2 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
+              className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer whitespace-nowrap ${
                 mode === 'guest'
-                  ? 'bg-white text-teal-800 shadow-2xs'
-                  : 'text-zinc-600 hover:text-zinc-950'
+                  ? 'border-teal-700 text-teal-800'
+                  : 'border-transparent text-zinc-500 hover:text-zinc-900'
               }`}
             >
               Vào bằng mã
@@ -223,10 +271,10 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'guest' ? (
               <>
-                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-teal-950 flex items-start gap-2.5 leading-relaxed">
+                <div className="flex items-start gap-2 text-xs text-zinc-600 leading-relaxed pb-1">
                   <KeyRound className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
                   <span>
-                    Nhập <strong>Mã chuyến đi</strong> do trưởng đoàn cung cấp để xem lịch trình, bản đồ và liên hệ đoàn ngay mà không cần tài khoản.
+                    Dùng mã tham gia 5–12 ký tự để xem lịch trình, điểm dừng trên bản đồ và thông tin liên hệ đoàn.
                   </span>
                 </div>
 
@@ -239,7 +287,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                     value={guestCode}
                     onChange={(e) => setGuestCode(e.target.value.toUpperCase())}
                     required
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm font-mono font-bold tracking-[0.2em] uppercase text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
+                    className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm font-mono font-bold tracking-[0.2em] uppercase text-zinc-950 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
                     placeholder="V8K4M2"
                   />
                 </div>
@@ -252,7 +300,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                     type="text"
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
+                    className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
                     placeholder="Ví dụ: Cô Lan (Người thân anh Bình)"
                   />
                 </div>
@@ -267,7 +315,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                       onChange={(e) => setName(e.target.value)}
                       autoComplete="name"
                       required
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
+                      className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
                       placeholder="Nguyễn Văn A"
                     />
                   </div>
@@ -281,7 +329,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                     onChange={(e) => setEmail(e.target.value)}
                     autoComplete="email"
                     required
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
+                    className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
                     placeholder="email@example.com"
                   />
                 </div>
@@ -312,7 +360,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
                       autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                       minLength={6}
                       required
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
+                      className="w-full h-10 rounded-lg border border-zinc-300 bg-white px-3.5 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15 transition"
                       placeholder="••••••••"
                     />
                   </div>
@@ -321,14 +369,14 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
             )}
 
             {message && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-start gap-2">
+              <div className="rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <span>{message}</span>
               </div>
             )}
 
             {successMessage && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-start gap-2">
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 <span>{successMessage}</span>
               </div>
@@ -337,7 +385,7 @@ export function AuthScreen({ initialGuestCode = '', onEnterGuestTrip }: AuthScre
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-10 rounded-xl px-4 text-xs sm:text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="w-full h-10 rounded-lg px-4 text-xs sm:text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 transition disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               {isSubmitting
                 ? 'Đang xử lý...'

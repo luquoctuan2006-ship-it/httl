@@ -5,7 +5,7 @@ import { TimelineSchedule } from "../dashboard/TimelineSchedule";
 import { OfflineIndicator } from "../dashboard/OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
 import { AuthUser } from "../../types/auth";
-import { AlertTriangle, Bell, Compass, RotateCcw } from "lucide-react";
+import { AlertTriangle, Compass } from "lucide-react";
 
 const LiveRouteMap = lazy(() =>
   import("../dashboard/LiveRouteMap").then((m) => ({ default: m.LiveRouteMap })),
@@ -274,94 +274,41 @@ export function AdminDashboard({
 
               {currentTab === 'schedule' && (
                 trip ? (
-                  <div className="space-y-4">
-                    <div className="rounded-2xl bg-white border border-zinc-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 className="text-base font-bold text-zinc-950 truncate">
-                          Lịch trình hành trình · {trip.title}
-                        </h2>
-                        <p className="text-xs text-zinc-500 font-medium mt-0.5 tabular-nums truncate">
-                          {trip.originFull} → {trip.destinationFull} · {trip.dates} · {trip.totalDays} ngày · {trip.vehicle}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        {canUndo && onUndo && (
-                          <button
-                            type="button"
-                            onClick={onUndo}
-                            className="h-9 px-3 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Hoàn tác</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setIsAlertsModalOpen(true)}
-                          className={`h-9 px-3 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                            activeAlertsCount > 0
-                              ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                              : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-                          }`}
-                        >
-                          <Bell className="w-3.5 h-3.5" />
-                          <span>Cảnh báo</span>
-                          {activeAlertsCount > 0 && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-bold tabular-nums">
-                              {activeAlertsCount}
-                            </span>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsAddActivityOpen(true)}
-                          className="h-9 px-4 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-semibold transition cursor-pointer whitespace-nowrap"
-                        >
-                          + Thêm hoạt động mới
-                        </button>
-                      </div>
-                    </div>
-
-                    <TimelineSchedule
-                      days={trip.days}
-                      currentDayIndex={currentDayIndex}
-                      onSelectDay={setCurrentDayIndex}
-                      onAddActivity={() => setIsAddActivityOpen(true)}
-                      onSelectActivity={(act) => setSelectedActivity(act)}
-                      filterMode={filterMode}
-                      onToggleFilterMode={() => setFilterMode(filterMode === 'timeline' ? 'all' : 'timeline')}
-                      searchQuery={searchQuery}
-                      onClearSearch={() => setSearchQuery('')}
-                      onUpdateStatus={handleUpdateActivityStatus}
-                      onAddDay={handleAddDay}
-                      onDeleteDay={handleDeleteDay}
-                      onUpdateDayNote={handleUpdateDayNote}
-                      onOpenOptimize={onOpenScheduleOptimize ? () => onOpenScheduleOptimize('arrange') : undefined}
-                    />
-                  </div>
+                  <TimelineSchedule
+                    days={trip.days}
+                    currentDayIndex={currentDayIndex}
+                    onSelectDay={setCurrentDayIndex}
+                    onAddActivity={() => setIsAddActivityOpen(true)}
+                    onSelectActivity={(act) => setSelectedActivity(act)}
+                    filterMode={filterMode}
+                    onToggleFilterMode={() => setFilterMode(filterMode === 'timeline' ? 'all' : 'timeline')}
+                    searchQuery={searchQuery}
+                    onClearSearch={() => setSearchQuery('')}
+                    onUpdateStatus={handleUpdateActivityStatus}
+                    onAddDay={handleAddDay}
+                    onDeleteDay={handleDeleteDay}
+                    onUpdateDayNote={handleUpdateDayNote}
+                    onOpenOptimize={onOpenScheduleOptimize ? () => onOpenScheduleOptimize('arrange') : undefined}
+                    canUndo={Boolean(canUndo && onUndo)}
+                    onUndo={onUndo}
+                    alertsCount={activeAlertsCount}
+                    onOpenAlerts={() => setIsAlertsModalOpen(true)}
+                  />
                 ) : emptyTripNotice
               )}
 
               {currentTab === 'map' && (
                 trip ? (
-                  <div className="space-y-4">
-                    <div>
-                      <h2 className="text-lg font-bold text-zinc-950">Quản lý Bản đồ Tuyến đường & Tiến độ Lịch trình</h2>
-                      <p className="text-xs text-zinc-500 font-medium">
-                        Hiển thị thứ tự điểm tham quan, khoảng cách và thời gian di chuyển dự kiến trên cung đường {trip.originFull} - {trip.destinationFull}
-                      </p>
-                    </div>
-                    <Suspense fallback={<AdminPanelFallback label="Đang tải bản đồ tuyến đường..." />}>
-                      <LiveRouteMap
-                        key={trip.id}
-                        trip={trip}
-                        onSelectWaypoint={onSelectWaypoint}
-                        onUpdateTrip={handleUpdateTrip}
-                        searchQuery={searchQuery}
-                        onClearSearch={() => setSearchQuery('')}
-                      />
-                    </Suspense>
-                  </div>
+                  <Suspense fallback={<AdminPanelFallback label="Đang tải bản đồ tuyến đường..." />}>
+                    <LiveRouteMap
+                      key={trip.id}
+                      trip={trip}
+                      onSelectWaypoint={onSelectWaypoint}
+                      onUpdateTrip={handleUpdateTrip}
+                      searchQuery={searchQuery}
+                      onClearSearch={() => setSearchQuery('')}
+                    />
+                  </Suspense>
                 ) : emptyTripNotice
               )}
 
