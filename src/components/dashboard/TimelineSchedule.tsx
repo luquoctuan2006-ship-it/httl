@@ -456,13 +456,13 @@ export const TimelineSchedule: React.FC<TimelineScheduleProps> = ({
             return (
               <div
                 key={day.dayIndex}
-                className={`w-[272px] sm:w-[292px] shrink-0 rounded-xl bg-[#F7F6F3] border p-2.5 flex flex-col gap-2 ${
-                  isSelectedDay ? 'border-[#C7DFD5]' : 'border-[#EAE8E3]'
+                className={`w-[272px] sm:w-[292px] shrink-0 overflow-hidden rounded-xl bg-[#FAF9F6]/90 border p-2.5 flex flex-col gap-2 ${
+                  isSelectedDay ? 'border-[#C7DFD5]' : 'border-[#E6E4DF]'
                 }`}
               >
                 {/* Column Header */}
-                <div className="px-1 pt-0.5 pb-1 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div className="px-1 pt-0.5 pb-1 flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span className="px-2 py-0.5 rounded bg-[#E9E7E1] text-[#2F3437] text-xs font-semibold whitespace-nowrap">
                       Ngày {day.dayIndex}
                     </span>
@@ -480,11 +480,11 @@ export const TimelineSchedule: React.FC<TimelineScheduleProps> = ({
                       onSelectDay(day.dayIndex);
                       onToggleFilterMode();
                     }}
-                    title="Mở chi tiết ngày này"
-                    className="text-[11px] font-medium text-zinc-500 hover:text-[#1F6E58] inline-flex items-center gap-0.5 cursor-pointer shrink-0"
+                    title={day.fullDate ? `${day.fullDate} — Bấm để mở chi tiết` : 'Mở chi tiết ngày này'}
+                    className="min-w-0 flex-1 justify-end text-[11px] font-medium text-zinc-500 hover:text-[#1F6E58] inline-flex items-center gap-0.5 cursor-pointer overflow-hidden"
                   >
-                    <span>{day.fullDate}</span>
-                    <ArrowUpRight className="w-3 h-3" />
+                    <span className="truncate">{day.fullDate}</span>
+                    <ArrowUpRight className="w-3 h-3 shrink-0" />
                   </button>
                 </div>
 

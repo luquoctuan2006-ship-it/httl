@@ -15,22 +15,22 @@ export interface DestinationPhotoResult {
   alt?: string;
 }
 
-interface PexelsPhotoItem {
+interface PixabayHitItem {
   id?: number;
-  width?: number;
-  height?: number;
-  alt?: string;
-  photographer?: string;
-  src?: {
-    landscape?: string;
-    large2x?: string;
-    large?: string;
-    original?: string;
-  };
+  imageWidth?: number;
+  imageHeight?: number;
+  webformatWidth?: number;
+  webformatHeight?: number;
+  tags?: string;
+  user?: string;
+  largeImageURL?: string;
+  webformatURL?: string;
 }
 
-interface PexelsSearchResponse {
-  photos?: PexelsPhotoItem[];
+interface PixabaySearchResponse {
+  total?: number;
+  totalHits?: number;
+  hits?: PixabayHitItem[];
 }
 
 const ADMIN_PREFIX_REGEX =
@@ -38,7 +38,7 @@ const ADMIN_PREFIX_REGEX =
 
 /**
  * Ánh xạ các địa danh nhỏ / thắng cảnh nổi tiếng ở Việt Nam sang tỉnh / thành phố / cụm từ tiếng Anh
- * để tìm ảnh Pexels chính xác hơn mà không cần dùng AI.
+ * để tìm ảnh Pixabay chính xác hơn mà không cần dùng AI.
  */
 const VIETNAM_LANDMARK_TO_REGION: Record<string, { province: string; englishHint?: string }> = {
   'mang den': { province: 'Kon Tum', englishHint: 'Mang Den pine forest Kon Tum Vietnam' },
@@ -200,10 +200,10 @@ const KNOWN_INTERNATIONAL_KEYWORDS = new Set([
 ]);
 
 const CACHE_MAX_ENTRIES = 400;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const PEXELS_TIMEOUT_MS = 2500;
-const PEXELS_TOTAL_BUDGET_MS = 4500;
-const photoCache = new Map<string, { photos: PexelsPhotoItem[]; cachedAt: number }>();
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // Pixabay API yêu cầu cache kết quả tối thiểu 24 giờ
+const PIXABAY_TIMEOUT_MS = 2500;
+const PIXABAY_TOTAL_BUDGET_MS = 4500;
+const photoCache = new Map<string, { photos: PixabayHitItem[]; cachedAt: number }>();
 
 function stripAdminPrefixes(segment: string): string {
   let current = segment.trim();
@@ -258,7 +258,7 @@ function addUniqueQuery(target: string[], rawQuery: string) {
 }
 
 /**
- * Xây dựng danh sách truy vấn Pexels theo thứ tự ưu tiên từ cụ thể đến tổng quát.
+ * Xây dựng danh sách truy vấn Pixabay theo thứ tự ưu tiên từ cụ thể đến tổng quát.
  * Với địa danh nhỏ ở Việt Nam, tự động bổ sung tên tỉnh/thành phố và từ khóa tiếng Anh
  * để tăng xác suất trả về đúng phong cảnh thật.
  */
@@ -367,37 +367,54 @@ export function buildDestinationPhotoQueries(input: ResolveDestinationPhotoInput
   return queries.slice(0, 4);
 }
 
-export function isAllowedPexelsImageUrl(raw: unknown): raw is string {
+export function isAllowedPixabayImageUrl(raw: unknown): raw is string {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 500) return false;
   try {
     const parsed = new URL(raw.trim());
-    return parsed.protocol === 'https:' && parsed.hostname === 'images.pexels.com';
+    return (
+      parsed.protocol === 'https:' &&
+      (parsed.hostname === 'pixabay.com' || parsed.hostname.endsWith('.pixabay.com'))
+    );
   } catch {
     return false;
   }
 }
 
-function scorePexelsPhoto(photo: PexelsPhotoItem): number {
-  const width = typeof photo.width === 'number' ? photo.width : 0;
-  const height = typeof photo.height === 'number' ? photo.height : 0;
+function getPixabayCandidateUrl(hit: PixabayHitItem): string | undefined {
+  return hit.largeImageURL || hit.webformatURL;
+}
+
+function scorePixabayPhoto(photo: PixabayHitItem): number {
+  const width =
+    typeof photo.imageWidth === 'number' && photo.imageWidth > 0
+      ? photo.imageWidth
+      : typeof photo.webformatWidth === 'number'
+        ? photo.webformatWidth
+        : 0;
+  const height =
+    typeof photo.imageHeight === 'number' && photo.imageHeight > 0
+      ? photo.imageHeight
+      : typeof photo.webformatHeight === 'number'
+        ? photo.webformatHeight
+        : 0;
   if (width <= 0 || height <= 0) return -1;
   const ratio = width / height;
   if (ratio < 1.2) return -1; // Ưu tiên ảnh ngang cho ảnh bìa banner
 
   let score = ratio >= 1.45 ? 10 : 5;
-  if (width >= 1600) score += 3;
+  if (width >= 1200) score += 3;
 
-  const altLower = (photo.alt || '').toLowerCase();
-  if (/(landscape|mountain|beach|bay|river|valley|city|aerial|sunset|coast|island|temple|lake)/.test(altLower)) {
+  const tagsLower = (photo.tags || '').toLowerCase();
+  if (/(landscape|mountain|beach|bay|river|valley|city|aerial|sunset|coast|island|temple|lake|nature|vietnam|travel)/.test(tagsLower)) {
     score += 4;
   }
-  if (/(portrait|selfie|face|laptop|keyboard|desk|office|food plate|coffee cup)/.test(altLower)) {
+  if (/(portrait|selfie|face|laptop|keyboard|desk|office|food plate|coffee cup|cartoon|vector|illustration)/.test(tagsLower)) {
     score -= 6;
   }
   return score;
 }
 
-function setBoundedCache(key: string, photos: PexelsPhotoItem[]) {
+function setBoundedCache(key: string, photos: PixabayHitItem[]) {
   if (photoCache.size >= CACHE_MAX_ENTRIES) {
     const oldestKey = photoCache.keys().next().value;
     if (oldestKey) photoCache.delete(oldestKey);
@@ -405,46 +422,49 @@ function setBoundedCache(key: string, photos: PexelsPhotoItem[]) {
   photoCache.set(key, { photos, cachedAt: Date.now() });
 }
 
-async function searchPexelsPhotos(query: string, apiKey: string): Promise<PexelsPhotoItem[]> {
-  const cacheKey = query.toLowerCase();
+async function searchPixabayPhotos(query: string, apiKey: string): Promise<PixabayHitItem[]> {
+  const normalizedQuery = query.trim().slice(0, 100);
+  if (!normalizedQuery) return [];
+
+  const cacheKey = normalizedQuery.toLowerCase();
   const cached = photoCache.get(cacheKey);
   if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
     return cached.photos;
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PEXELS_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), PIXABAY_TIMEOUT_MS);
   try {
-    const url = new URL('https://api.pexels.com/v1/search');
-    url.searchParams.set('query', query);
-    url.searchParams.set('orientation', 'landscape');
-    url.searchParams.set('size', 'large');
+    const url = new URL('https://pixabay.com/api/');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('q', normalizedQuery);
+    url.searchParams.set('image_type', 'photo');
+    url.searchParams.set('orientation', 'horizontal');
+    url.searchParams.set('safesearch', 'true');
     url.searchParams.set('per_page', '8');
 
     const response = await fetch(url.toString(), {
       method: 'GET',
-      headers: {
-        Authorization: apiKey,
-      },
       signal: controller.signal,
     });
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403 || response.status === 429) {
-        console.warn(`[Pexels Photo] Phản hồi HTTP ${response.status} cho truy vấn "${query}"`);
+      if (response.status === 400 || response.status === 401 || response.status === 403 || response.status === 429) {
+        // Không log url.toString() vì Pixabay truyền API key qua query string
+        console.warn(`[Pixabay Photo] Phản hồi HTTP ${response.status} cho truy vấn "${normalizedQuery}"`);
       }
       return [];
     }
 
-    const payload = (await response.json()) as PexelsSearchResponse;
-    const rawPhotos = Array.isArray(payload?.photos) ? payload.photos : [];
-    const ranked = rawPhotos
-      .map((photo) => ({ photo, score: scorePexelsPhoto(photo) }))
+    const payload = (await response.json()) as PixabaySearchResponse;
+    const rawHits = Array.isArray(payload?.hits) ? payload.hits : [];
+    const ranked = rawHits
+      .map((photo) => ({ photo, score: scorePixabayPhoto(photo) }))
       .filter((entry) => entry.score >= 0)
       .sort((a, b) => b.score - a.score)
       .map((entry) => entry.photo);
 
-    const finalList = ranked.length > 0 ? ranked : rawPhotos;
+    const finalList = ranked.length > 0 ? ranked : rawHits;
     if (finalList.length > 0) {
       setBoundedCache(cacheKey, finalList);
     }
@@ -460,7 +480,7 @@ export async function resolveDestinationCoverPhoto(
   input: ResolveDestinationPhotoInput,
   options?: { apiKey?: string },
 ): Promise<DestinationPhotoResult | null> {
-  const apiKey = (options?.apiKey ?? process.env.PEXELS_API_KEY ?? '').trim();
+  const apiKey = (options?.apiKey ?? process.env.PIXABAY_API_KEY ?? '').trim();
   if (!apiKey) {
     return null;
   }
@@ -475,28 +495,25 @@ export async function resolveDestinationCoverPhoto(
       ? Math.floor(input.variantIndex)
       : 0;
 
-  const deadlineMs = Date.now() + PEXELS_TOTAL_BUDGET_MS;
+  const deadlineMs = Date.now() + PIXABAY_TOTAL_BUDGET_MS;
   for (const query of queries) {
     if (Date.now() >= deadlineMs) break;
-    const photos = await searchPexelsPhotos(query, apiKey);
-    const validPhotos = photos.filter((p) => {
-      const candidateUrl = p.src?.landscape || p.src?.large2x || p.src?.large;
-      return isAllowedPexelsImageUrl(candidateUrl);
-    });
+    const photos = await searchPixabayPhotos(query, apiKey);
+    const validPhotos = photos.filter((p) => isAllowedPixabayImageUrl(getPixabayCandidateUrl(p)));
     if (validPhotos.length === 0) continue;
 
     const picked = validPhotos[variantIndex % validPhotos.length];
-    const pickedUrl = picked.src?.landscape || picked.src?.large2x || picked.src?.large;
-    if (!isAllowedPexelsImageUrl(pickedUrl)) continue;
+    const pickedUrl = getPixabayCandidateUrl(picked);
+    if (!isAllowedPixabayImageUrl(pickedUrl)) continue;
 
     return {
       url: pickedUrl,
       queryUsed: query,
-      ...(typeof picked.photographer === 'string' && picked.photographer.trim()
-        ? { photographer: picked.photographer.trim().slice(0, 100) }
+      ...(typeof picked.user === 'string' && picked.user.trim()
+        ? { photographer: picked.user.trim().slice(0, 100) }
         : {}),
-      ...(typeof picked.alt === 'string' && picked.alt.trim()
-        ? { alt: picked.alt.trim().slice(0, 200) }
+      ...(typeof picked.tags === 'string' && picked.tags.trim()
+        ? { alt: picked.tags.trim().slice(0, 200) }
         : {}),
     };
   }

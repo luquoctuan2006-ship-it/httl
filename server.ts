@@ -65,6 +65,8 @@ app.use(
           'https://server.arcgisonline.com',
           'https://*.googleusercontent.com',
           'https://images.pexels.com',
+          'https://pixabay.com',
+          'https://*.pixabay.com',
           'https://unpkg.com',
         ],
         workerSrc: ["'self'", 'blob:'],

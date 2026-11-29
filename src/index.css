@@ -19,6 +19,8 @@ body,
 
 body {
   letter-spacing: 0.005em;
+  background-color: #F2F1EC;
+  color: #2F3437;
 }
 
 * {

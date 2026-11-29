@@ -131,7 +131,7 @@ export interface TripData {
   originFull: string; // "Đà Nẵng"
   destination: string; // "HUE"
   destinationFull: string; // "Huế"
-  coverImageUrl?: string; // URL ảnh bìa nơi đến (Pexels CDN)
+  coverImageUrl?: string; // URL ảnh bìa nơi đến (Pixabay CDN)
   destinationsCount: number; // 5
   totalKm: number; // 428
   vehicle: string; // "Xe 29 chỗ"

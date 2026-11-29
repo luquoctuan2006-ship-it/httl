@@ -197,7 +197,7 @@ export function AdminDashboard({
     : [];
 
   return (
-    <div className="min-h-screen w-full bg-white text-[#2F3437] flex flex-col">
+    <div className="min-h-screen w-full bg-gradient-to-b from-[#F5F4EF] via-[#F2F1EC] to-[#ECEAE3] text-[#2F3437] flex flex-col">
       <WorkspaceTopShell
         trip={trip}
         authUser={authUser}
@@ -225,7 +225,7 @@ export function AdminDashboard({
         currentUserUid={authUser.id}
       />
 
-      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-8 py-6 space-y-6 min-w-0">
+      <main className="flex-1 w-full bg-transparent max-w-[1360px] mx-auto px-4 sm:px-8 py-6 space-y-6 min-w-0">
         <OfflineIndicator
           pendingSyncCount={pendingSyncCount}
           cachedAt={cachedAt}

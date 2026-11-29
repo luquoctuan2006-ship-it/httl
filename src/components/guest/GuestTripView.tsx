@@ -187,9 +187,9 @@ export const GuestTripView: React.FC<GuestTripViewProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-white text-[#2F3437] pb-24 lg:pb-12">
+    <div className="min-h-screen bg-gradient-to-b from-[#F5F4EF] via-[#F2F1EC] to-[#ECEAE3] text-[#2F3437] pb-24 lg:pb-12">
       {/* Minimal Top Utility Bar */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-sm border-b border-[#E6E4DF]">
+      <header className="sticky top-0 z-30 h-14 bg-[#F8F7F4]/88 backdrop-blur-md border-b border-[#E6E4DF]">
         <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-md bg-[#1F6E58] text-white flex items-center justify-center shrink-0">
@@ -227,7 +227,7 @@ export const GuestTripView: React.FC<GuestTripViewProps> = ({
       </header>
 
       {/* Panoramic Scenic Cover Strip */}
-      <div className="relative h-24 sm:h-28 w-full overflow-hidden border-b border-[#E6E4DF] bg-[#F7F6F3]">
+      <div className="relative h-24 sm:h-28 w-full overflow-hidden border-b border-[#E4E2DC] bg-[#ECEAE3]">
         <img
           key={guestTrip.coverImageUrl || 'default'}
           src={guestTrip.coverImageUrl || coastalRouteImg}
@@ -241,13 +241,13 @@ export const GuestTripView: React.FC<GuestTripViewProps> = ({
         />
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-white/60"
+          className="absolute inset-0 bg-gradient-to-b from-transparent via-[#F5F4EF]/15 to-[#F5F4EF]/80"
         />
       </div>
 
       {/* Document Title Header + Editorial Tabs */}
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
-        <div className="-mt-7 sm:-mt-8 relative z-10 inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-white border border-[#E6E4DF] shadow-xs">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 bg-transparent">
+        <div className="-mt-7 sm:-mt-8 relative z-10 inline-flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-[#FAF9F6] border border-[#E4E2DC] shadow-xs">
           <Plane className="w-7 h-7 sm:w-8 sm:h-8 text-[#1F6E58]" />
         </div>
 

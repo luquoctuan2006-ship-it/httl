@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import {
   buildDestinationPhotoQueries,
   clearDestinationPhotoCacheForTests,
-  isAllowedPexelsImageUrl,
+  isAllowedPixabayImageUrl,
   resolveDestinationCoverPhoto,
 } from '../src/server/services/destinationPhotoService';
 import { normalizeTripData, normalizeTripSummary } from '../src/utils/trip/normalizeTripData';
@@ -37,13 +37,13 @@ test('buildDestinationPhotoQueries handles small place + province input and inte
 
 test('resolveDestinationCoverPhoto returns null when API key is missing', async () => {
   clearDestinationPhotoCacheForTests();
-  const prevKey = process.env.PEXELS_API_KEY;
-  delete process.env.PEXELS_API_KEY;
+  const prevKey = process.env.PIXABAY_API_KEY;
+  delete process.env.PIXABAY_API_KEY;
   try {
     const res = await resolveDestinationCoverPhoto({ destination: 'Đà Lạt' }, { apiKey: '' });
     assert.equal(res, null);
   } finally {
-    if (prevKey !== undefined) process.env.PEXELS_API_KEY = prevKey;
+    if (prevKey !== undefined) process.env.PIXABAY_API_KEY = prevKey;
   }
 });
 
@@ -56,38 +56,46 @@ test('resolveDestinationCoverPhoto falls back across queries, prefers landscape 
     const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
     calledUrls.push(urlStr);
     const parsed = new URL(urlStr);
-    const query = parsed.searchParams.get('query') || '';
+    assert.equal(parsed.origin, 'https://pixabay.com');
+    assert.equal(parsed.pathname, '/api/');
+    assert.equal(parsed.searchParams.get('key'), 'test-pixabay-key');
+    assert.equal(parsed.searchParams.get('image_type'), 'photo');
+    assert.equal(parsed.searchParams.get('orientation'), 'horizontal');
+    assert.equal(parsed.searchParams.get('safesearch'), 'true');
+    const query = parsed.searchParams.get('q') || '';
 
-    // Giả lập query đầu tiên quá chi tiết không có ảnh, query thứ 2 (tỉnh/khu vực) trả về 2 ảnh
+    // Giả lập query đầu tiên quá chi tiết không có ảnh, query thứ 2 (tỉnh/khu vực) trả về 3 ảnh
     if (calledUrls.length === 1 && /Mang Den/i.test(query)) {
-      return new Response(JSON.stringify({ photos: [] }), { status: 200 });
+      return new Response(JSON.stringify({ total: 0, totalHits: 0, hits: [] }), { status: 200 });
     }
 
     return new Response(
       JSON.stringify({
-        photos: [
+        total: 3,
+        totalHits: 3,
+        hits: [
           {
             id: 101,
-            width: 800,
-            height: 1200,
-            alt: 'Portrait selfie',
-            src: { landscape: 'https://images.pexels.com/photos/101/pexels-photo-101.jpeg' },
+            imageWidth: 800,
+            imageHeight: 1200,
+            tags: 'portrait, selfie',
+            largeImageURL: 'https://pixabay.com/get/g-101.jpg',
           },
           {
             id: 202,
-            width: 2400,
-            height: 1400,
-            alt: 'Pine mountain valley landscape at sunrise',
-            photographer: 'Minh Nguyen',
-            src: { landscape: 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?auto=compress&cs=tinysrgb&w=1200' },
+            imageWidth: 2400,
+            imageHeight: 1400,
+            tags: 'pine mountain, valley, landscape, vietnam',
+            user: 'Minh Nguyen',
+            largeImageURL: 'https://pixabay.com/get/g-202_1280.jpg',
           },
           {
             id: 303,
-            width: 2000,
-            height: 1300,
-            alt: 'Misty lake mountains landscape',
-            photographer: 'Lan Tran',
-            src: { landscape: 'https://images.pexels.com/photos/303/pexels-photo-303.jpeg?auto=compress&cs=tinysrgb&w=1200' },
+            imageWidth: 2000,
+            imageHeight: 1300,
+            tags: 'misty lake, mountains, landscape',
+            user: 'Lan Tran',
+            largeImageURL: 'https://cdn.pixabay.com/photo/2024/01/01/303_1280.jpg',
           },
         ],
       }),
@@ -98,31 +106,33 @@ test('resolveDestinationCoverPhoto falls back across queries, prefers landscape 
   try {
     const first = await resolveDestinationCoverPhoto(
       { destination: 'Măng Đen', variantIndex: 0 },
-      { apiKey: 'test-pexels-key' },
+      { apiKey: 'test-pixabay-key' },
     );
     assert.ok(first);
-    assert.equal(first.url, 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?auto=compress&cs=tinysrgb&w=1200');
+    assert.equal(first.url, 'https://pixabay.com/get/g-202_1280.jpg');
     assert.equal(first.photographer, 'Minh Nguyen');
     assert.ok(calledUrls.length >= 2);
 
     const second = await resolveDestinationCoverPhoto(
       { destination: 'Măng Đen', variantIndex: 1 },
-      { apiKey: 'test-pexels-key' },
+      { apiKey: 'test-pixabay-key' },
     );
     assert.ok(second);
-    assert.equal(second.url, 'https://images.pexels.com/photos/303/pexels-photo-303.jpeg?auto=compress&cs=tinysrgb&w=1200');
+    assert.equal(second.url, 'https://cdn.pixabay.com/photo/2024/01/01/303_1280.jpg');
   } finally {
     globalThis.fetch = originalFetch;
     clearDestinationPhotoCacheForTests();
   }
 });
 
-test('isAllowedPexelsImageUrl and trip normalizers validate coverImageUrl strictly', () => {
-  assert.equal(isAllowedPexelsImageUrl('https://images.pexels.com/photos/123/a.jpeg'), true);
-  assert.equal(isAllowedPexelsImageUrl('http://images.pexels.com/photos/123/a.jpeg'), false);
-  assert.equal(isAllowedPexelsImageUrl('javascript:alert(1)'), false);
+test('isAllowedPixabayImageUrl and trip normalizers validate coverImageUrl strictly', () => {
+  assert.equal(isAllowedPixabayImageUrl('https://pixabay.com/get/abc_1280.jpg'), true);
+  assert.equal(isAllowedPixabayImageUrl('https://cdn.pixabay.com/photo/2024/01/01/abc_1280.jpg'), true);
+  assert.equal(isAllowedPixabayImageUrl('http://cdn.pixabay.com/photo/2024/01/01/abc_1280.jpg'), false);
+  assert.equal(isAllowedPixabayImageUrl('https://evil-pixabay.com/abc.jpg'), false);
+  assert.equal(isAllowedPixabayImageUrl('javascript:alert(1)'), false);
 
-  const validUrl = 'https://images.pexels.com/photos/202/pexels-photo-202.jpeg?w=1200';
+  const validUrl = 'https://cdn.pixabay.com/photo/2024/01/01/202_1280.jpg';
   const normalized = normalizeTripData({
     id: 'trip-cover-1',
     title: 'Đà Lạt 3 ngày',
@@ -151,7 +161,7 @@ test('isAllowedPexelsImageUrl and trip normalizers validate coverImageUrl strict
   assert.equal(guest.coverImageUrl, validUrl);
 });
 
-test('POST /api/trips and GET /api/trips/destination-photo resolve Pexels cover photo without blocking trip creation', async () => {
+test('POST /api/trips and GET /api/trips/destination-photo resolve Pixabay cover photo without blocking trip creation', async () => {
   const app = express();
   app.use(express.json());
   const storedTrips = new Map<string, TripData>();
@@ -178,7 +188,7 @@ test('POST /api/trips and GET /api/trips/destination-photo resolve Pexels cover 
     },
     recordAuditLog: async () => {},
     resolveCoverPhoto: async ({ destination, variantIndex }) => ({
-      url: `https://images.pexels.com/photos/999/pexels-photo-999.jpeg?v=${variantIndex ?? 0}&q=${encodeURIComponent(destination || '')}`,
+      url: `https://cdn.pixabay.com/photo/2024/01/01/999_1280.jpg?v=${variantIndex ?? 0}&q=${encodeURIComponent(destination || '')}`,
       queryUsed: `${destination || ''} Vietnam`,
     }),
   });
@@ -192,7 +202,7 @@ test('POST /api/trips and GET /api/trips/destination-photo resolve Pexels cover 
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        id: 'trip-pexels-test-1',
+        id: 'trip-pixabay-test-1',
         title: 'Khám phá Măng Đen',
         originFull: 'TP. Hồ Chí Minh',
         destinationFull: 'Măng Đen, Kon Tum',
@@ -202,7 +212,7 @@ test('POST /api/trips and GET /api/trips/destination-photo resolve Pexels cover 
     assert.equal(createRes.status, 201);
     const createdJson = (await createRes.json()) as { success: boolean; trip: TripData };
     assert.equal(createdJson.success, true);
-    assert.ok(createdJson.trip.coverImageUrl?.startsWith('https://images.pexels.com/photos/999/'));
+    assert.ok(createdJson.trip.coverImageUrl?.startsWith('https://cdn.pixabay.com/photo/2024/01/01/999_1280.jpg'));
 
     const lookupRes = await fetch(`${baseUrl}/api/trips/destination-photo?destination=${encodeURIComponent('Vĩnh Hy')}&variant=2`);
     assert.equal(lookupRes.status, 200);

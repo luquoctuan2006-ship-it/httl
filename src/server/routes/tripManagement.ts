@@ -228,7 +228,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
           resolvedCoverImageUrl = photoResult.url;
         }
       } catch (err) {
-        console.warn('[Pexels Photo] Không thể lấy ảnh bìa khi tạo chuyến:', err);
+        console.warn('[Pixabay Photo] Không thể lấy ảnh bìa khi tạo chuyến:', err);
       }
     }
 
@@ -490,7 +490,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       const photo = await resolveCoverPhoto({ destination, origin, title, variantIndex });
       return res.json({ success: true, photo });
     } catch (error) {
-      console.warn('[Pexels Photo] Lỗi tra cứu ảnh điểm đến:', error);
+      console.warn('[Pixabay Photo] Lỗi tra cứu ảnh điểm đến:', error);
       return res.json({ success: true, photo: null });
     }
   });

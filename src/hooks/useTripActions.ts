@@ -1203,7 +1203,7 @@ export function useTripActions({
     });
 
     if (!photo?.url) {
-      showToast('Chưa tìm thấy ảnh bìa mới cho nơi đến hoặc máy chủ chưa cấu hình PEXELS_API_KEY.', 'info');
+      showToast('Chưa tìm thấy ảnh bìa mới cho nơi đến hoặc máy chủ chưa cấu hình PIXABAY_API_KEY.', 'info');
       return;
     }
 
