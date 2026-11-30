@@ -1810,6 +1810,10 @@ export function solveTtdpCandidateSelection(params: {
     const unselectedActivities: EditableAiActivity[] = [];
 
     for (const act of day.activities) {
+      if (act.routeLeg) {
+        selectedActivities.push({ ...act, selected: true });
+        continue;
+      }
       const normTitle = normalizeVietnameseText(act.title);
       const matchedInSelected = pickedInDay.some(
         (c) =>
@@ -1883,9 +1887,6 @@ export function solveTtdpCandidateSelection(params: {
     });
 
     totalKm += solvedDay.optimizedKm;
-    dayValidations[day.dayIndex] = solvedDay.validation;
-    totalHardViolations += solvedDay.validation.errorCount;
-    totalSoftWarnings += solvedDay.validation.warningCount;
 
     const solvedById = new Map(selectedActivities.map((a) => [a.id, a]));
     const reorderedSelected: EditableAiActivity[] = solvedDay.updatedDay.activities.map((a) => ({
@@ -1893,12 +1894,28 @@ export function solveTtdpCandidateSelection(params: {
       ...a,
       selected: true,
     }));
+    const outboundLegs = selectedActivities.filter((act) => act.routeLeg === 'outbound');
+    const returnLegs = selectedActivities.filter((act) => act.routeLeg === 'return');
+    const finalSelected = [
+      ...outboundLegs,
+      ...reorderedSelected.filter((act) => !act.routeLeg),
+      ...returnLegs,
+    ];
+    const finalValidation = validateDayScheduleLayout(
+      finalSelected,
+      [],
+      rules,
+      createMatrixLookup(matrix, rules),
+    );
+    dayValidations[day.dayIndex] = finalValidation;
+    totalHardViolations += finalValidation.errorCount;
+    totalSoftWarnings += finalValidation.warningCount;
 
     return {
       ...day,
-      confirmedCount: reorderedSelected.length,
-      hasWarning: !solvedDay.validation.valid,
-      activities: [...reorderedSelected, ...unselectedActivities],
+      confirmedCount: finalSelected.length,
+      hasWarning: !finalValidation.valid,
+      activities: [...finalSelected, ...unselectedActivities],
     };
   });
 

@@ -77,7 +77,7 @@ export const PLANNING_METHODS: PlanningMethodOption[] = [
   },
   {
     id: 'shortest_route',
-    label: 'Tối ưu quãng đường (TSP)',
+    label: 'Đi tuyến đường ngắn nhất',
     shortDesc: 'Gom cụm điểm gần nhau, hạn chế đi vòng ngược',
   },
   {
@@ -253,6 +253,7 @@ export interface EditableAiActivity extends Activity {
   selected: boolean;
   openHours?: string;
   sourceCandidateId?: string;
+  routeLeg?: 'outbound' | 'return';
 }
 
 export interface EditableAiDay extends Omit<DaySchedule, 'activities'> {
@@ -391,6 +392,8 @@ export function buildEditableAiPlan(
         const timeEnd = formatClock(endMin);
         const coordinates = resolveActivityCoordinatesWithFallback(location, title, act.coordinates);
         const openHours = typeof act.openHours === 'string' && act.openHours.trim() ? act.openHours.trim().slice(0, 40) : undefined;
+        const routeLeg =
+          act.routeLeg === 'outbound' || act.routeLeg === 'return' ? act.routeLeg : undefined;
 
         return {
           id: `act-ai-${stamp}-${dayIndex}-${actIdx + 1}`,
@@ -407,6 +410,7 @@ export function buildEditableAiPlan(
           cost: normalizeAiMoney(act.cost, unitHint),
           selected: true,
           ...(openHours ? { openHours } : {}),
+          ...(routeLeg ? { routeLeg } : {}),
           ...(coordinates ? { coordinates } : {}),
         };
       })
@@ -485,7 +489,8 @@ export function buildEditableAiPlan(
         onRoute: Boolean(item.onRoute),
         ...(coords ? { coordinates: coords } : {}),
       };
-    });
+    })
+    .filter((candidate) => candidate.categoryGroup !== 'transport');
 
   // Đảm bảo mọi hoạt động chính (lưu trú, quán ăn, tham quan) trong lịch trình gốc đều có mặt để người dùng xem & tick bật/tắt
   const existingNameKeys = new Set(
@@ -493,6 +498,7 @@ export function buildEditableAiPlan(
   );
   for (const day of days) {
     for (const act of day.activities) {
+      if (act.routeLeg) continue;
       const normTitle = normalizeVietnameseText(act.title);
       if (normTitle && existingNameKeys.has(normTitle)) {
         continue;
@@ -987,15 +993,26 @@ export function optimizeEditableDayWithTsp(
     ...act,
     selected: true,
   }));
+  const outboundLegs = selected.filter((act) => act.routeLeg === 'outbound');
+  const returnLegs = selected.filter((act) => act.routeLeg === 'return');
+  const reorderedWithoutRouteLegs = reorderedSelected.filter((act) => !act.routeLeg);
+  const finalSelected = [...outboundLegs, ...reorderedWithoutRouteLegs, ...returnLegs];
+  const validation = validateDayScheduleLayout(
+    finalSelected,
+    [],
+    rules,
+    createMatrixLookup(options.matrix, rules),
+  );
 
   return {
     day: {
       ...day,
-      activities: [...reorderedSelected, ...unselected],
+      activities: [...finalSelected, ...unselected],
     },
     savedKm: solved.savedKm,
-    changedOrder: solved.changedOrder,
-    validation: solved.validation,
+    changedOrder:
+      selected.map((act) => act.id).join('|') !== finalSelected.map((act) => act.id).join('|'),
+    validation,
   };
 }
 

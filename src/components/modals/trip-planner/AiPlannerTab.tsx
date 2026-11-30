@@ -544,7 +544,7 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                       <span className="inline-flex items-center gap-1 font-bold text-rose-700">
                         <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          {planValidation.totalErrors} lỗi giờ/di chuyển
+                          {planValidation.totalErrors} vấn đề về giờ giấc/di chuyển
                           {planValidation.totalWarnings > 0 ? ` · ${planValidation.totalWarnings} lưu ý` : ''}
                         </span>
                       </span>
@@ -552,8 +552,8 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                       <span className="inline-flex items-center gap-1 font-bold text-emerald-700">
                         <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Khả thi (0 lỗi giờ mở cửa
-                          {planValidation.totalWarnings > 0 ? ` · ${planValidation.totalWarnings} lưu ý` : ''})
+                          Không có vấn đề về giờ giấc
+                          {planValidation.totalWarnings > 0 ? ` · ${planValidation.totalWarnings} lưu ý` : ''}
                         </span>
                       </span>
                     ))}
@@ -582,11 +582,11 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                   <button
                     type="button"
                     onClick={onRunTtdpCandidateSolver}
-                    title="Tự động chọn tổ hợp điểm phù hợp ngân sách và sắp tuyến đường tối ưu"
+                    title="Tự chọn địa điểm phù hợp ngân sách và sắp xếp lịch trình theo giờ, quãng đường"
                     className="h-8 px-2.5 rounded-lg bg-[#142423] hover:bg-[#192B29] text-white text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Compass className="w-3 h-3 text-teal-300" />
-                    <span>Tối ưu điểm &amp; Lộ trình</span>
+                    <span>Tự chọn điểm &amp; xếp lịch</span>
                   </button>
                   <button
                     type="button"
@@ -931,17 +931,20 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                                 {day.activities.map((act) => (
                                   <label
                                     key={act.id}
-                                    className={`px-3 py-2 flex items-start gap-2.5 cursor-pointer transition ${
+                                    className={`px-3 py-2 flex items-start gap-2.5 transition ${
                                       act.selected
-                                        ? 'bg-white hover:bg-zinc-50'
+                                        ? 'bg-white'
                                         : 'bg-zinc-50/80 opacity-60'
                                     }`}
                                   >
                                     <input
                                       type="checkbox"
                                       checked={act.selected}
+                                      disabled={Boolean(act.routeLeg)}
                                       onChange={() => onToggleActivitySelected(day.dayIndex, act.id)}
-                                      className="mt-0.5 h-3.5 w-3.5 rounded border-zinc-300 text-teal-700 accent-teal-700 cursor-pointer shrink-0"
+                                      aria-label={act.routeLeg ? 'Chặng di chuyển bắt buộc' : `Chọn ${act.title}`}
+                                      title={act.routeLeg ? 'Chặng đi/về chính luôn được giữ trong lịch trình' : undefined}
+                                      className="mt-0.5 h-3.5 w-3.5 rounded border-zinc-300 text-teal-700 accent-teal-700 cursor-pointer disabled:cursor-not-allowed shrink-0"
                                     />
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-center justify-between gap-2">
@@ -966,6 +969,14 @@ export function AiPlannerTab(props: AiPlannerTabProps) {
                                         <span>{act.location}</span>
                                         <span aria-hidden="true">·</span>
                                         <span>{getActivityTypeLabel(act.type)}</span>
+                                        {act.routeLeg && (
+                                          <>
+                                            <span aria-hidden="true">·</span>
+                                            <span className="font-semibold text-teal-800">
+                                              {act.routeLeg === 'outbound' ? 'Chặng đi' : 'Chặng về'}
+                                            </span>
+                                          </>
+                                        )}
                                       </div>
                                     </div>
                                   </label>

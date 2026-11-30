@@ -602,6 +602,13 @@ export function useAiTripPlanner({
   const handleToggleActivitySelected = (dayIndex: number, activityId: string) => {
     needsMatrixScheduleSyncRef.current = false;
     setErrorMsg(null);
+    if (
+      editablePlan?.days
+        .find((day) => day.dayIndex === dayIndex)
+        ?.activities.find((activity) => activity.id === activityId)?.routeLeg
+    ) {
+      return;
+    }
     setEditablePlan((prev) => {
       if (!prev) return prev;
       let becameSelected = false;
@@ -726,11 +733,11 @@ export function useAiTripPlanner({
 
     if (anyChanged && totalSaved > 0.1) {
       setSuccessMsg(
-        `Đã tối ưu lộ trình bằng Exact DP / ILS (tiết kiệm ~${totalSaved.toFixed(1)} km · ${totalViolations} vi phạm lịch trình).`,
+        `Đã sắp xếp lại lịch trình, rút ngắn khoảng ${totalSaved.toFixed(1)} km. Còn ${totalViolations} vấn đề về giờ giấc hoặc di chuyển.`,
       );
     } else {
       setSuccessMsg(
-        `Thứ tự các điểm dừng đã đạt tối ưu toàn cục (${totalViolations} vi phạm lịch trình).`,
+        `Thứ tự các điểm dừng không thể cải thiện thêm. Còn ${totalViolations} vấn đề về giờ giấc hoặc di chuyển.`,
       );
     }
   };
@@ -779,12 +786,12 @@ export function useAiTripPlanner({
       modelAssumptions: solved.modelAssumptions,
     });
 
-    const algoLabel =
-      solved.solverMethod === 'branch_and_bound_exact'
-        ? 'Knapsack Branch & Bound + TSPTW Exact DP'
-        : 'Utility Insertion + TSPTW Exact DP';
     setSuccessMsg(
-      `Bộ giải chọn điểm (${algoLabel}) đã chọn ${solved.selectedCandidateIds.length} điểm trong ${solved.runtimeMs} ms (Điểm ưu tiên: ${solved.utilityScore}, Tổng dự kiến: ${solved.estimatedTotalVnd.toLocaleString('vi-VN')} ₫, ${solved.totalHardViolations} vi phạm).`,
+      `Đã chọn ${solved.selectedCandidateIds.length} địa điểm phù hợp trong ${solved.runtimeMs} ms. Chi phí dự kiến: ${solved.estimatedTotalVnd.toLocaleString('vi-VN')} ₫. ${
+        solved.totalHardViolations === 0
+          ? 'Lịch trình không còn vấn đề về giờ giấc hoặc di chuyển.'
+          : `Lịch trình vẫn còn ${solved.totalHardViolations} vấn đề về giờ giấc hoặc di chuyển; hãy xem cảnh báo theo từng ngày.`
+      }`,
     );
   };
 
@@ -848,7 +855,7 @@ export function useAiTripPlanner({
       const rawFormattedDays: DaySchedule[] = editablePlan.days.map((day) => {
         const selectedActs = day.activities
           .filter((a) => a.selected)
-          .map(({ selected: _selected, openHours: _openHours, sourceCandidateId: _src, ...act }) => act)
+            .map(({ selected: _selected, openHours: _openHours, sourceCandidateId: _src, routeLeg: _routeLeg, ...act }) => act)
           .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
         return {
           dayIndex: day.dayIndex,

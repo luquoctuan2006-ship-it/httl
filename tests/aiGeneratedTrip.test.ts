@@ -202,6 +202,83 @@ test('buildEditableAiPlan & evaluateAiPlanBudget dynamically evaluate sufficient
   assert.equal(sufficientEval.diffVnd, 3_000_000);
 });
 
+test('AI route legs stay in the itinerary and are not shown as optional transport suggestions', () => {
+  const plan = buildEditableAiPlan(
+    {
+      routeSummary: { origin: 'TP. Hồ Chí Minh', destination: 'Huế' },
+      days: [
+        {
+          summary: 'Khởi hành đến Huế',
+          activities: [
+            {
+              timeStart: '07:30',
+              timeEnd: '11:30',
+              title: 'Di chuyển từ TP. Hồ Chí Minh đến Huế',
+              location: 'Huế',
+              type: 'transport',
+              routeLeg: 'outbound',
+              cost: 1_000_000,
+            },
+          ],
+        },
+        {
+          summary: 'Trở về',
+          activities: [
+            {
+              timeStart: '17:00',
+              timeEnd: '21:00',
+              title: 'Di chuyển từ Huế về TP. Hồ Chí Minh',
+              location: 'TP. Hồ Chí Minh',
+              type: 'transport',
+              routeLeg: 'return',
+              cost: 1_000_000,
+            },
+          ],
+        },
+      ],
+      candidatePlaces: [
+        {
+          id: 'candidate-transfer',
+          name: 'Xe đưa đón sân bay',
+          category: 'transport',
+          location: 'Sân bay Phú Bài',
+          estimatedCost: 500_000,
+          suggestedDay: 1,
+        },
+        {
+          id: 'candidate-sightseeing',
+          name: 'Đại Nội Huế',
+          category: 'sightseeing',
+          location: 'Huế',
+          estimatedCost: 200_000,
+          suggestedDay: 1,
+        },
+      ],
+    },
+    '2026-12-01',
+    'TP. Hồ Chí Minh',
+    'Huế',
+    2,
+    'flight_shuttle',
+    2000,
+  );
+
+  assert.equal(plan.candidatePlaces.some((candidate) => candidate.categoryGroup === 'transport'), false);
+  assert.equal(plan.days[0].activities[0].routeLeg, 'outbound');
+  assert.equal(plan.days[0].activities[0].selected, true);
+  assert.equal(plan.days[1].activities[0].routeLeg, 'return');
+
+  const solved = solveTtdpCandidateSelection({
+    candidates: plan.candidatePlaces,
+    days: plan.days,
+    budgetTargetVnd: 5_000_000,
+  });
+  assert.equal(solved.days[0].activities[0].routeLeg, 'outbound');
+  assert.equal(solved.days[0].activities[0].selected, true);
+  assert.equal(solved.days[1].activities.at(-1)?.routeLeg, 'return');
+  assert.equal(solved.days[1].activities.at(-1)?.selected, true);
+});
+
 test('optimizeEditableDayWithTsp keeps unselected activities intact while optimizing selected ones', () => {
   const result = optimizeEditableDayWithTsp({
     dayIndex: 1,

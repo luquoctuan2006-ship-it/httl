@@ -453,6 +453,11 @@ Phong cách: ${travelStyle}
 Đối tượng: ${groupType}
 Yêu cầu riêng: ${preferences}
 Lộ trình bắt đầu từ "${startLocation}", đi qua các điểm ưu tiên (nếu có) tới "${destination}".
+CHẶNG ĐI VÀ VỀ BẮT BUỘC:
+- Ngày 1 phải có một hoạt động type "transport" đưa đoàn từ "${startLocation}" đến "${destination}", đặt routeLeg: "outbound".
+- Ngày ${normalizedDays} phải có một hoạt động type "transport" đưa đoàn từ "${destination}" về "${startLocation}", đặt routeLeg: "return".
+- Đây là các chặng chính của chuyến đi, phải nằm trong "days", không được đưa vào "candidatePlaces" hoặc xem như điểm tùy chọn. Dùng phương tiện đã chọn; thời gian và chi phí cần hợp lý, ghi rõ là ước tính nếu chưa có thông tin đặt vé/chuyến xe.
+- Xếp hoạt động ngày đầu sau khi đến nơi và hoạt động ngày cuối trước giờ khởi hành về; không để các hoạt động khác trùng giờ hoặc thay thế hai chặng này.
 RÀNG BUỘC BẮT BUỘC VỀ ĐỊA LÝ & KHẢ THI:
 - Toàn bộ quán ăn, khách sạn và điểm tham quan tại điểm đến PHẢI thực tế nằm tại "${destination}" (hoặc đúng các điểm dừng đã nêu ở trên); KHÔNG tự ý bịa điểm ở tỉnh xa không liên quan (ví dụ không đưa quán ăn ở Ninh Bình/Thanh Hóa vào cùng ngày với Châu Đốc nếu không thuộc tuyến chọn). Nếu "${startLocation}" cách "${destination}" quá xa (> 300 km), Ngày 1 đi thẳng tới "${destination}" rồi mới ăn uống/nhận phòng tại "${destination}".
 - Trong mảng "days", MỖI NGÀY chỉ đưa tối đa 1 khách sạn / nhận phòng (type: "hotel" hoặc "checkin") từ 14:00 trở đi; các khách sạn thay thế khác chỉ đặt trong "candidatePlaces", KHÔNG đưa cả 2-3 khách sạn vào activities của cùng 1 ngày.
@@ -461,7 +466,7 @@ RÀNG BUỘC BẮT BUỘC VỀ ĐỊA LÝ & KHẢ THI:
 Trả về chính xác ${normalizedDays} ngày liên tiếp trong mảng "days"; mỗi ngày từ 2 đến 4 hoạt động chuẩn mực (tham quan, ăn uống, nhận phòng/lưu trú, di chuyển), không để days hoặc activities rỗng.
 Mọi số tiền (cost, total, used, breakdown, estimatedCost) PHẢI là số nguyên VNĐ thực tế cho cả đoàn (ví dụ 350000, 12000000), KHÔNG dùng đơn vị rút gọn kiểu "12 triệu"; budget.unit = "VND".
 Trong budget.assessment hãy đối chiếu và cảnh báo xem phương án đề xuất có vừa ngân sách ban đầu hay không: status chỉ nhận "sufficient" (vừa ngân sách), "tight" (sát ngân sách) hoặc "exceeded" (vượt ngân sách), kèm summary và advice ngắn gọn.
-ĐẶC BIỆT QUAN TRỌNG: Trong mảng "candidatePlaces", hãy gợi ý từ 10 đến 14 địa điểm cụ thể để người dùng xem qua và tự tick chọn/bỏ chọn các option, PHẢI bao gồm đầy đủ 3 nhóm:
+ĐẶC BIỆT QUAN TRỌNG: Trong mảng "candidatePlaces", hãy gợi ý từ 10 đến 14 địa điểm cụ thể để người dùng xem qua và tự chọn/bỏ chọn, PHẢI bao gồm đầy đủ 3 nhóm. Không đưa chặng đi/về hoặc hoạt động vận chuyển vào danh sách này:
 - 2–3 lựa chọn Khách sạn / Lưu trú (category: "hotel") ở các mức giá khác nhau (VD: Tiết kiệm, Tiêu chuẩn, Cao cấp) ghi rõ estimatedCost cho số đêm của đoàn.
 - 3–4 lựa chọn Quán ăn / Nhà hàng đặc sản (category: "meal") từ bình dân đến nhà hàng cao cấp (VD: quán địa phương, nhà hàng đặc sản) kèm món nổi bật trong description.
 - 4–6 lựa chọn Điểm tham quan / Vui chơi / Trải nghiệm (category: "sightseeing") gồm cả điểm nằm dọc tuyến đi (onRoute: true) và tại "${destination}" (onRoute: false), cả miễn phí và có vé.
@@ -469,10 +474,10 @@ Các địa điểm đã có trong "days" nên dùng cùng tên/địa điểm v
 - Các trường mô tả (details, description, reason, summary, advice) viết thật súc tích dưới 15 từ, tuyệt đối không lặp chữ.
 Mỗi hoạt động trong days cần có: id, timeStart (HH:mm), timeEnd (HH:mm), title, location, status ("Đã xác nhận"), type ("transport" | "meal" | "sightseeing" | "hotel" | "checkin" | "briefing"), openHours (VD "07:30 - 17:30"), details (tối đa 15 từ), cost (số nguyên VND), coordinates {lat, lng}. Tọa độ phải là số thập phân WGS84 thực tế tại Việt Nam.
 Chỉ nêu rủi ro có căn cứ trong potentialRisks (level: "error" | "warning" | "info").
-Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
+Schema: {tripCode,title,routeSummary:{origin,destination,totalKm,vehicle,destinationsCount},budget:{total,used,unit,breakdown:{transport,hotel,meal,sightseeing,contingency},assessment:{status,summary,advice}},candidatePlaces:[{id,name,category,priceTier,location,estimatedCost,openHours,suggestedDay,description,reason,onRoute,coordinates:{lat,lng}}],days:[{dayIndex,dateLabel,fullDate,summary,activities:[{id,timeStart,timeEnd,title,location,status,type,routeLeg ("outbound" | "return", chỉ dùng cho hai chặng chính),openHours,details,cost,coordinates:{lat,lng}}]}],aiOperationalSuggestions:[{id,title,impact,description,savingEstimate,confidence}],potentialRisks:[{title,level,advice}]}.`;
 
       const sanitizedKey = {
-        promptVersion: 8,
+        promptVersion: 9,
         configFingerprint: getAiConfigFingerprint(),
         startLocation,
         destination,
