@@ -11,6 +11,7 @@ interface BudgetEditModalsProps {
   setIsEditBudgetOpen: React.Dispatch<React.SetStateAction<boolean>>;
   newTotalBudget: number;
   setNewTotalBudget: React.Dispatch<React.SetStateAction<number>>;
+  budgetSaveError?: string | null;
   onSaveTotalBudget: (event: React.FormEvent) => void;
   isEditAllocationsOpen: boolean;
   setIsEditAllocationsOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -42,6 +43,7 @@ export function BudgetEditModals(props: BudgetEditModalsProps) {
     setIsEditBudgetOpen,
     newTotalBudget,
     setNewTotalBudget,
+    budgetSaveError,
     onSaveTotalBudget,
     isEditAllocationsOpen,
     setIsEditAllocationsOpen,
@@ -152,6 +154,11 @@ export function BudgetEditModals(props: BudgetEditModalsProps) {
             Nhập số tiền tùy ý bằng VNĐ. Sau khi cập nhật, số dư còn lại, tỷ lệ phần trăm và cảnh báo vượt mức sẽ tự động tính lại.
             {hasCustomAllocations && ' Các hạn mức 5 hạng mục tùy chỉnh sẽ tự động co giãn tương ứng theo tổng mới.'}
           </p>
+          {budgetSaveError && (
+            <p role="alert" className="text-[11px] font-semibold text-rose-700">
+              {budgetSaveError}
+            </p>
+          )}
 
           <ModalFooter
             onCancel={() => setIsEditBudgetOpen(false)}
@@ -273,6 +280,12 @@ export function BudgetEditModals(props: BudgetEditModalsProps) {
               className="font-mono font-bold text-sm"
             />
           </Field>
+
+          {budgetSaveError && (
+            <p role="alert" className="text-[11px] font-semibold text-rose-700">
+              {budgetSaveError}
+            </p>
+          )}
 
           <ModalFooter
             onCancel={() => setEditingActivity(null)}

@@ -3,19 +3,21 @@ import {
   AlertTriangle,
   ArrowDownRight,
   Check,
+  PieChart,
   Scissors,
   TrendingUp,
 } from 'lucide-react';
 import type { TripData } from '../../../types/travel';
-import { computeTripBudgetSummaryFields } from '../../../utils/trip/budgetAlerts';
+import { computeTripBudgetSummaryFields, resolveCategoryAllocations } from '../../../utils/trip/budgetAlerts';
 import {
   forecastTripSpending,
+  optimizeCategoryAllocations,
   solveMinimumLossBudgetCut,
   type BudgetCutOptimizationResult,
   type TripSpendingForecastResult,
 } from '../../../utils/trip/budgetOptimizer';
 
-export type OptimizerTab = 'forecast' | 'cut';
+export type OptimizerTab = 'forecast' | 'allocation' | 'cut';
 
 interface BudgetOptimizationPanelProps {
   trip: TripData;
@@ -37,7 +39,9 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
 }) => {
   const [activeTab, setActiveTab] = useState<OptimizerTab>('forecast');
   const [isApplyingCut, setIsApplyingCut] = useState(false);
+  const [isApplyingAllocation, setIsApplyingAllocation] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const cutResult = useMemo(
     () => cutProp ?? solveMinimumLossBudgetCut(trip),
@@ -47,11 +51,14 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
     () => forecastProp ?? forecastTripSpending(trip),
     [forecastProp, trip],
   );
+  const allocationResult = useMemo(() => optimizeCategoryAllocations(trip), [trip]);
+  const currentAllocations = useMemo(() => resolveCategoryAllocations(trip), [trip]);
 
   useEffect(() => {
     if (requestedTab) {
       setActiveTab(requestedTab);
       setActionNotice(null);
+      setActionError(null);
       onRequestedTabHandled?.();
     }
   }, [requestedTab, onRequestedTabHandled]);
@@ -65,6 +72,7 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
     }
     setIsApplyingCut(true);
     setActionNotice(null);
+    setActionError(null);
     try {
       const cutIds = new Set(cutResult.optimalPlan.selectedItems.map((i) => i.activityId));
       const updatedDays = (trip.days || []).map((day) => ({
@@ -91,14 +99,63 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
         ...draftTrip,
         ...computeTripBudgetSummaryFields(draftTrip),
       };
-      await onApplyTripUpdate(updatedTrip);
+      const saved = await onApplyTripUpdate(updatedTrip);
+      if (saved === false) {
+        setActionError('Chưa xác nhận được việc đồng bộ phương án cắt giảm. Hãy kiểm tra thông báo lưu chuyến đi trước khi thử lại.');
+        return;
+      }
       setActionNotice(
         `Đã chuyển ${cutIds.size} hoạt động sang Chờ duyệt, cắt giảm ${cutResult.optimalPlan.totalSavedVnd.toLocaleString('vi-VN')} ₫ với mức ảnh hưởng trải nghiệm tối thiểu.`,
       );
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Không thể áp dụng phương án cắt giảm.');
     } finally {
       setIsApplyingCut(false);
     }
   };
+
+  const handleApplyOptimalAllocation = async () => {
+    if (
+      !onApplyTripUpdate ||
+      isApplyingAllocation ||
+      allocationResult.totalBudget <= 0 ||
+      allocationResult.floorInfeasibleOverBudget
+    ) {
+      return;
+    }
+
+    setIsApplyingAllocation(true);
+    setActionNotice(null);
+    setActionError(null);
+    try {
+      const draftTrip: TripData = {
+        ...trip,
+        customCategoryAllocations: allocationResult.optimalAllocations,
+      };
+      const updatedTrip: TripData = {
+        ...draftTrip,
+        ...computeTripBudgetSummaryFields(draftTrip),
+      };
+      const saved = await onApplyTripUpdate(updatedTrip);
+      if (saved === false) {
+        setActionError('Chưa xác nhận được việc đồng bộ phân bổ mới. Hãy kiểm tra thông báo lưu chuyến đi trước khi thử lại.');
+        return;
+      }
+      setActionNotice('Đã áp dụng phân bổ tối ưu cho 5 hạng mục.');
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Không thể lưu phân bổ tối ưu.');
+    } finally {
+      setIsApplyingAllocation(false);
+    }
+  };
+
+  const optimizerTabs: Array<{ id: OptimizerTab; label: string; icon: typeof TrendingUp }> = [
+    { id: 'forecast', label: 'Dự báo & Cảnh báo', icon: TrendingUp },
+    { id: 'allocation', label: 'Tối ưu phân bổ', icon: PieChart },
+    ...(cutResult.isOverBudget
+      ? [{ id: 'cut' as const, label: `Gợi ý cắt giảm (${cutResult.optimalPlan.selectedItems.length})`, icon: Scissors }]
+      : []),
+  ];
 
   return (
     <div className="bg-white text-[#2F3437] rounded-xl border border-[#E6E4DF] overflow-hidden">
@@ -106,54 +163,57 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
       <div className="px-5 py-3.5 border-b border-[#E6E4DF] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-bold text-[#2F3437]">
-            Dự báo Chi tiêu &amp; Tối ưu Cắt giảm
+            Dự báo &amp; Tối ưu ngân sách
           </h3>
           <p className="text-xs text-zinc-500 mt-0.5">
-            {cutResult.isOverBudget
-              ? 'Theo dõi tốc độ chi tiêu theo ngày và chọn phương án cắt giảm ít ảnh hưởng nhất'
-              : 'Ước lượng tốc độ chi tiêu theo ngày và phát hiện sớm hạng mục có nguy cơ vượt hạn mức'}
+            {effectiveTab === 'allocation'
+              ? 'So sánh phân bổ hiện tại với phương án đề xuất dựa trên chi phí và mức ưu tiên'
+              : effectiveTab === 'cut'
+                ? 'Chọn phương án giảm mức vượt ngân sách với ảnh hưởng trải nghiệm thấp nhất'
+                : 'Theo dõi tốc độ chi tiêu theo ngày và phát hiện sớm nguy cơ vượt hạn mức'}
           </p>
         </div>
 
-        {cutResult.isOverBudget && (
-          <div className="inline-flex items-center rounded-lg border border-[#E6E4DF] bg-[#F7F6F3] p-0.5 gap-0.5 self-start lg:self-auto">
-            {(
-              [
-                { id: 'forecast', label: 'Dự báo & Cảnh báo', icon: TrendingUp },
-                {
-                  id: 'cut',
-                  label: `Gợi ý cắt giảm (${cutResult.optimalPlan.selectedItems.length})`,
-                  icon: Scissors,
-                },
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const active = effectiveTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(tab.id);
-                    setActionNotice(null);
-                  }}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-[#1F6E58] text-white'
-                      : 'text-zinc-600 hover:text-[#2F3437] hover:bg-white'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div
+          role="tablist"
+          aria-label="Công cụ tối ưu ngân sách"
+          className="inline-flex items-center rounded-lg border border-[#E6E4DF] bg-[#F7F6F3] p-0.5 gap-0.5 self-start lg:self-auto flex-wrap"
+        >
+          {optimizerTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = effectiveTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setActionNotice(null);
+                  setActionError(null);
+                }}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#1F6E58] text-white'
+                    : 'text-zinc-600 hover:text-[#2F3437] hover:bg-white'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
+      {actionError && (
+        <div role="alert" className="px-5 py-2.5 border-b border-rose-200 bg-rose-50 text-xs font-semibold text-rose-800">
+          {actionError}
+        </div>
+      )}
       {actionNotice && (
-        <div className="px-5 py-2.5 border-b border-[#CBE4DA] bg-[#EBF5F1] text-xs font-semibold text-[#1F6E58] flex items-center justify-between gap-2">
+        <div role="status" className="px-5 py-2.5 border-b border-[#CBE4DA] bg-[#EBF5F1] text-xs font-semibold text-[#1F6E58] flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
             <Check className="w-4 h-4 text-[#1F6E58] shrink-0" />
             <span>{actionNotice}</span>
@@ -165,6 +225,105 @@ export const BudgetOptimizationPanel: React.FC<BudgetOptimizationPanelProps> = (
           >
             Đóng
           </button>
+        </div>
+      )}
+
+      {effectiveTab === 'allocation' && (
+        <div className="text-xs">
+          <div className="px-5 py-4 border-b border-[#E6E4DF] bg-[#F7F6F3]/60">
+            <h4 className="font-bold text-sm text-[#2F3437]">Đề xuất phân bổ theo chi phí và mức ưu tiên</h4>
+            <p className="mt-1 text-zinc-600 leading-relaxed">
+              Giữ tổng phân bổ bằng ngân sách tour, ưu tiên đủ hạn mức cho chi phí hiện có và duy trì quỹ dự phòng khi còn ngân sách.
+              Đây là đề xuất; chưa thay đổi dữ liệu cho đến khi bạn áp dụng.
+            </p>
+          </div>
+
+          {allocationResult.floorInfeasibleOverBudget && (
+            <div role="alert" className="px-5 py-3 border-b border-rose-200 bg-rose-50 text-rose-800 font-semibold">
+              Chi phí đã ghi nhận và dự kiến đang vượt tổng ngân sách. Không thể phân bổ đủ cho mọi hạng mục; hãy giảm chi phí hoặc tăng ngân sách trước.
+            </div>
+          )}
+          {allocationResult.totalBudget <= 0 && (
+            <div className="px-5 py-3 border-b border-amber-200 bg-amber-50 text-amber-900 font-semibold">
+              Cần đặt tổng ngân sách lớn hơn 0 trước khi tối ưu phân bổ.
+            </div>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-[#F7F6F3] border-b border-[#E6E4DF] text-[11px] text-zinc-500">
+                  <th className="py-2.5 px-5 font-semibold">Hạng mục</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Chi phí</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Đang phân bổ</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Đề xuất</th>
+                  <th className="py-2.5 px-5 font-semibold text-right">Điều chỉnh</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F0EFEA]">
+                {allocationResult.rows.map((row) => {
+                  const current = currentAllocations[row.id];
+                  const delta = row.optimalAllocated - current;
+                  return (
+                    <tr key={row.id} className="hover:bg-[#FAF9F7]">
+                      <td className="py-3 px-5 font-semibold text-[#2F3437]">
+                        {row.shortName}
+                        <div className="mt-0.5 text-[10px] font-normal text-zinc-500">
+                          Ưu tiên {row.priorityWeight}/5
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-zinc-600">
+                        {row.spent.toLocaleString('vi-VN')} ₫
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-zinc-600">
+                        {current.toLocaleString('vi-VN')} ₫
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#1F6E58]">
+                        {row.optimalAllocated.toLocaleString('vi-VN')} ₫
+                      </td>
+                      <td className={`py-3 px-5 text-right font-mono tabular-nums font-semibold ${delta > 0 ? 'text-emerald-700' : delta < 0 ? 'text-amber-700' : 'text-zinc-500'}`}>
+                        {delta > 0 ? '+' : ''}{delta.toLocaleString('vi-VN')} ₫
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-[#E6E4DF] bg-[#F7F6F3] font-bold">
+                  <td className="py-3 px-5">Tổng</td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums">
+                    {allocationResult.totalCommittedSpent.toLocaleString('vi-VN')} ₫
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums">
+                    {Object.values(currentAllocations).reduce((sum, value) => sum + value, 0).toLocaleString('vi-VN')} ₫
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#1F6E58]">
+                    {Object.values(allocationResult.optimalAllocations).reduce((sum, value) => sum + value, 0).toLocaleString('vi-VN')} ₫
+                  </td>
+                  <td className="py-3 px-5 text-right text-zinc-500">Tổng ngân sách</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          <div className="px-5 py-3 border-t border-[#E6E4DF] flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[11px] text-zinc-500">
+              Mức ưu tiên mặc định theo hạng mục; chênh lệch âm nghĩa là giảm hạn mức so với hiện tại.
+            </p>
+            <button
+              type="button"
+              disabled={
+                !onApplyTripUpdate ||
+                isApplyingAllocation ||
+                allocationResult.totalBudget <= 0 ||
+                allocationResult.floorInfeasibleOverBudget
+              }
+              onClick={() => void handleApplyOptimalAllocation()}
+              className="h-8 px-3.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] disabled:opacity-50 text-white font-semibold text-xs transition cursor-pointer"
+            >
+              {isApplyingAllocation ? 'Đang áp dụng...' : 'Áp dụng phân bổ đề xuất'}
+            </button>
+          </div>
         </div>
       )}
 

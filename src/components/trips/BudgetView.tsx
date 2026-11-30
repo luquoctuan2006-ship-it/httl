@@ -145,6 +145,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
     setEditedCost,
     newTotalBudget,
     setNewTotalBudget,
+    budgetSaveError,
     allocTransport,
     setAllocTransport,
     allocHotel,
@@ -274,7 +275,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
             }`}
           >
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>Dự báo &amp; Cắt giảm</span>
+            <span>Dự báo &amp; Tối ưu</span>
             {cutResult.isOverBudget && (
               <span className="text-[11px] font-semibold text-rose-600">
                 · Vượt mức
@@ -508,7 +509,11 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         spentBudget={spentBudget}
         actualSpentBudget={actualSpentBudget}
         plannedCommittedBudget={plannedCommittedBudget}
+        pendingApprovalBudget={pendingApprovalBudget}
+        pendingApprovalCount={pendingApprovalCount}
         remainingBudget={remainingBudget}
+        categories={categories}
+        forecast={forecastResult}
         invoices={invoicesList}
         expenseActivities={expenseActivities}
         linkedActivityIds={linkedActivityIds}
@@ -522,6 +527,7 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         hasCustomAllocations={Boolean(trip.customCategoryAllocations)}
         isEditBudgetOpen={isEditBudgetOpen} setIsEditBudgetOpen={setIsEditBudgetOpen}
         newTotalBudget={newTotalBudget} setNewTotalBudget={setNewTotalBudget}
+        budgetSaveError={budgetSaveError}
         onSaveTotalBudget={handleEditTotalBudget}
         isEditAllocationsOpen={isEditAllocationsOpen} setIsEditAllocationsOpen={setIsEditAllocationsOpen}
         allocTransport={allocTransport} setAllocTransport={setAllocTransport}

@@ -71,6 +71,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   const isAdminMode = role === 'admin';
   const inputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const lastHandledQueryRef = useRef('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -155,6 +156,40 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
       : [];
 
   const totalResults = matchingActivities.length + matchingLocations.length + matchingMembers.length;
+
+  useEffect(() => {
+    if (!normalizedQuery) {
+      lastHandledQueryRef.current = '';
+      return;
+    }
+    if (lastHandledQueryRef.current === normalizedQuery) return;
+    lastHandledQueryRef.current = normalizedQuery;
+
+    const activityMatch = matchingActivities[0];
+    if (activityMatch && onSelectDay) {
+      onSelectDay(activityMatch.dayIndex);
+      return;
+    }
+
+    const locationMatch = matchingLocations[0];
+    if (locationMatch && onSelectLocation) {
+      onSelectLocation(locationMatch.name);
+      return;
+    }
+
+    const memberMatch = matchingMembers[0];
+    if (memberMatch && onSelectMember) {
+      onSelectMember(memberMatch.id);
+    }
+  }, [
+    normalizedQuery,
+    matchingActivities,
+    matchingLocations,
+    matchingMembers,
+    onSelectDay,
+    onSelectLocation,
+    onSelectMember,
+  ]);
 
   const isTripContextTab = !['trips', 'users', 'ai'].includes(currentTab);
   const pageTitle = isTripContextTab

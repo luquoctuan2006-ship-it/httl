@@ -23,6 +23,7 @@ export function useBudgetSettings({
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [editedCost, setEditedCost] = useState<number>(0);
   const [newTotalBudget, setNewTotalBudget] = useState<number>(trip.budgetTotal || 0);
+  const [budgetSaveError, setBudgetSaveError] = useState<string | null>(null);
   const [allocTransport, setAllocTransport] = useState<number>(currentAllocations.transport ?? 0);
   const [allocHotel, setAllocHotel] = useState<number>(currentAllocations.hotel ?? 0);
   const [allocMeal, setAllocMeal] = useState<number>(currentAllocations.meal ?? 0);
@@ -39,13 +40,19 @@ export function useBudgetSettings({
     setAllocSightseeing(currentAllocations.sightseeing ?? 0);
     setAllocContingency(currentAllocations.contingency ?? 0);
     setAllocValidationError(null);
+    setBudgetSaveError(null);
     setIsEditBudgetOpen(false);
     setIsEditAllocationsOpen(false);
     setEditingActivity(null);
   }, [trip.id]);
 
+  useEffect(() => {
+    setBudgetSaveError(null);
+  }, [editingActivity?.id]);
+
   const openEditBudgetModal = () => {
     setNewTotalBudget(trip.budgetTotal || 0);
+    setBudgetSaveError(null);
     setIsEditBudgetOpen(true);
   };
 
@@ -72,6 +79,7 @@ export function useBudgetSettings({
   const handleEditTotalBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!Number.isFinite(newTotalBudget) || newTotalBudget <= 0) return;
+    setBudgetSaveError(null);
 
     const cleanBudget = Math.round(newTotalBudget);
     const scaledCustomAllocations = resolveScaledAllocationsForBudget(trip, cleanBudget);
@@ -91,7 +99,7 @@ export function useBudgetSettings({
       }
       setIsEditBudgetOpen(false);
     } catch (error) {
-      console.error('Lỗi cập nhật hạn mức ngân sách:', error);
+      setBudgetSaveError(error instanceof Error ? error.message : 'Không thể cập nhật hạn mức ngân sách.');
     }
   };
 
@@ -138,6 +146,7 @@ export function useBudgetSettings({
   const handleSaveActivityCost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingActivity) return;
+    setBudgetSaveError(null);
 
     const cleanCost = Number.isFinite(editedCost) && editedCost >= 0 ? Math.round(editedCost) : 0;
     const updatedDays = trip.days.map((day) => ({
@@ -162,7 +171,7 @@ export function useBudgetSettings({
       }
       setEditingActivity(null);
     } catch (error) {
-      console.error('Lỗi cập nhật chi phí hoạt động:', error);
+      setBudgetSaveError(error instanceof Error ? error.message : 'Không thể cập nhật chi phí hoạt động.');
     }
   };
 
@@ -180,6 +189,7 @@ export function useBudgetSettings({
     setEditedCost,
     newTotalBudget,
     setNewTotalBudget,
+    budgetSaveError,
     allocTransport,
     setAllocTransport,
     allocHotel,

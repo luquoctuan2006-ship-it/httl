@@ -1,6 +1,7 @@
 import { normalizeTripData } from './normalizeTripData';
 import type { Activity, DaySchedule, TripData, Waypoint } from '../../types/travel';
 import { computeBudgetMetrics } from './budgetAlerts';
+import { forecastTripSpending } from './budgetOptimizer';
 
 /**
  * Nhân bản một chuyến đi hiện có thành chuyến đi mới (tour mẫu mới).
@@ -238,6 +239,59 @@ export function buildExpenseReportCsv(trip: TripData): string {
     '',
     `Ngân sách: ${metrics.totalBudget} | Thực chi: ${metrics.actualSpentBudget} | Dự kiến: ${metrics.plannedCommittedBudget}`,
   ]);
+
+  const forecast = forecastTripSpending(trip);
+  const addSummaryRow = (
+    type: string,
+    category: string,
+    item: string,
+    amount: string,
+    note = '',
+  ) => {
+    rows.push([type, trip.code, category, item, '', '', amount, '', note]);
+  };
+  addSummaryRow('Tổng hợp ngân sách', '', 'Tổng hạn mức', String(metrics.totalBudget));
+  addSummaryRow('Tổng hợp ngân sách', '', 'Thực chi', String(metrics.actualSpentBudget));
+  addSummaryRow('Tổng hợp ngân sách', '', 'Dự kiến đã cam kết', String(metrics.plannedCommittedBudget));
+  addSummaryRow(
+    'Tổng hợp ngân sách',
+    '',
+    'Chờ duyệt (chưa tính vào tổng chi)',
+    String(metrics.pendingApprovalBudget),
+    `${metrics.pendingApprovalCount} khoản`,
+  );
+  addSummaryRow(
+    'Tổng hợp ngân sách',
+    '',
+    'Tổng chi hợp lệ',
+    String(metrics.spentBudget),
+    metrics.totalBudget > 0 ? `${metrics.rawPercentUsed}% hạn mức` : 'Chưa đặt hạn mức',
+  );
+  addSummaryRow(
+    'Tổng hợp ngân sách',
+    '',
+    'Còn lại / Vượt hạn mức',
+    String(metrics.isOverTotalBudget ? -metrics.overBudgetAmount : metrics.remainingBudget),
+    metrics.isOverTotalBudget ? 'Số âm thể hiện vượt ngân sách' : '',
+  );
+  addSummaryRow(
+    'Tổng hợp ngân sách',
+    '',
+    'Dự báo tổng hợp cuối chuyến',
+    String(forecast.compositeModel.projectedTotal),
+    `${forecast.compositeModel.projectedPercentUsed}% · Nhịp chi ${forecast.paceMultiplier}x`,
+  );
+  for (const category of metrics.categories) {
+    addSummaryRow('Phân bổ hạng mục', category.name, 'Hạn mức', String(category.allocated), category.status);
+    addSummaryRow('Phân bổ hạng mục', category.name, 'Thực chi + dự kiến', String(category.spent));
+    addSummaryRow(
+      'Phân bổ hạng mục',
+      category.name,
+      'Còn / vượt hạn mức',
+      String(category.overAmount > 0 ? -category.overAmount : category.remaining),
+      category.allocated > 0 ? `${category.rawPercent}% sử dụng` : 'Chưa phân bổ',
+    );
+  }
 
   return '\uFEFF' + rows.map((row) => row.map(escapeCsvCell).join(',')).join('\r\n');
 }

@@ -229,6 +229,9 @@ test('buildExpenseReportCsv outputs UTF-8 BOM CSV with invoice & activity totals
   assert.ok(csv.includes('"Có ảnh đính kèm"'));
   assert.ok(csv.includes('"Check-in Quảng trường"'));
   assert.ok(csv.includes('"1700000"'));
+  assert.ok(csv.includes('"Tổng hợp ngân sách"'));
+  assert.ok(csv.includes('"Phân bổ hạng mục"'));
+  assert.ok(csv.includes('"Dự báo tổng hợp cuối chuyến"'));
 });
 
 test('offlineStorage caches trips per user and tracks pending sync IDs cleanly', () => {

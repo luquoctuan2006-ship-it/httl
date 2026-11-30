@@ -56,20 +56,13 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
   onChangeStopStatus,
   onOpenStopActivity,
 }) => {
-  const { stops, routingSource, unlocatedStopsCount } = progress;
+  const { stops, unlocatedStopsCount } = progress;
 
   if (stops.length === 0) {
     return null;
   }
 
   let seenFirstLocatedStop = false;
-
-  const routingFootnote =
-    routingSource === 'osrm'
-      ? 'Quãng đường & thời gian chặng được tính theo tuyến đường bộ từ OSRM; tiến độ cập nhật theo trạng thái điểm dừng trên lịch trình (không sử dụng GPS theo dõi xe).'
-      : routingSource === 'mixed'
-        ? 'Một số chặng sử dụng tuyến đường bộ OSRM, các chặng còn lại tạm ước tính theo tọa độ; tiến độ cập nhật theo trạng thái điểm dừng (không sử dụng GPS xe).'
-        : 'Hiện chưa kết nối được dữ liệu đường bộ OSRM nên khoảng cách & thời gian chặng đang tạm ước tính theo tọa độ; tiến độ cập nhật theo trạng thái điểm dừng (không sử dụng GPS xe).';
 
   return (
     <div className="border-t border-[#E6E4DF] bg-[#F7F6F3] p-4 sm:px-5 space-y-3">
@@ -220,14 +213,13 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
         })}
       </div>
 
-      <p className="text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
-        <span>{routingFootnote}</span>
-        {unlocatedStopsCount > 0 && (
+      {unlocatedStopsCount > 0 && (
+        <p className="text-[11px] text-zinc-500 flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold text-rose-700">
             {unlocatedStopsCount} địa điểm chưa xác định được tọa độ.
           </span>
-        )}
-      </p>
+        </p>
+      )}
     </div>
   );
 };

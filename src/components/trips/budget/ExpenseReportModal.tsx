@@ -1,5 +1,7 @@
 import { Download, FileText, Printer, X } from 'lucide-react';
 import type { Activity, ExpenseInvoice, TripData } from '../../../types/travel';
+import type { BudgetCategory } from './types';
+import type { TripSpendingForecastResult } from '../../../utils/trip/budgetOptimizer';
 
 interface ExpenseReportModalProps {
   isOpen: boolean;
@@ -8,7 +10,11 @@ interface ExpenseReportModalProps {
   spentBudget: number;
   actualSpentBudget?: number;
   plannedCommittedBudget?: number;
+  pendingApprovalBudget?: number;
+  pendingApprovalCount?: number;
   remainingBudget: number;
+  categories: BudgetCategory[];
+  forecast: TripSpendingForecastResult;
   invoices: ExpenseInvoice[];
   expenseActivities: Activity[];
   linkedActivityIds?: Set<string>;
@@ -25,7 +31,11 @@ export function ExpenseReportModal(props: ExpenseReportModalProps) {
     spentBudget,
     actualSpentBudget = 0,
     plannedCommittedBudget = 0,
+    pendingApprovalBudget = 0,
+    pendingApprovalCount = 0,
     remainingBudget,
+    categories,
+    forecast,
     invoices,
     expenseActivities,
     linkedActivityIds = new Set<string>(),
@@ -84,6 +94,11 @@ export function ExpenseReportModal(props: ExpenseReportModalProps) {
                   <div className="text-[11px] text-zinc-500">
                     (Thực chi: {actualSpentBudget.toLocaleString('vi-VN')} ₫ · Dự kiến: {plannedCommittedBudget.toLocaleString('vi-VN')} ₫)
                   </div>
+                  {pendingApprovalCount > 0 && (
+                    <div className="text-[11px] text-amber-700">
+                      Chờ duyệt: {pendingApprovalCount} khoản · {pendingApprovalBudget.toLocaleString('vi-VN')} ₫ (chưa tính vào tổng chi)
+                    </div>
+                  )}
                   {totalBudget > 0 && spentBudget > totalBudget ? (
                     <div className="text-rose-600">
                       Vượt hạn mức: <strong>+{(spentBudget - totalBudget).toLocaleString('vi-VN')} ₫</strong>
@@ -92,6 +107,56 @@ export function ExpenseReportModal(props: ExpenseReportModalProps) {
                     <div className="text-emerald-700">Còn lại: <strong>{remainingBudget.toLocaleString('vi-VN')} ₫</strong></div>
                   )}
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 print:grid-cols-2">
+                <section className="rounded-lg border border-zinc-200 p-3">
+                  <h5 className="font-bold text-zinc-900 mb-2">Đối chiếu theo hạng mục</h5>
+                  <table className="w-full text-left">
+                    <thead>
+                      <tr className="border-b border-zinc-200 text-[10px] text-zinc-500">
+                        <th className="py-1.5 pr-2">Hạng mục</th>
+                        <th className="py-1.5 px-1 text-right">Hạn mức</th>
+                        <th className="py-1.5 px-1 text-right">Chi phí</th>
+                        <th className="py-1.5 pl-1 text-right">Còn / vượt</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {categories.map((category) => (
+                        <tr key={category.id} className="border-b border-zinc-100 last:border-0">
+                          <td className="py-1.5 pr-2">{category.shortName}</td>
+                          <td className="py-1.5 px-1 text-right font-mono tabular-nums">
+                            {category.allocated.toLocaleString('vi-VN')} ₫
+                          </td>
+                          <td className={`py-1.5 pl-1 text-right font-mono tabular-nums ${category.level === 'over' ? 'text-rose-700 font-bold' : ''}`}>
+                            {category.spent.toLocaleString('vi-VN')} ₫
+                          </td>
+                          <td className={`py-1.5 pl-1 text-right font-mono tabular-nums ${category.overAmount > 0 ? 'text-rose-700 font-bold' : 'text-zinc-600'}`}>
+                            {category.overAmount > 0
+                              ? `-${category.overAmount.toLocaleString('vi-VN')} ₫`
+                              : `${category.remaining.toLocaleString('vi-VN')} ₫`}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </section>
+
+                <section className="rounded-lg border border-zinc-200 p-3">
+                  <h5 className="font-bold text-zinc-900 mb-1">Dự báo cuối chuyến</h5>
+                  <p className="text-zinc-500 leading-relaxed">
+                    Mô hình tổng hợp · Nhịp chi {forecast.paceMultiplier}x
+                  </p>
+                  <p className="mt-2 text-base font-bold font-mono tabular-nums text-zinc-950">
+                    {forecast.compositeModel.projectedTotal.toLocaleString('vi-VN')} ₫
+                  </p>
+                  <p className={`mt-1 font-semibold tabular-nums ${forecast.compositeModel.projectedDelta > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                    {forecast.compositeModel.projectedDelta > 0
+                      ? `Dự kiến vượt +${forecast.compositeModel.projectedDelta.toLocaleString('vi-VN')} ₫`
+                      : `Dự kiến dư ${Math.abs(forecast.compositeModel.projectedDelta).toLocaleString('vi-VN')} ₫`}
+                  </p>
+                  <p className="mt-1 text-[10px] text-zinc-500">{forecast.earlyWarningHeadline}</p>
+                </section>
               </div>
 
               <table className="w-full border-collapse text-left">

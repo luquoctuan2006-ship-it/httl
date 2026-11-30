@@ -892,7 +892,12 @@ export function useTripActions({
   };
 
   const handleUpdateTripBudget = async (updatedTrip: TripData): Promise<boolean> => {
-    if (!ensureTripOwner(updatedTrip)) return false;
+    if (!ensureTripOwner(updatedTrip)) {
+      throw new Error('Bạn không có quyền chỉnh sửa ngân sách của chuyến đi này.');
+    }
+    if (updatedTrip.isSummary) {
+      throw new Error('Cần tải đầy đủ dữ liệu chuyến đi trước khi cập nhật ngân sách.');
+    }
     const normalizedBudgetTrip: TripData = {
       ...updatedTrip,
       ...computeTripBudgetSummaryFields(updatedTrip),
