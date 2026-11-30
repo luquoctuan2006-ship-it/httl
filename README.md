@@ -1,242 +1,240 @@
-# Voyager — Bảng điều phối du lịch thông minh
+# Voyager - Bang dieu phoi du lich thong minh
 
-Voyager là ứng dụng web hỗ trợ lập kế hoạch và điều phối chuyến du lịch. Người dùng có thể tạo chuyến thủ công hoặc bằng Gemini, sắp lịch, tối ưu tuyến đường, theo dõi bản đồ và thời tiết, đồng thời quản lý thành viên, hóa đơn và ngân sách.
+Voyager la ung dung web giup nguoi dung len lich trinh, quan ly thanh vien va ngan sach, theo doi ban do va dieu phoi hoat dong du lich. Ung dung ho tro lap lich thu cong hoac bang Gemini AI, dong bo du lieu theo thoi gian thuc bang Firebase va tiep tuc luu tam khi mat ket noi.
 
-Dữ liệu chính được đồng bộ bằng Firebase Authentication và Cloud Firestore. Ứng dụng lưu tạm dữ liệu để hành khách xem ngoại tuyến và hỗ trợ đồng bộ lại sau khi có kết nối.
+## Nguoi dung va chuc nang
 
-## Chức năng chính
+### Thanh vien chinh
 
-### Người dùng
+- Tao, sao chep, sua, xoa va tham gia chuyen bang ma moi.
+- Quan ly lich tung ngay, them/sua hoat dong va kiem tra xung dot lich.
+- Lap lich bang Gemini hoac lap lich thu cong.
+- Tu sap xep lich, toi uu tuyen duong va ap dung ket qua vao chuyen.
+- Xem ban do truc tiep, tien do tung diem dung, duong di va du bao thoi tiet.
+- Quan ly thanh vien, diem danh, ma tham gia, hanh khach va guest companion.
+- Quan ly ngan sach, thu chi, hoa don, chung tu va bao cao chi phi.
+- Luu du lieu tam ngoai tuyen va dong bo lai sau khi co mang.
 
-- Tạo, sao chép, sửa, xóa và tham gia chuyến bằng mã mời.
-- Lập lịch theo từng ngày, thêm hoặc sửa hoạt động và kiểm tra xung đột.
-- Tạo lịch bằng Gemini hoặc nhập thủ công.
-- Tự sắp xếp lịch, tối ưu đường đi và áp dụng kết quả vào chuyến.
-- Xem bản đồ trực tiếp, trạng thái từng điểm dừng, tiến độ và dự báo thời tiết.
-- Quản lý thành viên, điểm danh, mã mời, hành khách và quyền tham gia.
-- Quản lý ngân sách, thu chi, hóa đơn, chứng từ và báo cáo chi phí.
-- Lưu dữ liệu tạm khi ngoại tuyến và đồng bộ lại khi có mạng.
+### Hanh khach/Guest
 
-### Hành khách
+- Mo lich trinh bang ma chuyen ma khong can tai khoan.
+- Xem lich, ban do va thong tin chuyen trong che do chi xem.
+- Tiep tuc xem du lieu da luu neu phien ngoai tuyen con hop le.
 
-- Mở lịch trình bằng mã chuyến khi không cần tài khoản.
-- Xem lịch, bản đồ và thông tin chuyến trong giao diện chỉ xem.
-- Tiếp tục xem dữ liệu đã lưu nếu phiên ngoại tuyến còn hợp lệ.
+### Quan tri vien
 
-### Quản trị viên
+- Quan ly nguoi dung va cap hoac thu hoi role admin.
+- Xem va quan ly toan bo chuyen trong he thong.
+- Quan ly du lieu tham chieu ve dia diem, gia ca va duong di.
+- Cau hinh mo hinh AI, prompt, gioi han token va quy tac dieu phoi.
+- Giam sat log, cong viec Gemini, hang doi va hoat dong he thong.
 
-- Quản lý tài khoản người dùng và cấp hoặc thu hồi quyền quản trị.
-- Xem và quản lý toàn bộ chuyến đi trong hệ thống.
-- Quản lý địa điểm, giờ mở cửa, chi phí tham khảo và đường đi tham khảo.
-- Cấu hình mô hình AI, prompt, giới hạn token và quy tắc điều phối.
-- Giám sát log, công việc Gemini, hàng đợi và hoạt động hệ thống.
+## Cong nghe
 
-## Công nghệ
-
-- React 19, TypeScript, Vite 8 và Tailwind CSS 4.
-- Express 4, tsx và Helmet.
-- Firebase Authentication, Firebase Admin và Cloud Firestore.
-- Leaflet, OpenStreetMap/CARTO và OSRM.
+- React 19, TypeScript 7, Vite 8 va Tailwind CSS 4.
+- Express 4, Helmet va express-rate-limit.
+- Firebase Authentication, Firebase Admin va Cloud Firestore.
+- Leaflet, OpenStreetMap/CARTO, Nominatim va OSRM.
 - Google Gen AI SDK cho Gemini.
-- Open-Meteo cho dự báo thời tiết.
-- Pixabay cho ảnh bìa nơi đến.
-- Node.js test runner thông qua `tsx --test`.
+- Open-Meteo cho du bao thoi tiet.
+- Pixabay cho anh bia diem den.
+- Node.js test runner thong qua `tsx --test`.
 
-## Yêu cầu
+## Yeu cau
 
-- Node.js 20 trở lên.
-- npm.
-- Firebase project đã bật Email/Password và tạo Cloud Firestore.
-- Firebase service account nếu server cần truy cập dữ liệu bằng Firebase Admin.
-- Gemini API key nếu sử dụng tính năng AI.
-- Pixabay API key nếu muốn tìm ảnh bìa tự động.
+- Node.js 20 tro len.
+- npm hoac Bun.
+- Firebase project da bat Email/Password va tao Cloud Firestore.
+- Firebase service account neu server can truy cap du lieu qua Firebase Admin.
+- Gemini API key de su dung tinh nang AI.
+- Pixabay API key de tim anh bia tu dong.
 
-## Cài đặt và chạy
+## Cai dat va chay
 
-1. Cài dependencies:
+1. Cai dependencies:
 
    ```sh
    npm install
    ```
 
-2. Tạo file môi trường:
+2. Tao file moi truong tu file mau:
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-   Trên macOS/Linux:
+   macOS/Linux:
 
    ```sh
    cp .env.example .env
    ```
 
-3. Cấu hình các biến trong `.env`:
+3. Cau hinh cac bien moi truong:
 
-   | Biến | Phạm vi | Mô tả |
+   | Bien | Pham vi | Mo ta |
    | --- | --- | --- |
-   | `VITE_FIREBASE_API_KEY` | Trình duyệt | Firebase API key |
-   | `VITE_FIREBASE_AUTH_DOMAIN` | Trình duyệt | Firebase Auth domain |
-   | `VITE_FIREBASE_PROJECT_ID` | Trình duyệt | Firebase project ID |
-   | `VITE_FIREBASE_APP_ID` | Trình duyệt | Firebase app ID |
-   | `VITE_FIREBASE_DATABASE_ID` | Trình duyệt | Firestore database ID |
-   | `VITE_CARTO_API_KEY` | Trình duyệt | API key tùy chọn cho tile CARTO |
+   | `VITE_FIREBASE_API_KEY` | Client | Firebase API key |
+   | `VITE_FIREBASE_AUTH_DOMAIN` | Client | Firebase Auth domain |
+   | `VITE_FIREBASE_PROJECT_ID` | Client | Firebase project ID |
+   | `VITE_FIREBASE_APP_ID` | Client | Firebase application ID |
+   | `VITE_FIREBASE_DATABASE_ID` | Client | Firestore database ID |
+   | `VITE_CARTO_API_KEY` | Client | API key tuy chon cho tile CARTO |
    | `GEMINI_API_KEY` | Server | API key cho Gemini |
-   | `GEMINI_MODEL` | Server | Mô hình AI mặc định trong danh sách cho phép |
-   | `GEMINI_FALLBACK_MODEL` | Server | Mô hình dự phòng |
-   | `GEMINI_CACHE_TTL_MS` | Server | Thời gian lưu cache Gemini, mặc định `300000` ms |
-   | `GEMINI_TIMEOUT_MS` | Server | Timeout Gemini, tối thiểu `30000` ms |
-   | `PIXABAY_API_KEY` | Server | API key tìm ảnh bìa |
-   | `FIREBASE_SERVICE_ACCOUNT_PATH` | Server | Đường dẫn service account nếu không dùng vị trí mặc định |
+   | `GEMINI_MODEL` | Server | Mo hinh AI mac dinh |
+   | `GEMINI_FALLBACK_MODEL` | Server | Mo hinh du phong |
+   | `GEMINI_CACHE_TTL_MS` | Server | Thoi gian cache Gemini |
+   | `GEMINI_TIMEOUT_MS` | Server | Timeout cho yeu cau Gemini |
+   | `PIXABAY_API_KEY` | Server | API key tim anh bia |
+   | `FIREBASE_SERVICE_ACCOUNT_PATH` | Server | Duong dan service account Firebase Admin |
 
-   Nếu các biến Firebase phía client chưa được đặt, code đọc cấu hình trong `firebase-applet-config.json`. Không đặt Gemini, Firebase Admin hoặc Pixabay key vào biến bắt đầu bằng `VITE_*`. Không commit `.env`, service account và dữ liệu runtime trong `data/`.
+   Neu cac bien Firebase client chua duoc dat, ung dung doc cau hinh mac dinh trong `firebase-applet-config.json`. Khong dat Gemini, Firebase Admin hoac Pixabay key trong bien bat dau bang `VITE_*`.
 
-4. Bật Email/Password trong Firebase Authentication và tạo Cloud Firestore.
+4. Bat Email/Password trong Firebase Authentication va tao Cloud Firestore.
 
-5. Chạy môi trường phát triển:
+5. Chay moi truong phat trien:
 
    ```sh
    npm run dev
    ```
 
-   Express và Vite middleware chạy cùng một server. Mặc định truy cập `http://localhost:3000`; có thể đổi bằng biến `PORT` hoặc tham số `--port`.
+   Ung dung mac dinh truy cap tai `http://localhost:3000`. Co the doi bang bien `PORT` hoac tham so `--port`, vi du `npm run dev -- --port 3001`.
 
-6. Build và chạy production:
+6. Build va chay production:
 
    ```sh
    npm run build
    npm start
    ```
 
-   `dist/` là đầu ra client và server phục vụ các file trong thư mục này.
+   Thu muc `dist/` la dau ra client; Express phuc vu cac file nay trong che do production.
 
-## Cấp quyền và migration
-
-Cấp quyền quản trị cho một Firebase UID:
-
-```sh
-npm run set:role -- <firebase-user-uid> admin
-```
-
-Thu hồi quyền quản trị:
-
-```sh
-npm run set:role -- <firebase-user-uid> user
-```
-
-Người dùng cần đăng nhập lại sau khi thay đổi role.
-
-Xem trước migration chủ sở hữu của các chuyến cũ:
-
-```sh
-npm run migrate:owner -- <owner-uid> --dry-run
-```
-
-Chỉ bỏ `--dry-run` sau khi đã xác minh UID và sao lưu dữ liệu. Lệnh migration sẽ thay đổi Firestore.
-
-## Cấu trúc dự án
+## Cau truc du an
 
 ```text
 .
-├── public/                         # Tài nguyên tĩnh
-├── scripts/                        # Cấp role và migration chủ sở hữu
+├── public/                         # Tai nguyen tinh va PWA
+├── scripts/                        # Cap role va migration chu so huu chuyen
 ├── src/
+│   ├── assets/images/              # Hinh anh tinh cua ung dung
 │   ├── components/
-│   │   ├── admin/                  # Quản trị người dùng, chuyến, AI và dữ liệu tham khảo
-│   │   ├── auth/                   # Đăng nhập và đăng ký
-│   │   ├── common/                 # Modal, field và autocomplete dùng chung
-│   │   ├── dashboard/              # Dashboard, shell, lịch và bản đồ trực tiếp
-│   │   ├── guest/                  # Giao diện hành khách
-│   │   ├── modals/                 # Lịch trình, lập lịch AI và popup thao tác
-│   │   └── trips/                  # Danh sách, thành viên và ngân sách
-│   ├── hooks/                      # Auth, offline, realtime sync và cảnh báo
+│   │   ├── admin/                  # Dashboard, nguoi dung, chuyen, AI va du lieu tham chieu
+│   │   ├── auth/                   # Dang nhap va dang ky
+│   │   ├── common/                 # Thanh phan dung chung
+│   │   ├── dashboard/              # Dashboard, lich, workspace va ban do truc tiep
+│   │   ├── guest/                  # Giao dien xem lich cho hanh khach
+│   │   ├── modals/                 # Lap lich, toi uu lich, edit va dong bo
+│   │   └── trips/                  # Danh sach chuyen, thanh vien va ngan sach
+│   ├── hooks/                      # Auth, offline, realtime sync, persistence va canh bao
 │   ├── server/
-│   │   ├── errors/                 # Lỗi nghiệp vụ server
-│   │   ├── middleware/             # Auth và rate limit
-│   │   ├── routes/                 # API chuyến, guest, Gemini và quản trị
-│   │   ├── services/               # Firebase, Gemini, trip store, log và config
-│   │   └── types/                  # Kiểu dữ liệu server
-│   ├── services/                   # Client service cho ảnh bìa và đồng bộ thành viên
-│   ├── types/                      # Kiểu dữ liệu auth và chuyến đi
+│   │   ├── errors/                 # Loi nghiep vu cua server
+│   │   ├── middleware/             # Xac thuc va luu gioi han Firestore
+│   │   ├── routes/                 # API trip, guest, Gemini, routing va admin
+│   │   ├── services/               # Firebase, trip store, Gemini, log va system config
+│   │   └── types/                  # Kieu du lieu server
+│   ├── services/                   # Service client cho anh bia va realtime member
+│   ├── types/                      # Kieu du lieu auth va travel
 │   ├── utils/
-│   │   ├── client/                 # Guest session, offline và parser Gemini
-│   │   ├── route/                  # Tuyến, OSRM, tiến độ và thời tiết
-│   │   ├── schedule/               # Sắp lịch, tối ưu, cảnh báo và validator
-│   │   └── trip/                   # Chuẩn hóa, repository, thành viên và ngân sách
-│   ├── App.tsx                     # Điều phối ứng dụng và các phiên
-│   ├── api.ts                      # Wrapper gọi API
-│   ├── firebase.ts                 # Khởi tạo Firebase client
-│   └── main.tsx                    # Entry point React
-├── tests/                          # Unit test và Firestore Emulator test
-├── data/                           # Dữ liệu runtime cục bộ, không commit
-├── secrets/                        # Service account cục bộ, không commit
-├── server.ts                       # Express server, middleware và routes
-├── firebase.json                   # Cấu hình Firebase Emulator
-├── firestore.rules                 # Quy tắc truy cập Firestore
-├── firebase-applet-config.json     # Cấu hình Firebase client mặc định
-├── .env.example                    # Mẫu biến môi trường
-├── package.json                    # Dependencies và scripts
-├── vite.config.ts                  # Cấu hình Vite
+│   │   ├── client/                 # Guest session, offline va parser Gemini
+│   │   ├── route/                  # OSRM, tuyen, tien do, dia ly va thoi tiet
+│   │   ├── schedule/               # Sap lich, toi uu, validator va canh bao
+│   │   └── trip/                   # Chuan hoa, repository, thanh vien va ngan sach
+│   ├── App.tsx                     # Dieu phoi phien va cac dashboard
+│   ├── api.ts                      # Wrapper goi API
+│   ├── firebase.ts                 # Khoi tao Firebase client
+│   └── main.tsx                    # React entry point
+├── tests/                          # Unit test va Firestore Emulator test
+├── data/                           # Du lieu runtime cục bo, khong commit
+├── secrets/                        # Service account cục bo, khong commit
+├── dev-dist/                       # Dau ra PWA phat trien
+├── server.ts                       # Express server va dang ky routes
+├── firebase.json                   # Cau hinh Firebase Emulator
+├── firestore.rules                 # Quy tac truy cap Firestore
+├── firebase-applet-config.json     # Cau hinh Firebase client mac dinh
+├── .env.example                    # Mau bien moi truong
+├── package.json                    # Dependencies va scripts
+├── vite.config.ts                  # Cau hinh Vite
 └── README.md
 ```
 
-## Các module quan trọng
+## Kien truc luong hoat dong
 
-- `src/components/dashboard/`: shell, lịch, danh sách chuyến và `LiveRouteMap`.
-- `src/components/dashboard/live-route-map/`: canvas Leaflet, header, panel điểm dừng, routing và thời tiết.
-- `src/components/modals/trip-planner/`: lập lịch thủ công, bản đồ tuyến ứng viên và luồng Gemini.
-- `src/components/modals/schedule-optimize/`: tự sắp lịch và tối ưu bằng AI.
-- `src/components/trips/budget/`: ngân sách, giao dịch, hóa đơn, chứng từ và báo cáo.
-- `src/components/admin/`: dashboard quản trị, người dùng, chuyến, dữ liệu tham khảo và giám sát AI.
-- `src/hooks/`: xác thực, offline, realtime member sync, trip persistence và cảnh báo.
-- `src/server/routes/`: API theo miền chuyến, guest, Gemini, routing và quản trị.
-- `src/utils/schedule/` và `src/utils/route/`: logic lịch trình, cảnh báo, OSRM và thời tiết.
-- `src/utils/trip/`: chuẩn hóa, repository, đồng bộ, thành viên, mã tham gia và ngân sách.
+1. `main.tsx` khoi tao React va Firebase client.
+2. `App.tsx` dieu phoi auth session, guest session, trip persistence va dong bo thanh vien.
+3. Giao dien trong `src/components/` goi API qua `src/api.ts`.
+4. `server.ts` dang ky middleware va cac route trong `src/server/routes/`.
+5. Firebase Admin va Firestore xu ly du lieu server; du lieu runtime client co the duoc luu ngoai tuyen.
+6. Gemini, OSRM, Nominatim, Open-Meteo va Pixabay duoc goi qua cac service/tich hop phu hop.
 
 ## Scripts
 
-| Lệnh | Mục đích |
+| Lenh | Muc dich |
 | --- | --- |
-| `npm run dev` | Chạy Express + Vite development |
+| `npm run dev` | Chay Express + Vite development |
 | `npm run build` | Build client production |
-| `npm start` | Chạy server production, phục vụ `dist/` |
-| `npm run preview` | Xem trước build bằng Vite |
-| `npm run lint` | Kiểm tra TypeScript bằng `tsc --noEmit` |
-| `npm test` | Chạy unit test |
-| `npm run test:emulator` | Chạy test Firestore Emulator |
-| `npm run set:role -- <uid> <admin\|user>` | Cấp hoặc thu hồi role admin |
-| `npm run migrate:owner -- <uid> --dry-run` | Kiểm tra migration chủ sở hữu |
+| `npm start` | Chay server production va phuc vu `dist/` |
+| `npm run preview` | Xem truoc build bang Vite |
+| `npm run lint` | Kiem tra TypeScript bang `tsc --noEmit` |
+| `npm test` | Chay toan bo unit test |
+| `npm run test:emulator` | Chay test Firestore Emulator |
+| `npm run set:role -- <uid> <admin\|user>` | Cap hoac thu hoi role admin |
+| `npm run migrate:owner -- <uid> --dry-run` | Kiem tra migration chu so huu |
 
-Chạy test với Firestore Emulator:
+Chay unit test bang:
+
+```sh
+npm test
+```
+
+Chay test voi Firestore Emulator:
 
 ```sh
 firebase emulators:exec --project demo-httl-server-tests --only firestore "npm run test:emulator"
 ```
 
-## Phân công nhiệm vụ
+## Cap quyen va migration
 
-Bảng dưới là phân công theo module và test hiện có trong project. Tất cả đường dẫn bắt đầu từ thư mục gốc; thành viên phụ trách module chung cần phối hợp khi thay đổi.
+Cap quyen quan tri cho mot Firebase UID:
 
-| Thành viên | Phạm vi phụ trách | Mã nguồn chính | Test liên quan |
+```sh
+npm run set:role -- <firebase-user-uid> admin
+```
+
+Thu hoi quyen quan tri:
+
+```sh
+npm run set:role -- <firebase-user-uid> user
+```
+
+Nguoi dung can dang nhap lai sau khi thay doi role.
+
+Xem truoc migration chu so huu cua cac chuyen cu:
+
+```sh
+npm run migrate:owner -- <owner-uid> --dry-run
+```
+
+Chi bo `--dry-run` sau khi da xac minh UID va sao luu du lieu.
+
+## Phan cong thanh vien
+
+| Thanh vien | Pham vi phu trach | Ma nguon chinh | Test lien quan |
 | --- | --- | --- | --- |
-| **TV1 — Tín Phát** | Lập lịch thủ công hoặc bằng AI, chuyển đầu ra Gemini thành dữ liệu chuyến | `src/components/modals/TripPlannerModal.tsx`, `src/components/modals/trip-planner/`, `src/server/routes/gemini.ts`, `src/server/routes/geminiJobs.ts`, `src/utils/client/geminiJson.ts`, `src/utils/route/vietnamGeo.ts` | `tests/aiGeneratedTrip.test.ts`, `tests/tripCreationConnections.test.ts`, `tests/geminiJson.test.ts`, `tests/destinationPhoto.test.ts` |
-| **TV2 — Phạm Huy** | Tự sắp lịch, tối ưu lịch trình, kiểm tra hợp lệ và áp dụng kết quả tối ưu | `src/components/modals/ScheduleOptimizeModal.tsx`, `src/components/modals/schedule-optimize/`, `src/utils/schedule/` | `tests/applyOptimizationAndDiff.test.ts`, `tests/scheduleAutoArranger.test.ts`, `tests/scheduleOptimizer.test.ts`, `tests/scheduleValidator.test.ts`, `tests/alertDetector.test.ts` |
-| **TV3 — Gia Khánh** | Bản đồ trực tiếp, OSRM, tiến độ tuyến, thời tiết và cụm điểm không gian | `src/components/dashboard/LiveRouteMap.tsx`, `src/components/dashboard/live-route-map/`, `src/utils/route/` | `tests/routeProgress.test.ts`, `tests/routeTspOptimizer.test.ts`, `tests/weatherParser.test.ts`, `tests/mapClusterSummary.test.ts`, `tests/geocodingAndManualCoords.test.ts` |
-| **TV4 — Quốc Tuấn** | Thành viên, mã tham gia, guest, realtime sync và xử lý đồng bộ xung đột | `src/components/trips/MembersView.tsx`, `src/components/guest/GuestTripView.tsx`, `src/hooks/useMemberRealtimeSync.ts`, `src/hooks/useTripActions.ts`, `src/services/memberRealtimeSync.ts`, `src/utils/trip/tripJoinHelpers.ts`, `src/utils/trip/tripSyncHelpers.ts`, `src/server/routes/tripManagement.ts`, `src/server/routes/guest.ts` | `tests/tripJoinAndGuest.test.ts`, `tests/tripConcurrencyAndValidation.test.ts`, `tests/tripSyncHelpers.test.ts`, `tests/criticalAuditFixes.test.ts` |
-| **TV5 — Minh Tuấn** | Ngân sách, hóa đơn, chứng từ, giao dịch, tối ưu chi phí và báo cáo | `src/components/trips/BudgetView.tsx`, `src/components/trips/budget/`, `src/utils/trip/budgetAlerts.ts`, `src/utils/trip/budgetOptimizer.ts`, `src/server/routes/trips.ts` | `tests/budgetAndMembersIntegrity.test.ts`, `tests/budgetOptimizer.test.ts`, `tests/newFeatures.test.ts`, `tests/tripData.test.ts` |
+| **TV1 - Tin Phat** | Lap lich thu cong hoac bang AI, chuyen dau ra Gemini thanh du lieu chuyen | `src/components/modals/TripPlannerModal.tsx`, `src/components/modals/trip-planner/`, `src/server/routes/gemini.ts`, `src/server/routes/geminiJobs.ts`, `src/utils/client/geminiJson.ts`, `src/utils/route/vietnamGeo.ts` | `aiGeneratedTrip.test.ts`, `tripCreationConnections.test.ts`, `geminiJson.test.ts`, `destinationPhoto.test.ts` |
+| **TV2 - Pham Huy** | Tu sap lich, toi uu lich trinh, kiem tra hop le va ap dung ket qua toi uu | `src/components/modals/ScheduleOptimizeModal.tsx`, `src/components/modals/schedule-optimize/`, `src/utils/schedule/` | `applyOptimizationAndDiff.test.ts`, `scheduleAutoArranger.test.ts`, `scheduleOptimizer.test.ts`, `scheduleValidator.test.ts`, `alertDetector.test.ts` |
+| **TV3 - Gia Khanh** | Ban do truc tiep, OSRM, tien do tuyen, thoi tiet va cum diem khong gian | `src/components/dashboard/LiveRouteMap.tsx`, `src/components/dashboard/live-route-map/`, `src/utils/route/`, `src/server/routes/routing.ts` | `routeProgress.test.ts`, `routeTspOptimizer.test.ts`, `weatherParser.test.ts`, `mapClusterSummary.test.ts`, `geocodingAndManualCoords.test.ts` |
+| **TV4 - Quoc Tuan** | Thanh vien, ma tham gia, guest, realtime sync va xu ly xung dot dong bo | `src/components/trips/MembersView.tsx`, `src/components/guest/GuestTripView.tsx`, `src/hooks/useMemberRealtimeSync.ts`, `src/hooks/useTripActions.ts`, `src/services/memberRealtimeSync.ts`, `src/utils/trip/tripJoinHelpers.ts`, `src/utils/trip/tripSyncHelpers.ts`, `src/server/routes/tripManagement.ts`, `src/server/routes/guest.ts` | `tripJoinAndGuest.test.ts`, `tripConcurrencyAndValidation.test.ts`, `tripSyncHelpers.test.ts`, `criticalAuditFixes.test.ts` |
+| **TV5 - Minh Tuan** | Ngan sach, hoa don, chung tu, giao dich, toi uu chi phi va bao cao | `src/components/trips/BudgetView.tsx`, `src/components/trips/budget/`, `src/utils/trip/budgetAlerts.ts`, `src/utils/trip/budgetOptimizer.ts`, `src/server/routes/trips.ts` | `budgetAndMembersIntegrity.test.ts`, `budgetOptimizer.test.ts`, `newFeatures.test.ts`, `tripData.test.ts` |
 
-### Phần nguồn dùng chung
+## Phan duoc dung chung
 
-- `src/App.tsx`, `src/hooks/useTripPersistence.ts`, `src/hooks/useRealtimeAlertScanner.ts`: khởi tạo phiên, lưu chuyến và theo dõi ngoại tuyến.
-- `src/types/travel.ts`, `src/utils/trip/normalizeTripData.ts`, `src/utils/trip/tripRepository.ts`: kiểu dữ liệu và quy tắc chuẩn hóa dùng chung.
-- `src/components/admin/`: quản trị viên và các route trong `src/server/routes/adminUsers.ts`, `adminMonitoring.ts`, `adminConfig.ts`, `fleet.ts`.
-- `src/server.ts`, `src/api.ts` và `firestore.rules`: thay đổi cùng route hoặc luồng liên quan và kiểm thử lại.
+- `src/App.tsx`, `src/hooks/useTripPersistence.ts`, `src/hooks/useRealtimeAlertScanner.ts`: khoi tao phien, luu chuyen va theo doi ngoai tuyen.
+- `src/types/travel.ts`, `src/utils/trip/normalizeTripData.ts`, `src/utils/trip/tripRepository.ts`: kieu du lieu va quy tac chuan hoa chung.
+- `src/components/admin/` va cac route `adminUsers.ts`, `adminMonitoring.ts`, `adminConfig.ts`, `fleet.ts`: quan tri vien.
+- `server.ts`, `src/api.ts` va `firestore.rules`: thay doi cung route hoac luong lien quan va can kiem thu lai.
 
-## Hướng phát triển tiếp
+## Bao mat va du lieu
 
-1. Bổ sung test end-to-end cho đăng nhập, tạo chuyến, tham gia bằng mã, thay đổi thành viên và cập nhật ngân sách.
-2. Thêm CI chạy `npm run lint`, `npm test` và emulator test trên mỗi pull request.
-3. Hoàn thiện loading, error và empty state cho các màn hình dữ liệu thực và trang quản trị.
-4. Chuẩn hóa timeout, retry và fallback cho Gemini, OSRM, Open-Meteo, CARTO và Pixabay.
-5. Hoàn thiện cơ chế backup và restore dữ liệu để tránh mất phiên đồng bộ.
-6. Rà soát Firestore rules, role admin, rate limit, audit log và dữ liệu nhạy cảm trước khi triển khai.
+- Khong commit `.env`, Firebase service account, thu muc `secrets/` va du lieu runtime trong `data/`.
+- Cac API AI va admin can xac thuc va duoc gioi han request.
+- Firestore rules va cac middleware server la hai lop kiem soat quyen truy cap.
+- Truoc khi deploy can sao luu du lieu, kiem tra role admin, audit log va cac bien moi truong production.
