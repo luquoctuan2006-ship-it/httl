@@ -59,7 +59,7 @@ export const ScheduleOptimizeModal: React.FC<ScheduleOptimizeModalProps> = ({
                 Tối ưu Lịch trình Chuyến đi
               </h3>
               <p className="text-xs text-zinc-500 font-medium">
-                Gộp sắp xếp giờ/lộ trình TSPTW và đề xuất điều chỉnh theo cảnh báo AI tại một nơi
+                Sắp xếp giờ và điểm đến hợp lý hơn, tránh trùng lịch và giảm thời gian di chuyển
               </p>
             </div>
           </div>
@@ -86,7 +86,7 @@ export const ScheduleOptimizeModal: React.FC<ScheduleOptimizeModalProps> = ({
               }`}
             >
               <Route className={`w-3.5 h-3.5 ${activeTab === 'arrange' ? 'text-teal-300' : 'text-teal-700'}`} />
-              <span>Sắp xếp giờ &amp; Lộ trình (Thuật toán)</span>
+              <span>Sắp xếp lịch trình</span>
             </button>
 
             <button
@@ -99,7 +99,7 @@ export const ScheduleOptimizeModal: React.FC<ScheduleOptimizeModalProps> = ({
               }`}
             >
               <ShieldAlert className={`w-3.5 h-3.5 ${activeTab === 'ai' ? 'text-white' : 'text-amber-600'}`} />
-              <span>Đề xuất theo Cảnh báo (AI)</span>
+              <span>Gợi ý từ cảnh báo</span>
               {alertsCount > 0 && (
                 <span
                   className={`px-1.5 py-0.2 rounded text-[10px] font-bold tabular-nums ${
@@ -114,8 +114,8 @@ export const ScheduleOptimizeModal: React.FC<ScheduleOptimizeModalProps> = ({
 
           <span className="text-[11px] text-zinc-500 font-medium hidden sm:inline">
             {activeTab === 'arrange'
-              ? 'Chạy tức thì trên máy · Hết trùng giờ & rút ngắn km'
-              : 'Phân tích thời tiết, rủi ro & chi phí phát sinh'}
+              ? 'Sắp xếp giờ và điểm đến để lịch trình thuận tiện hơn'
+              : 'Xem các vấn đề cần lưu ý và gợi ý xử lý'}
           </span>
         </div>
 

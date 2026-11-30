@@ -268,8 +268,6 @@ export function UserDashboard({
         onSelectLocation={() => setCurrentTab("map")}
         onSelectMember={() => setCurrentTab("members")}
         onToggleAttendance={handleToggleMemberAttendance}
-        onOpenEditTripModal={trip && isTripOwner ? () => onOpenEditTripModal?.(trip) : undefined}
-        onDeleteCurrentTrip={trip && isTripOwner ? () => onDeleteTrip?.(trip.id) : undefined}
         onRefreshCoverPhoto={trip && isTripOwner ? onRefreshCoverPhoto : undefined}
         onOpenCreateTrip={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
         onOpenJoinTrip={onOpenJoinModal}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type { Waypoint, TripData } from '../../types/travel';
 import {
@@ -40,6 +40,7 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
   const [dayFilter, setDayFilter] = useState<number | 'all'>('all');
   const [colorMode, setColorMode] = useState<MapColorMode>('status');
   const [selectedStopKey, setSelectedStopKey] = useState<string | null>(null);
+  const autoSyncedRouteRef = useRef<string | null>(null);
 
   useEffect(() => {
     setDayFilter('all');
@@ -65,7 +66,7 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
     [trip, effectiveDayFilter],
   );
 
-  const { roadLegsMap, isRoutingLoading } = useRoadRouting(baseProgress.stops, guestJoinCode);
+  const { roadLegsMap } = useRoadRouting(baseProgress.stops, guestJoinCode);
 
   const progress = useMemo(
     () => buildRouteProgress(trip, effectiveDayFilter, roadLegsMap),
@@ -81,22 +82,32 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
     !readOnly &&
       onUpdateTrip &&
       effectiveDayFilter === 'all' &&
+    progress.unlocatedStopsCount === 0 &&
       progress.routingSource === 'osrm' &&
       progress.totalRouteKm > 0 &&
       Math.abs(Math.round(progress.totalRouteKm) - Math.round(trip.totalKm || 0)) >= 2,
   );
 
-  const handleSyncOsrmKm = useCallback(() => {
-    if (!onUpdateTrip || !canSyncOsrmKm) return;
+  useEffect(() => {
+    if (!canSyncOsrmKm || !onUpdateTrip) {
+      autoSyncedRouteRef.current = null;
+      return;
+    }
+
     const roundedOsrmKm = Math.round(progress.totalRouteKm);
+    const currentTripKm = Math.round(trip.totalKm || 0);
+    const syncSignature = `${trip.id}:${roundedOsrmKm}:${currentTripKm}`;
+    if (autoSyncedRouteRef.current === syncSignature) return;
+    autoSyncedRouteRef.current = syncSignature;
+
     onUpdateTrip(
       {
         ...trip,
         totalKm: roundedOsrmKm,
       },
-      `Đã đồng bộ tổng quãng đường thực tế theo OSRM: ${roundedOsrmKm} km!`,
+      `Đã tự động cập nhật quãng đường đường bộ theo OSRM: ${roundedOsrmKm} km!`,
     );
-  }, [onUpdateTrip, canSyncOsrmKm, progress.totalRouteKm, trip]);
+  }, [canSyncOsrmKm, onUpdateTrip, progress.totalRouteKm, trip]);
 
   const handleSelectStopOnMap = useCallback((stop: RouteStopItem) => {
     setSelectedStopKey(getStopKey(stop));
@@ -104,7 +115,6 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
 
   const controls = useLiveRouteControls({
     trip,
-    onUpdateTrip: readOnly ? undefined : onUpdateTrip,
     stops: progress.stops,
     currentStop: progress.currentStop,
   });
@@ -168,28 +178,21 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
             2. Bản đồ tuyến &amp; Điểm dừng
           </h2>
           <p className="text-xs text-[#9C6653] mt-0.5">
-            ↓ Theo dõi điểm dừng dọc tuyến, khoảng cách đường bộ và cập nhật thời tiết từng chặng
+            ↓ Nhấn biểu tượng thời tiết hoặc tiến độ trên bản đồ để xem chi tiết
           </p>
         </div>
         <span className="text-xs text-zinc-500 tabular-nums shrink-0 truncate">
-          {trip.originFull} → {trip.destinationFull} · {progress.totalStops} điểm dừng
+          {trip.originFull} → {trip.destinationFull}
         </span>
       </div>
 
       <div className="bg-white text-[#2F3437] rounded-xl border border-[#E6E4DF] overflow-hidden flex flex-col relative">
         <LiveMapHeader
           trip={trip}
-          stopCount={progress.totalStops}
-          totalRouteKm={progress.totalRouteKm}
-          totalTravelMinutes={progress.totalTravelMinutes}
-          routingSource={progress.routingSource}
-          isRoutingLoading={isRoutingLoading}
           dayFilter={effectiveDayFilter}
           setDayFilter={setDayFilter}
           colorMode={colorMode}
           setColorMode={setColorMode}
-          isRefreshingWeather={controls.isRefreshingWeather}
-          handleFetchLiveWeather={controls.handleFetchLiveWeather}
         />
         <LiveMapCanvas
           weather={controls.weather}
@@ -212,15 +215,6 @@ export const LiveRouteMap: React.FC<LiveRouteMapProps> = ({
           onFocusStop={handleFocusStop}
           onChangeStopStatus={!readOnly && onUpdateTrip ? handleChangeStopStatus : undefined}
           onOpenStopActivity={!readOnly && onSelectWaypoint ? handleOpenStopActivity : undefined}
-          osrmSyncAction={
-            canSyncOsrmKm
-              ? {
-                  osrmKm: Math.round(progress.totalRouteKm),
-                  currentTripKm: Math.round(trip.totalKm || 0),
-                  onSync: handleSyncOsrmKm,
-                }
-              : undefined
-          }
         />
       </div>
     </section>

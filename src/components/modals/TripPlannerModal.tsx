@@ -63,7 +63,7 @@ export const TripPlannerModal: React.FC<TripPlannerModalProps> = ({
         <div className="px-5 py-3.5 bg-white text-zinc-950 border-b border-zinc-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-[#142423] border border-[#26403E] flex items-center justify-center text-white shrink-0">
-              <Compass className="w-4 h-4 text-teal-300" />
+              <Compass className="w-4 h-4 text-teal-300" strokeWidth={1.5} />
             </div>
             <div>
               <h3 className="text-base font-bold tracking-tight text-zinc-950">Hoạch định Lịch trình Chuyến đi</h3>

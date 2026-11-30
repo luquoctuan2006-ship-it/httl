@@ -27,11 +27,6 @@ interface RouteStopsPanelProps {
   onFocusStop: (stop: RouteStopItem) => void;
   onChangeStopStatus?: (stop: RouteStopItem, nextStatus: RouteStopStatus) => void;
   onOpenStopActivity?: (stop: RouteStopItem) => void;
-  osrmSyncAction?: {
-    osrmKm: number;
-    currentTripKm: number;
-    onSync: () => void;
-  };
 }
 
 const STATUS_BADGE: Record<RouteStopStatus, { label: string; badgeClass: string; dotClass: string }> = {
@@ -60,18 +55,8 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
   onFocusStop,
   onChangeStopStatus,
   onOpenStopActivity,
-  osrmSyncAction,
 }) => {
-  const {
-    stops,
-    totalStops,
-    completedStops,
-    totalRouteKm,
-    totalTravelMinutes,
-    stopProgressPercent,
-    routingSource,
-    unlocatedStopsCount,
-  } = progress;
+  const { stops, routingSource, unlocatedStopsCount } = progress;
 
   if (stops.length === 0) {
     return null;
@@ -88,7 +73,7 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
 
   return (
     <div className="border-t border-[#E6E4DF] bg-[#F7F6F3] p-4 sm:px-5 space-y-3">
-      {/* Section Header & Progress Summary Strip */}
+      {/* Ordered Stops Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-[#1F6E58]" />
@@ -96,39 +81,7 @@ export const RouteStopsPanel: React.FC<RouteStopsPanelProps> = ({
             Thứ tự địa điểm & Chặng di chuyển
           </h3>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600 font-semibold tabular-nums">
-          <span>
-            Hoàn tất: <strong className="text-[#2F3437]">{completedStops}/{totalStops}</strong> ({stopProgressPercent}%)
-          </span>
-          <span className="text-zinc-300">·</span>
-          <span>
-            Tổng quãng đường {routingSource === 'osrm' ? 'đường bộ' : 'ước tính'}:{' '}
-            <strong className="text-[#2F3437]">{totalRouteKm} km</strong>
-          </span>
-          <span className="text-zinc-300">·</span>
-          <span>
-            Thời gian dự kiến: <strong className="text-[#1F6E58]">~{formatTravelDuration(totalTravelMinutes)}</strong>
-          </span>
-        </div>
       </div>
-
-      {/* OSRM Distance Sync Banner */}
-      {osrmSyncAction && (
-        <div className="rounded-lg border border-[#E6E4DF] bg-white px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#2F3437]">
-          <span>
-            Khoảng cách đường bộ thực tế từ <strong>OSRM</strong> là{' '}
-            <strong className="text-[#1F6E58]">{osrmSyncAction.osrmKm} km</strong> (thông số chuyến hiện lưu{' '}
-            {osrmSyncAction.currentTripKm} km).
-          </span>
-          <button
-            type="button"
-            onClick={osrmSyncAction.onSync}
-            className="h-8 px-2.5 rounded-md bg-[#1F6E58] hover:bg-[#185745] text-white font-semibold transition cursor-pointer shrink-0 whitespace-nowrap"
-          >
-            Cập nhật {osrmSyncAction.osrmKm} km thực tế
-          </button>
-        </div>
-      )}
 
       {/* Ordered Stops List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">

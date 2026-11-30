@@ -113,12 +113,55 @@ test('buildTripWeatherFromOpenMeteo builds multi-stop forecasts and normalizeTri
   assert.equal(weather.stopForecasts?.[1].rainProb, '65%');
   assert.equal(weather.stopForecasts?.[1].rainProbTime, '16:00 - 17:00');
 
+  const sharedAt = '2026-11-15T10:30:00.000Z';
+  const sharedRouteSignature = 'route-signature';
   const normalized = normalizeTripData({
     id: 'trip-weather-test',
-    weather,
+    weather: { ...weather, sharedAt, sharedRouteSignature },
   });
   assert.equal(normalized.weather.stopForecasts?.length, 2);
   assert.equal(normalized.weather.stopForecasts?.[1].stopId, 'wp-2');
+  assert.equal(normalized.weather.sharedAt, sharedAt);
+  assert.equal(normalized.weather.sharedRouteSignature, sharedRouteSignature);
+});
+
+test('shared route weather expires after 30 minutes or when the route changes', async () => {
+  const { getWeatherRouteSignature, isSharedWeatherFresh, SHARED_WEATHER_REFRESH_MS } = await import(
+    '../src/utils/route/sharedWeather'
+  );
+  const now = Date.parse('2026-11-30T12:00:00.000Z');
+  const targets = [
+    { stopId: 'stop-1', stopName: 'Đà Nẵng', lat: 16.054, lng: 108.202 },
+    { stopId: 'stop-2', stopName: 'Huế', lat: 16.464, lng: 107.591 },
+  ];
+  const routeSignature = getWeatherRouteSignature(targets);
+  const weather = {
+    temp: 28,
+    description: 'Nhiều mây',
+    rainProb: '10%',
+    rainProbTime: '',
+    sharedAt: new Date(now - 10 * 60 * 1000).toISOString(),
+    sharedRouteSignature: routeSignature,
+  };
+
+  assert.equal(isSharedWeatherFresh(weather, routeSignature, now), true);
+  assert.equal(isSharedWeatherFresh(weather, getWeatherRouteSignature([...targets].reverse()), now), true);
+  assert.equal(
+    isSharedWeatherFresh(
+      weather,
+      getWeatherRouteSignature([{ ...targets[0], lat: 16.055 }, targets[1]]),
+      now,
+    ),
+    false,
+  );
+  assert.equal(
+    isSharedWeatherFresh(
+      { ...weather, sharedAt: new Date(now - SHARED_WEATHER_REFRESH_MS).toISOString() },
+      routeSignature,
+      now,
+    ),
+    false,
+  );
 });
 
 test('selectEffectiveWeather ignores stale trip liveState and yields when external saved trip.weather changes', async () => {

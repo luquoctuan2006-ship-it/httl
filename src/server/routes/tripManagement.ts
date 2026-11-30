@@ -33,6 +33,7 @@ import {
   buildTripWeatherFromOpenMeteo,
   type RouteWeatherTarget,
 } from '../../utils/route/weatherParser';
+import { getWeatherRouteSignature, isSharedWeatherFresh } from '../../utils/route/sharedWeather';
 import {
   isAllowedPixabayImageUrl,
   resolveDestinationCoverPhoto,
@@ -926,7 +927,10 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         return res.status(403).json({ success: false, error: 'Chỉ chủ chuyến đi mới có quyền quét và lưu cảnh báo' });
       }
 
-      const liveWeather = await fetchRealtimeWeatherAlongRoute(existing);
+      const requestedRouteSignature = getWeatherRouteSignature(collectRouteWeatherTargets(existing));
+      const liveWeather = isSharedWeatherFresh(existing.weather, requestedRouteSignature)
+        ? null
+        : await fetchRealtimeWeatherAlongRoute(existing);
       const db = requireFirestore();
       const tripRef = db.collection('trips').doc(existing.id);
   
@@ -934,10 +938,26 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         const snap = await transaction.get(tripRef);
         if (!snap.exists) return { kind: 'not_found' as const };
         const latest = normalizeTripData(snap.data());
-        if (liveWeather) {
-          latest.weather = liveWeather;
+        const currentRouteSignature = getWeatherRouteSignature(collectRouteWeatherTargets(latest));
+        const liveWeatherMatchesCurrentRoute =
+          liveWeather && requestedRouteSignature === currentRouteSignature;
+        const weatherForAlerts = liveWeatherMatchesCurrentRoute
+          ? liveWeather
+          : latest.weather;
+        if (
+          liveWeatherMatchesCurrentRoute &&
+          !isSharedWeatherFresh(latest.weather, currentRouteSignature)
+        ) {
+          latest.weather = {
+            ...liveWeather,
+            sharedAt: new Date().toISOString(),
+            sharedRouteSignature: currentRouteSignature,
+          };
         }
-        const detectedAlerts = detectScheduleAndWeatherAlerts(latest);
+        const detectedAlerts = detectScheduleAndWeatherAlerts({
+          ...latest,
+          weather: weatherForAlerts,
+        });
         latest.alerts = detectedAlerts;
         const authoritative = computeAuthoritativeTripDerivedFields(latest);
         const nextVersion = (latest.version || 0) + 1;

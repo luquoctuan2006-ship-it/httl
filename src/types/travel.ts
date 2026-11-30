@@ -157,6 +157,8 @@ export interface TripData {
     windSpeed?: string;
     isLive?: boolean;
     lastFetched?: string;
+    sharedAt?: string;
+    sharedRouteSignature?: string;
     stopForecasts?: RouteStopWeather[];
   };
   telematics: {

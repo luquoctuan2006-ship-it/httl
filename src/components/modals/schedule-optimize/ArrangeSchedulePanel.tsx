@@ -3,13 +3,9 @@ import {
   ArrowRight,
   AlertTriangle,
   CheckCircle2,
-  Calendar,
   Layers,
   Sliders,
   Route,
-  BarChart3,
-  ChevronDown,
-  ChevronUp,
   RotateCcw,
 } from 'lucide-react';
 import type { DaySchedule, TripData } from '../../../types/travel';
@@ -20,17 +16,16 @@ import {
 } from '../../../utils/schedule/scheduleAutoArranger';
 import { parseRules } from '../../../utils/schedule/scheduleValidator';
 import type { TravelMatrix } from '../../../utils/route/travelMatrix';
-import {
-  benchmarkDayRoutingAlgorithms,
-  resolveSolverActivityCoords,
-  type RoutingAlgorithmId,
-} from '../../../utils/route/ttdpSolver';
+import { resolveSolverActivityCoords } from '../../../utils/route/ttdpSolver';
 import { syncTripRouteMetadata } from '../../../utils/route/tripRouteSync';
 import { isLegacyHashedCoordinate } from '../../../utils/route/vietnamGeo';
 import {
   fetchRealOsrmRouteSummary,
   fetchTravelMatrixClient,
 } from '../../dashboard/live-route-map/useRoadRouting';
+
+const getAdjustmentLabel = (reason: string): string =>
+  reason.includes('thứ tự') ? 'Đổi thứ tự điểm đến' : 'Điều chỉnh giờ hoạt động';
 
 interface ArrangeSchedulePanelProps {
   isActive: boolean;
@@ -56,8 +51,6 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
   const [scope, setScope] = useState<'day' | 'trip'>('day');
   const [bufferMinutes, setBufferMinutes] = useState<number>(20);
   const [optimizeRouteOrder, setOptimizeRouteOrder] = useState<boolean>(true);
-  const [algorithm, setAlgorithm] = useState<Exclude<RoutingAlgorithmId, 'original'>>('exact_dp');
-  const [showBenchmark, setShowBenchmark] = useState<boolean>(false);
   const [travelMatrix, setTravelMatrix] = useState<TravelMatrix | null>(null);
   const [isApplying, setIsApplying] = useState<boolean>(false);
   const [applyError, setApplyError] = useState<string | null>(null);
@@ -122,12 +115,12 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
     () =>
       autoArrangeDay(safeCurrentDay, bufferMinutes, {
         optimizeRouteOrder,
-        algorithm,
+        algorithm: 'exact_dp',
         rules: activeRules,
         matrix: travelMatrix,
         waypoints: trip.waypoints,
       }),
-    [safeCurrentDay, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix, trip.waypoints],
+    [safeCurrentDay, bufferMinutes, optimizeRouteOrder, activeRules, travelMatrix, trip.waypoints],
   );
 
   const conflicts = useMemo(
@@ -140,28 +133,16 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
       autoArrangeEntireTrip(trip, {
         defaultBuffer: bufferMinutes,
         optimizeRouteOrder,
-        algorithm,
+        algorithm: 'exact_dp',
         rules: activeRules,
         matrix: travelMatrix,
       }),
-    [trip, bufferMinutes, optimizeRouteOrder, algorithm, activeRules, travelMatrix],
+    [trip, bufferMinutes, optimizeRouteOrder, activeRules, travelMatrix],
   );
-
-  const benchmarkRows = useMemo(() => {
-    if (!showBenchmark || !isActive) return [];
-    return benchmarkDayRoutingAlgorithms(safeCurrentDay, {
-      waypoints: trip.waypoints,
-      rules: activeRules,
-      matrix: travelMatrix,
-      keepCompletedAnchored: true,
-    });
-  }, [showBenchmark, isActive, safeCurrentDay, trip.waypoints, activeRules, travelMatrix]);
 
   if (!isActive) return null;
 
   const activeRouteOpt = scope === 'day' ? dayResult.routeOptimization : tripResult.routeOptimization;
-  const activeValidationErrors =
-    scope === 'day' ? dayResult.validation?.errorCount ?? 0 : tripResult.totalViolationsCount;
 
   const handleApply = async () => {
     setApplyError(null);
@@ -228,12 +209,12 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
   return (
     <>
       <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 text-xs">
-        {/* Controls: Scope & Buffer & Solver */}
+        {/* Schedule preferences */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-zinc-50 rounded-2xl border border-zinc-200">
           <div>
             <label className="block font-semibold text-zinc-700 mb-1 flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5 text-teal-700" />
-              <span>Phạm vi tự động xếp lịch</span>
+              <span>Áp dụng cho</span>
             </label>
             <div className="grid grid-cols-2 gap-1 bg-zinc-200/70 p-1 rounded-xl">
               <button
@@ -256,7 +237,7 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
                     : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
-                Toàn tour ({trip.totalDays} ngày)
+                Cả chuyến ({trip.totalDays} ngày)
               </button>
             </div>
           </div>
@@ -264,20 +245,19 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
           <div>
             <label className="block font-semibold text-zinc-700 mb-1 flex items-center gap-1.5">
               <Sliders className="w-3.5 h-3.5 text-teal-700" />
-              <span>Thời gian đệm tối thiểu giữa 2 điểm</span>
+              <span>Thời gian dự phòng giữa các điểm</span>
             </label>
             <select
               value={bufferMinutes}
               onChange={(e) => setBufferMinutes(Number(e.target.value))}
               className="w-full px-3 py-2 rounded-xl border border-zinc-200 bg-white font-semibold text-zinc-900 outline-none focus:ring-2 focus:ring-teal-700/15 focus:border-teal-700"
             >
-              <option value={15}>15 phút (Đường nội đô thông thoáng)</option>
-              <option value={20}>20 phút (Tiêu chuẩn an toàn)</option>
-              <option value={30}>30 phút (Đoàn đông / Người lớn tuổi)</option>
+              <option value={15}>15 phút</option>
+              <option value={20}>20 phút · Mặc định</option>
+              <option value={30}>30 phút</option>
             </select>
           </div>
 
-          {/* Solver Toggle & Algorithm Selection */}
           <div className="sm:col-span-2 p-2.5 rounded-xl bg-white border border-zinc-200 space-y-2">
             <label className="flex items-start gap-2.5 cursor-pointer">
               <input
@@ -289,159 +269,31 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
               <div className="flex-1">
                 <span className="font-bold text-zinc-950 flex items-center gap-1.5">
                   <Route className="w-3.5 h-3.5 text-teal-700" />
-                  <span>Tối ưu thứ tự điểm đến theo Ma trận khoảng cách &amp; Ràng buộc thời gian</span>
+                  <span>Sắp xếp lại thứ tự điểm đến</span>
                 </span>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Giữ nguyên điểm xuất phát / đã hoàn tất, tự động tính thời gian chạy xe từng chặng và kiểm tra giờ mở cửa / check-in thực sự.
+                  Tìm tuyến thuận tiện hơn và cân nhắc giờ hoạt động. Các điểm đã hoàn tất sẽ được giữ nguyên.
                 </p>
               </div>
             </label>
-
-            {optimizeRouteOrder && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-zinc-600 mr-1">Thuật toán giải:</span>
-                  {[
-                    { id: 'exact_dp' as const, label: 'TSPTW Exact DP (≤10 điểm)' },
-                    { id: 'ils' as const, label: 'ILS + Or-opt' },
-                    { id: 'nn_2opt' as const, label: 'NN + 2-opt' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setAlgorithm(opt.id)}
-                      className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
-                        algorithm === opt.id
-                          ? 'bg-teal-700 text-white'
-                          : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShowBenchmark((prev) => !prev)}
-                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 text-[11px] font-semibold cursor-pointer whitespace-nowrap"
-                >
-                  <BarChart3 className="w-3.5 h-3.5 text-teal-700" />
-                  <span>So sánh thuật toán (Benchmark)</span>
-                  {showBenchmark ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                </button>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Empirical Benchmark Comparison Table */}
-        {showBenchmark && benchmarkRows.length > 0 && (
-          <div className="rounded-2xl border border-zinc-200 overflow-hidden bg-white">
-            <div className="px-3.5 py-2.5 bg-[#142423] text-white flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-bold text-xs">
-                <BarChart3 className="w-4 h-4 text-teal-300" />
-                <span>Đánh giá thực nghiệm trên Ngày {safeCurrentDay.dayIndex}</span>
-              </div>
-              <span className="text-[11px] text-zinc-300 font-mono">
-                Nguồn ma trận: {travelMatrix?.source === 'osrm-table' ? 'OSRM Table API' : 'ROAD_FACTOR 1.3'}
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-[11px]">
-                <thead>
-                  <tr className="bg-zinc-50 border-b border-zinc-200 text-zinc-600 font-bold">
-                    <th className="py-2 px-3">Thuật toán</th>
-                    <th className="py-2 px-3 text-right">Quãng đường</th>
-                    <th className="py-2 px-3 text-right">Di chuyển</th>
-                    <th className="py-2 px-3 text-right">Vi phạm cứng / Lưu ý</th>
-                    <th className="py-2 px-3 text-right">Kết thúc</th>
-                    <th className="py-2 px-3 text-right">Thời gian chạy</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100 font-mono tabular-nums">
-                  {benchmarkRows.map((row) => (
-                    <tr
-                      key={row.algorithm}
-                      className={row.algorithm === algorithm ? 'bg-teal-50/60 font-bold' : 'hover:bg-zinc-50'}
-                    >
-                      <td className="py-2 px-3 font-sans font-semibold text-zinc-900">
-                        {row.label}
-                        {row.isExactOptimal && (
-                          <span className="ml-1.5 text-[10px] text-teal-700 font-bold">(Tối ưu toàn cục)</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-900">{row.totalKm} km</td>
-                      <td className="py-2 px-3 text-right text-zinc-700">{row.travelMinutes} phút</td>
-                      <td className="py-2 px-3 text-right">
-                        <span className={row.hardViolations > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700'}>
-                          {row.hardViolations}
-                        </span>
-                        {' / '}
-                        <span className="text-amber-700">{row.softWarnings}</span>
-                      </td>
-                      <td className="py-2 px-3 text-right text-zinc-800">{row.makespanEndClock}</td>
-                      <td className="py-2 px-3 text-right text-zinc-600">{row.runtimeMs.toFixed(2)} ms</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        {/* Distance Savings & Feasibility Card */}
-        {optimizeRouteOrder && activeRouteOpt && activeRouteOpt.originalKm > 0 && (
-          <div
-            className={`p-3.5 rounded-2xl border flex flex-col gap-2 ${
-              activeRouteOpt.savedKm > 0
-                ? 'bg-teal-50/70 border-teal-200 text-teal-950'
-                : 'bg-zinc-50 border-zinc-200 text-zinc-700'
-            }`}
-          >
+        {optimizeRouteOrder && activeRouteOpt && activeRouteOpt.originalKm > 0 && activeRouteOpt.savedKm > 0 && (
+          <div className="p-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 text-teal-950 flex flex-col gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Route className={`w-4 h-4 ${activeRouteOpt.savedKm > 0 ? 'text-teal-700' : 'text-zinc-700'}`} />
-                <span className="font-bold text-xs">
-                  {activeRouteOpt.savedKm > 0
-                    ? `Tìm thấy lộ trình ngắn hơn (${activeRouteOpt.algorithmUsed === 'exact_dp' ? 'Exact DP' : activeRouteOpt.algorithmUsed?.toUpperCase() || 'SOLVER'})`
-                    : 'Thứ tự điểm đến hiện tại đã là tuyến ngắn nhất'}
-                </span>
+                <Route className="w-4 h-4 text-teal-700" />
+                <span className="font-bold text-xs">Có thể rút ngắn quãng đường</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`px-2 py-0.5 rounded-md font-bold text-[11px] tabular-nums ${
-                    activeValidationErrors === 0
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  {activeValidationErrors} vi phạm sau sắp xếp
-                </span>
-                {activeRouteOpt.savedKm > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-md bg-teal-700 text-white font-bold text-[11px] tabular-nums">
-                    Tiết kiệm {activeRouteOpt.savedKm} km ({activeRouteOpt.savedPercent}%)
-                  </span>
-                )}
-              </div>
+              <span className="px-2.5 py-0.5 rounded-md bg-teal-700 text-white font-bold text-[11px] tabular-nums">
+                Tiết kiệm {activeRouteOpt.savedKm} km ({activeRouteOpt.savedPercent}%)
+              </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold tabular-nums">
-              <span>
-                Quãng đường ban đầu:{' '}
-                <strong className={activeRouteOpt.savedKm > 0 ? 'line-through text-zinc-500' : 'text-zinc-950'}>
-                  {activeRouteOpt.originalKm} km
-                </strong>
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-teal-700" />
-              <span>
-                Sau tối ưu:{' '}
-                <strong className="text-teal-800">{activeRouteOpt.optimizedKm} km</strong>
-              </span>
-              {typeof activeRouteOpt.runtimeMs === 'number' && (
-                <span className="text-zinc-500 font-mono">({activeRouteOpt.runtimeMs} ms)</span>
-              )}
-            </div>
+            <p className="text-[11px] font-semibold tabular-nums">
+              Quãng đường dự kiến: {activeRouteOpt.originalKm} km → {activeRouteOpt.optimizedKm} km
+            </p>
 
             {scope === 'day' &&
               activeRouteOpt.changedOrder &&
@@ -463,33 +315,60 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div>
                   <strong className="block text-rose-950 font-bold">
-                    Phát hiện {conflicts.length} xung đột thời gian trong Ngày {safeCurrentDay.dayIndex}:
+                    Lịch hiện tại có {conflicts.length} vấn đề cần điều chỉnh trong Ngày {safeCurrentDay.dayIndex}:
                   </strong>
                   <ul className="list-disc list-inside space-y-1 mt-1 text-[11px] text-rose-900">
                     {conflicts.map((c, idx) => (
                       <li key={idx}>{c.message}</li>
                     ))}
                   </ul>
+                  <p className="mt-2 text-[11px] font-semibold">
+                    Sau khi áp dụng dự kiến:{' '}
+                    {dayResult.validation?.errorCount
+                      ? `còn ${dayResult.validation.errorCount} vấn đề cần xem lại.`
+                      : 'không còn xung đột thời gian.'}
+                  </p>
                 </div>
+              </div>
+            ) : dayResult.validation?.errorCount ? (
+              <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-amber-950 flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  Lịch trình sau khi sắp xếp vẫn còn {dayResult.validation.errorCount} vấn đề cần xem lại.
+                </span>
               </div>
             ) : (
               <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-900 flex items-center gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span>
-                  Ngày {safeCurrentDay.dayIndex} đã vượt qua kiểm tra đệm {bufferMinutes} phút &amp; khung giờ di chuyển thực tế.
+                  Lịch trình Ngày {safeCurrentDay.dayIndex} sau khi sắp xếp không còn xung đột thời gian.
                 </span>
               </div>
             )}
           </div>
         ) : (
-          <div className="p-3.5 bg-[#142423] rounded-2xl border border-[#26403E] text-white flex items-start gap-2.5">
-            <Calendar className="w-4 h-4 text-teal-300 shrink-0 mt-0.5" />
+          <div
+            className={`p-3.5 rounded-2xl border flex items-start gap-2.5 ${
+              tripResult.totalViolationsCount > 0
+                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+            }`}
+          >
+            {tripResult.totalViolationsCount > 0 ? (
+              <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            )}
             <div>
-              <strong className="block text-white font-bold">
-                Phân tích tự động toàn bộ {trip.totalDays} ngày:
+              <strong className="block font-bold">
+                {tripResult.totalViolationsCount > 0
+                  ? `Còn ${tripResult.totalViolationsCount} xung đột cần xem lại`
+                  : `Lịch trình ${trip.totalDays} ngày không có xung đột thời gian`}
               </strong>
-              <p className="mt-0.5 text-[11px] text-zinc-300">
-                Tìm thấy {tripResult.totalAdjustmentsCount} hoạt động có thể tối ưu thứ tự di chuyển và cân chỉnh lại khung giờ hợp lý ({tripResult.totalViolationsCount} vi phạm còn lại sau sắp xếp).
+              <p className="mt-0.5 text-[11px]">
+                {tripResult.totalAdjustmentsCount > 0
+                  ? `${tripResult.totalAdjustmentsCount} hoạt động sẽ được điều chỉnh.`
+                  : 'Chưa cần thay đổi giờ hoặc thứ tự điểm đến.'}
               </p>
             </div>
           </div>
@@ -498,16 +377,18 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
         {/* Adjustments Preview List */}
         <div>
           <h4 className="font-bold text-zinc-800 uppercase tracking-wider text-[11px] mb-2 flex items-center justify-between">
-            <span>Các hoạt động được thuật toán tự động điều chỉnh:</span>
+            <span>Thay đổi dự kiến</span>
             <span className="text-teal-800 font-bold font-mono tabular-nums">
-              {scope === 'day' ? dayResult.adjustments.length : tripResult.totalAdjustmentsCount} mục
+              {scope === 'day' ? dayResult.adjustments.length : tripResult.totalAdjustmentsCount} hoạt động
             </span>
           </h4>
 
           {scope === 'day' ? (
             dayResult.adjustments.length === 0 ? (
               <div className="p-4 text-center rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 italic">
-                Các mốc giờ và thứ tự điểm hiện tại đã rất chuẩn, không cần điều chỉnh thêm.
+                {conflicts.length > 0
+                  ? 'Chưa có thay đổi phù hợp được đề xuất. Vui lòng xem lại các xung đột bên trên.'
+                  : `Lịch trình ngày ${safeCurrentDay.dayIndex} đã phù hợp, chưa cần thay đổi.`}
               </div>
             ) : (
               <div className="space-y-2">
@@ -521,7 +402,7 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
                         {adj.activityTitle}
                       </strong>
                       <span className="text-[10px] px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-semibold shrink-0">
-                        {adj.reason}
+                        {getAdjustmentLabel(adj.reason)}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs font-mono font-bold tabular-nums">
@@ -539,14 +420,17 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
             )
           ) : tripResult.dayAdjustments.length === 0 ? (
             <div className="p-4 text-center rounded-xl bg-zinc-50 border border-zinc-200 text-zinc-500 italic">
-              Toàn bộ hành trình hiện tại đã được sắp xếp hợp lý.
+              {tripResult.totalViolationsCount > 0
+                ? 'Một số xung đột chưa thể tự điều chỉnh. Vui lòng xem lại lịch trình.'
+                : 'Toàn bộ hành trình đã phù hợp, chưa cần thay đổi.'}
             </div>
           ) : (
             <div className="space-y-3">
               {tripResult.dayAdjustments.map((dayAdj) => (
                 <div key={dayAdj.dayIndex} className="p-3 rounded-xl bg-zinc-50 border border-zinc-200">
                   <span className="font-bold text-teal-800 text-xs block mb-1.5">
-                    Ngày {dayAdj.dayIndex} ({dayAdj.adjustments.length} hoạt động điều chỉnh · {dayAdj.validation.errorCount} vi phạm):
+                    Ngày {dayAdj.dayIndex} · {dayAdj.adjustments.length} thay đổi
+                    {dayAdj.validation.errorCount > 0 && ` · còn ${dayAdj.validation.errorCount} xung đột`}
                   </span>
                   <div className="space-y-1.5">
                     {dayAdj.adjustments.map((adj, idx) => (
@@ -595,7 +479,7 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
               className="h-9 px-3.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 transition flex items-center gap-1.5 cursor-pointer border border-rose-200 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Hoàn tác thay đổi lịch</span>
+              <span>Hoàn tác</span>
             </button>
           )}
         </div>
@@ -609,10 +493,10 @@ export const ArrangeSchedulePanel: React.FC<ArrangeSchedulePanelProps> = ({
           <Route className="w-4 h-4 text-white" />
           <span>
             {isApplying
-              ? 'Đang tối ưu & tính cự ly...'
+              ? 'Đang cập nhật lịch trình...'
               : scope === 'day'
                 ? `Áp dụng cho Ngày ${safeCurrentDay.dayIndex}`
-                : 'Áp dụng cho Toàn Tour'}
+                : 'Áp dụng cho cả chuyến'}
           </span>
         </button>
       </div>

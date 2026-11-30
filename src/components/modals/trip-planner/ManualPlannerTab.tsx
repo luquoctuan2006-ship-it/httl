@@ -224,20 +224,20 @@ export function ManualPlannerTab(props: ManualPlannerTabProps) {
                 <div className="flex flex-wrap items-center gap-4 text-xs">
                   <div>
                     <span className="text-zinc-400 block text-[10px]">Tổng hoạt động:</span>
-                    <strong className="text-white text-sm font-black tabular-nums">
+                    <strong className="text-white text-sm font-semibold tabular-nums">
                       {totalActivitiesCount} hoạt động
                     </strong>
                   </div>
                   <div className="border-l border-[#26403E] pl-4">
                     <span className="text-zinc-400 block text-[10px]">Chi phí các hoạt động:</span>
-                    <strong className="text-teal-300 text-sm font-mono font-black tabular-nums">
+                    <strong className="text-teal-300 text-sm font-mono font-semibold tabular-nums">
                       {totalCalculatedCost.toLocaleString('vi-VN')} ₫
                     </strong>
                   </div>
                   {typeof budgetEstimated === 'number' && budgetEstimated > 0 && (
                     <div className="border-l border-[#26403E] pl-4">
                       <span className="text-zinc-400 block text-[10px]">Ngân sách dự kiến:</span>
-                      <strong className="text-zinc-100 text-sm font-mono font-black tabular-nums">
+                      <strong className="text-zinc-100 text-sm font-mono font-semibold tabular-nums">
                         {budgetEstimated.toLocaleString('vi-VN')} ₫
                       </strong>
                     </div>
@@ -277,9 +277,9 @@ export function ManualPlannerTab(props: ManualPlannerTabProps) {
                   type="button"
                   onClick={onApplyTraditionalSchedule}
                   disabled={isSaving}
-                  className="h-10 px-5 bg-teal-700 hover:bg-teal-600 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                  className="h-10 px-5 bg-teal-700 hover:bg-teal-600 text-white font-medium text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
                 >
-                  <Check className="w-4 h-4" />
+                  <Check className="w-4 h-4" strokeWidth={1.5} />
                   <span>
                     {isSaving
                       ? 'Đang lưu chuyến đi...'

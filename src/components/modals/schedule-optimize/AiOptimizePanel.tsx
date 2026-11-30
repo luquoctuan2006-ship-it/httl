@@ -467,12 +467,12 @@ export const AiOptimizePanel: React.FC<AiOptimizePanelProps> = ({
             <div className="space-y-4 animate-in fade-in duration-150">
               <div className="p-3 bg-[#142423] border border-[#26403E] rounded-2xl flex items-center justify-between text-xs text-white gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-teal-300">Xem trước ngày {diff.targetDayIndex}:</span>
-                  <span className="font-medium text-zinc-200">
+                  <span className="font-semibold text-teal-300">Xem trước ngày {diff.targetDayIndex}:</span>
+                  <span className="font-normal text-zinc-200">
                     {diff.changedCount} hoạt động thay đổi · {diff.resolvedAlertsCount} cảnh báo khắc phục · {diff.remainingAlertsCount} cảnh báo giữ nguyên
                   </span>
                 </div>
-                <span className="font-mono font-bold text-[11px] bg-teal-700 px-2 py-0.5 rounded border border-teal-600 text-white shrink-0">
+                <span className="font-mono font-medium text-[11px] bg-teal-700 px-2 py-0.5 rounded border border-teal-600 text-white shrink-0">
                   {diff.timeSaved || diff.costSaved || 'An toàn'}
                 </span>
               </div>
@@ -593,11 +593,11 @@ export const AiOptimizePanel: React.FC<AiOptimizePanelProps> = ({
 
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div className="p-3 rounded-2xl bg-[#142423] border border-[#26403E] text-center text-white">
-            <div className="flex items-center justify-center gap-1 text-teal-300 text-xs font-semibold mb-1">
+            <div className="flex items-center justify-center gap-1 text-teal-300 text-xs font-medium mb-1">
               <TrendingDown className="w-3.5 h-3.5" />
               <span>Chi phí tiết kiệm</span>
             </div>
-            <span className="text-base font-bold text-white tabular-nums">{currentRec?.costSaved || '—'}</span>
+            <span className="text-base font-semibold text-white tabular-nums">{currentRec?.costSaved || '—'}</span>
           </div>
 
           <div className="p-3 rounded-2xl bg-teal-50/80 border border-teal-200 text-center">

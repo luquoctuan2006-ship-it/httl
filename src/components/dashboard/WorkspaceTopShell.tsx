@@ -2,23 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Calendar,
   CheckCircle2,
-  ChevronDown,
   Compass,
-  Edit2,
-  Info,
   KeyRound,
   LogOut,
   MapPin,
-  Plane,
   Plus,
   Search,
-  Trash2,
   UserCog,
   Users,
 } from 'lucide-react';
 import type { Activity, TripData } from '../../types/travel';
 import type { AuthUser } from '../../types/auth';
-import { Modal } from '../common/Modal';
 import { CoverShowcaseBanner } from './CoverShowcaseBanner';
 
 export interface WorkspaceTabItem {
@@ -42,8 +36,6 @@ interface WorkspaceTopShellProps {
   onSelectLocation?: (locationName: string) => void;
   onSelectMember?: (memberId: string) => void;
   onToggleAttendance?: (memberId: string) => void;
-  onOpenEditTripModal?: () => void;
-  onDeleteCurrentTrip?: () => void;
   onRefreshCoverPhoto?: () => Promise<void>;
   onOpenCreateTrip?: () => void;
   onOpenJoinTrip?: () => void;
@@ -68,8 +60,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   onSelectLocation,
   onSelectMember,
   onToggleAttendance,
-  onOpenEditTripModal,
-  onDeleteCurrentTrip,
   onRefreshCoverPhoto,
   onOpenCreateTrip,
   onOpenJoinTrip,
@@ -82,14 +72,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-  const [isTripDetailsOpen, setIsTripDetailsOpen] = useState(false);
-
-  useEffect(() => {
-    setIsDeleteConfirmOpen(false);
-    setIsTripDetailsOpen(false);
-  }, [trip?.id]);
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -211,19 +193,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
               <span className="text-[11px] font-semibold text-[#1F6E58] bg-[#EBF5F1] px-2 py-0.5 rounded shrink-0">
                 Quản trị
               </span>
-            )}
-
-            {trip && (
-              <div className="hidden md:flex items-center gap-1.5 text-xs text-zinc-400 min-w-0">
-                <span>/</span>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('schedule')}
-                  className="truncate max-w-[220px] font-medium text-zinc-700 hover:text-[#1F6E58] cursor-pointer"
-                >
-                  {trip.title}
-                </button>
-              </div>
             )}
           </div>
 
@@ -465,119 +434,30 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
       {/* Document Page Header + Horizontal Section Tabs (Transparent over soft canvas) */}
       <div className="bg-transparent border-b border-[#E4E2DC]">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-8">
-          <div className="flex items-end justify-between gap-4">
-            <div className="min-w-0 flex-1">
-              {/* Overlapping Icon Badge */}
-              <div className="-mt-6 sm:-mt-7 mb-3 relative z-10 w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[#FAF9F6] border border-[#E4E2DC] shadow-xs flex items-center justify-center text-[#1F6E58]">
-                <Plane className="w-6 h-6 sm:w-7 sm:h-7" />
-              </div>
-
-              <div className="flex items-center gap-2.5 flex-wrap">
+          {!(isTripContextTab && trip) && (
+            <div className="flex items-end justify-between gap-4">
+              <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-3xl font-bold text-[#2F3437] tracking-tight">
                   {pageTitle}
                 </h1>
-                {isTripContextTab && trip && (
-                  <button
-                    type="button"
-                    onClick={() => setIsTripDetailsOpen((prev) => !prev)}
-                    aria-expanded={isTripDetailsOpen}
-                    title={isTripDetailsOpen ? 'Thu gọn thông tin chuyến đi' : 'Xem thông tin, chỉnh sửa hoặc xóa chuyến đi'}
-                    className={`h-7 px-2.5 rounded-md border text-xs font-medium inline-flex items-center gap-1 transition cursor-pointer shrink-0 ${
-                      isTripDetailsOpen
-                        ? 'bg-[#EBF5F1] border-[#CBE4DA] text-[#1F6E58]'
-                        : 'bg-white/65 hover:bg-white text-zinc-600 hover:text-[#2F3437] border-[#E4E2DC]'
-                    }`}
-                  >
-                    <Info className="w-3.5 h-3.5" />
-                    <span>Chi tiết</span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                        isTripDetailsOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
+
+                {!isTripContextTab && (
+                  <p className="text-xs text-zinc-500 mt-1">
+                    {isAdminMode
+                      ? 'Theo dõi toàn bộ chuyến đi, tài khoản người dùng và cấu hình điều phối.'
+                      : 'Quản lý lịch trình từng ngày, tuyến đường thực tế, thành viên và ngân sách.'}
+                  </p>
                 )}
               </div>
-
-              {isTripContextTab && trip ? (
-                isTripDetailsOpen && (
-                  <div className="mt-2.5 p-3 rounded-lg bg-white/75 backdrop-blur-xs border border-[#E4E2DC] flex flex-wrap items-center justify-between gap-3 animate-fade-in">
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-600 tabular-nums">
-                      <span className="font-mono font-semibold text-[#1F6E58]">{trip.code}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className={trip.status === 'Đang vận hành' ? 'text-amber-700 font-semibold' : ''}>
-                        {trip.status}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Ngày {trip.currentDay}/{trip.totalDays}
-                      </span>
-                      {trip.dates && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>{trip.dates}</span>
-                        </>
-                      )}
-                      {trip.totalKm > 0 && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>~{trip.totalKm} km</span>
-                        </>
-                      )}
-                      {trip.vehicle && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>{trip.vehicle}</span>
-                        </>
-                      )}
-                      {isTripParticipant && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-[#1F6E58]">Hành khách (Chỉ xem)</span>
-                        </>
-                      )}
-                    </div>
-
-                    {(onOpenEditTripModal || onDeleteCurrentTrip) && (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        {onOpenEditTripModal && (
-                          <button
-                            type="button"
-                            onClick={onOpenEditTripModal}
-                            className="h-7 px-2.5 rounded-md border border-[#E4E2DC] bg-white hover:bg-[#EBF5F1] text-[#2F3437] hover:text-[#1F6E58] text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                          >
-                            <Edit2 className="w-3 h-3" />
-                            <span>Chỉnh sửa</span>
-                          </button>
-                        )}
-                        {onDeleteCurrentTrip && (
-                          <button
-                            type="button"
-                            onClick={() => setIsDeleteConfirmOpen(true)}
-                            className="h-7 px-2.5 rounded-md border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-rose-700 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            <span>Xóa chuyến</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              ) : (
-                <p className="text-xs text-zinc-500 mt-1">
-                  {isAdminMode
-                    ? 'Theo dõi toàn bộ chuyến đi, tài khoản người dùng và cấu hình điều phối.'
-                    : 'Quản lý lịch trình từng ngày, tuyến đường thực tế, thành viên và ngân sách.'}
-                </p>
-              )}
             </div>
-          </div>
+          )}
 
           {/* Horizontal Document Tabs */}
           <nav
             aria-label="Điều hướng phân hệ"
-            className="mt-5 flex items-center gap-1 sm:gap-2 overflow-x-auto -mb-px"
+            className={`${
+              isTripContextTab && trip ? 'mt-1' : 'mt-5'
+            } flex w-full items-center gap-1 sm:gap-2 overflow-x-auto -mb-px`}
           >
             {tabs.map((item) => {
               const isActive = currentTab === item.id;
@@ -586,7 +466,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`px-3 py-2.5 text-xs sm:text-[13px] border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                  className={`flex-1 min-w-max sm:min-w-0 px-4 sm:px-5 py-3 text-sm border-b-2 transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'border-[#1F6E58] text-[#1F6E58] font-semibold'
                       : 'border-transparent text-zinc-500 hover:text-[#2F3437] font-medium'
@@ -595,7 +475,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
                   <span>{item.label}</span>
                   {item.badge !== undefined && (
                     <span
-                      className={`text-[11px] font-mono tabular-nums ${
+                      className={`text-xs font-mono tabular-nums ${
                         isActive ? 'text-[#1F6E58]' : 'text-zinc-400'
                       }`}
                     >
@@ -616,7 +496,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectTab(item.id)}
-                      className={`px-3 py-2.5 text-xs sm:text-[13px] border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                      className={`flex-1 min-w-max sm:min-w-0 px-4 sm:px-5 py-3 text-sm border-b-2 transition inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                         isActive
                           ? 'border-[#1F6E58] text-[#1F6E58] font-semibold'
                           : 'border-transparent text-zinc-500 hover:text-[#2F3437] font-medium'
@@ -632,40 +512,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
         </div>
       </div>
 
-      {trip && onDeleteCurrentTrip && (
-        <Modal
-          isOpen={isDeleteConfirmOpen}
-          onClose={() => setIsDeleteConfirmOpen(false)}
-          maxWidth="sm"
-          hideHeader
-        >
-          <div className="space-y-4">
-            <h3 className="text-base font-bold text-[#2F3437]">Xóa chuyến đi?</h3>
-            <p className="text-xs text-zinc-600 leading-relaxed">
-              Chuyến đi <strong>{trip.title}</strong> ({trip.code}) cùng toàn bộ lịch trình và chứng từ liên quan sẽ bị xóa vĩnh viễn.
-            </p>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsDeleteConfirmOpen(false)}
-                className="h-9 px-3.5 rounded-lg bg-[#F7F6F3] hover:bg-[#ECEAE4] text-[#2F3437] text-xs font-semibold transition cursor-pointer"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteCurrentTrip();
-                  setIsDeleteConfirmOpen(false);
-                }}
-                className="h-9 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition cursor-pointer"
-              >
-                Xác nhận xóa
-              </button>
-            </div>
-          </div>
-        </Modal>
-      )}
     </>
   );
 };

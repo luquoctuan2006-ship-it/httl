@@ -20,6 +20,8 @@ export function getWeatherSignature(weather: TripData['weather'] | undefined): s
     windSpeed: weather.windSpeed ?? null,
     isLive: Boolean(weather.isLive),
     lastFetched: weather.lastFetched ?? '',
+    sharedAt: weather.sharedAt ?? '',
+    sharedRouteSignature: weather.sharedRouteSignature ?? '',
     stopForecasts: (weather.stopForecasts || []).map((s) => `${s.stopId}:${s.temp}:${s.rainProb}`),
   });
 }

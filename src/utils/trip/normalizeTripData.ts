@@ -368,7 +368,7 @@ export function normalizeTripData(value: unknown): TripData {
   const membersOnline = typeof candidate.membersOnline === 'number' ? candidate.membersOnline : 0;
   const membersStatus = typeof candidate.membersStatus === 'string' ? candidate.membersStatus.slice(0, 100) : 'Chưa điểm danh';
 
-  // Bảo toàn toàn bộ các trường thời tiết được LiveRouteMap sử dụng (humidity, windSpeed, isLive, lastFetched)
+  // Bảo toàn dữ liệu thời tiết và metadata dùng chung của LiveRouteMap.
   const rawWeather = candidate.weather && typeof candidate.weather === 'object'
     ? (candidate.weather as Record<string, unknown>)
     : null;
@@ -423,6 +423,10 @@ export function normalizeTripData(value: unknown): TripData {
         ...(typeof rawWeather.windSpeed === 'string' ? { windSpeed: rawWeather.windSpeed.slice(0, 30) } : {}),
         ...(typeof rawWeather.isLive === 'boolean' ? { isLive: rawWeather.isLive } : {}),
         ...(typeof rawWeather.lastFetched === 'string' ? { lastFetched: rawWeather.lastFetched.slice(0, 50) } : {}),
+        ...(typeof rawWeather.sharedAt === 'string' ? { sharedAt: rawWeather.sharedAt.slice(0, 40) } : {}),
+        ...(typeof rawWeather.sharedRouteSignature === 'string'
+          ? { sharedRouteSignature: rawWeather.sharedRouteSignature.slice(0, 80) }
+          : {}),
         ...(stopForecasts.length > 0 ? { stopForecasts } : {}),
       }
     : {

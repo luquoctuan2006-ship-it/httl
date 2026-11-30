@@ -5,6 +5,7 @@ import {
   buildBatchOpenMeteoUrl,
   buildTripWeatherFromOpenMeteo,
 } from '../../../utils/route/weatherParser';
+import { getWeatherRouteSignature, isSharedWeatherFresh } from '../../../utils/route/sharedWeather';
 import {
   buildWeatherCoordsSignature,
   collectRouteWeatherTargets,
@@ -25,14 +26,12 @@ const routeWeatherCache = new Map<string, CachedWeatherEntry>();
 
 interface UseLiveRouteControlsOptions {
   trip: TripData;
-  onUpdateTrip?: (updatedTrip: TripData, message?: string) => void;
   stops: RouteStopItem[];
   currentStop: RouteStopItem | null;
 }
 
 export function useLiveRouteControls({
   trip,
-  onUpdateTrip,
   stops,
   currentStop,
 }: UseLiveRouteControlsOptions) {
@@ -42,6 +41,10 @@ export function useLiveRouteControls({
 
   // Signature based strictly on stop IDs & coordinates (status toggles do not re-fetch weather)
   const coordsSignature = useMemo(() => buildWeatherCoordsSignature(stops), [stops]);
+  const sharedRouteSignature = useMemo(
+    () => getWeatherRouteSignature(collectRouteWeatherTargets(stops, currentStop, 10)),
+    [stops, currentStop],
+  );
   const tripWeatherSig = useMemo(() => getWeatherSignature(trip.weather), [trip.weather]);
 
   const stopsRef = useRef(stops);
@@ -54,8 +57,6 @@ export function useLiveRouteControls({
   coordsSignatureRef.current = coordsSignature;
   const tripWeatherSigRef = useRef(tripWeatherSig);
   tripWeatherSigRef.current = tripWeatherSig;
-  const onUpdateTripRef = useRef(onUpdateTrip);
-  onUpdateTripRef.current = onUpdateTrip;
 
   const requestSeqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -151,16 +152,6 @@ export function useLiveRouteControls({
           weather: updatedWeather,
         });
 
-        if (!silent && onUpdateTripRef.current) {
-          onUpdateTripRef.current(
-            {
-              ...tripRef.current,
-              weather: updatedWeather,
-            },
-            `Đã cập nhật thời tiết hiện tại dọc tuyến (${updatedWeather.stopForecasts?.length ?? 1} điểm) từ Open-Meteo!`,
-          );
-        }
-
         if (!silent) {
           setWeatherNotice(
             `Đã đồng bộ ${updatedWeather.stopForecasts?.length ?? 1} điểm dọc tuyến • ${targets[0].stopName}: ${updatedWeather.temp}°C (${updatedWeather.description})`,
@@ -195,7 +186,9 @@ export function useLiveRouteControls({
 
   useEffect(() => {
     if (!coordsSignature) return;
-    void fetchWeatherInternal({ silent: true, force: false });
+    if (!isSharedWeatherFresh(trip.weather, sharedRouteSignature)) {
+      void fetchWeatherInternal({ silent: true, force: false });
+    }
 
     const intervalId = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -223,11 +216,14 @@ export function useLiveRouteControls({
       window.removeEventListener('online', handleOnline);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [trip.id, coordsSignature, fetchWeatherInternal]);
-
-  const handleFetchLiveWeather = useCallback(async () => {
-    await fetchWeatherInternal({ silent: false, force: true });
-  }, [fetchWeatherInternal]);
+  }, [
+    trip.id,
+    coordsSignature,
+    sharedRouteSignature,
+    trip.weather?.sharedAt,
+    trip.weather?.sharedRouteSignature,
+    fetchWeatherInternal,
+  ]);
 
   const effectiveWeather = useMemo(
     () => selectEffectiveWeather(trip.id, coordsSignature, trip.weather, liveState),
@@ -239,6 +235,5 @@ export function useLiveRouteControls({
     isRefreshingWeather,
     weatherNotice,
     setWeatherNotice,
-    handleFetchLiveWeather,
   };
 }

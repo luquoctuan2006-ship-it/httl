@@ -220,8 +220,6 @@ export function AdminDashboard({
         onSelectLocation={() => setCurrentTab('map')}
         onSelectMember={() => setCurrentTab('members')}
         onToggleAttendance={handleToggleMemberAttendance}
-        onOpenEditTripModal={trip ? () => onOpenEditTripModal?.(trip) : undefined}
-        onDeleteCurrentTrip={trip ? () => onDeleteTrip?.(trip.id) : undefined}
         onRefreshCoverPhoto={trip ? onRefreshCoverPhoto : undefined}
         onOpenCreateTrip={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
         onOpenAccount={onOpenAccount}
