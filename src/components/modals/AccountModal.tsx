@@ -233,7 +233,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                 <span>Thông tin cá nhân</span>
               </h4>
               <span className="px-2 py-0.5 rounded-md text-[10px] font-medium bg-[#142423] text-teal-200">
-                {authUser.role === 'admin' ? 'Quản trị viên (Admin)' : 'Người dùng (User)'}
+                Người dùng (User)
               </span>
             </div>
 

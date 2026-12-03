@@ -29,7 +29,6 @@ interface BudgetViewProps {
   onUpdateTripBudget?: (updatedTrip: TripData) => void | boolean | Promise<void | boolean>;
   searchQuery?: string;
   onClearSearch?: () => void;
-  isAdmin?: boolean;
 }
 
 export const BudgetView: React.FC<BudgetViewProps> = ({
@@ -37,7 +36,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
   onUpdateTripBudget,
   searchQuery = '',
   onClearSearch,
-  isAdmin = false,
 }) => {
   const [section, setSection] = useState<BudgetWorkspaceSection>('overview');
   const [requestedOptimizerTab, setRequestedOptimizerTab] = useState<OptimizerTab | null>(null);
@@ -448,7 +446,6 @@ export const BudgetView: React.FC<BudgetViewProps> = ({
         <BudgetOptimizationPanel
           trip={trip}
           onApplyTripUpdate={onUpdateTripBudget}
-          isAdmin={isAdmin}
           requestedTab={requestedOptimizerTab}
           onRequestedTabHandled={() => setRequestedOptimizerTab(null)}
           forecastResult={forecastResult}

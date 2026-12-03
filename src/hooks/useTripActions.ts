@@ -6,7 +6,7 @@ import { applyScheduleChangesStrict, filterAlertsByRecommendation } from '../uti
 import { clearTripPendingOfflineSync } from '../utils/client/offlineStorage';
 import { cloneTripForTemplate, findMatchingActivityForWaypoint, recomputeTripActivityStats } from '../utils/trip/tripHelpers';
 import { getTripComparableJson } from '../utils/trip/tripRepository';
-import { countPassengerMembers, isUserTripOwnerOrAdmin } from '../utils/trip/tripJoinHelpers';
+import { countPassengerMembers, isTripOwner } from '../utils/trip/tripJoinHelpers';
 import { buildCalendarDayMeta, syncDaysWithStartDate, syncTripRouteMetadata } from '../utils/route/tripRouteSync';
 import {
   AuthSessionError,
@@ -50,7 +50,6 @@ interface UseTripActionsOptions {
   trip: TripData | null;
   trips: TripData[];
   authUserId: string | null;
-  authUserRole?: 'user' | 'admin';
   currentDayIndex: number;
   setTrip: Dispatch<SetStateAction<TripData | null>>;
   setTrips: Dispatch<SetStateAction<TripData[]>>;
@@ -100,7 +99,6 @@ export function useTripActions({
   trip,
   trips,
   authUserId,
-  authUserRole,
   currentDayIndex,
   setTrip,
   setTrips,
@@ -139,7 +137,7 @@ export function useTripActions({
 
   const ensureTripOwner = (targetTrip: TripData | null | undefined): targetTrip is TripData => {
     if (!targetTrip) return false;
-    if (!isUserTripOwnerOrAdmin(targetTrip, authUserId, authUserRole)) {
+    if (!isTripOwner(targetTrip, authUserId)) {
       showToast('Chỉ người tạo chuyến mới có quyền chỉnh sửa hoạt động và thay đổi trạng thái.', 'error');
       return false;
     }
@@ -868,7 +866,7 @@ export function useTripActions({
       });
     } catch (error) {
       if (error instanceof AuthSessionError) {
-        if (error.status === 403 && !isUserTripOwnerOrAdmin(trip, authUserId, authUserRole)) {
+        if (error.status === 403 && !isTripOwner(trip, authUserId)) {
           showToast(error.message || 'Bạn chỉ có thể điểm danh cho bản thân hoặc người thân do mình đăng ký.', 'error');
           return;
         }
@@ -876,7 +874,7 @@ export function useTripActions({
         showToast('Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị vô hiệu hóa.', 'error');
         return;
       }
-      if (shouldSkipFullTripFallback || !isUserTripOwnerOrAdmin(trip, authUserId, authUserRole)) {
+      if (shouldSkipFullTripFallback || !isTripOwner(trip, authUserId)) {
         showToast(error instanceof Error ? error.message : 'Không thể lưu trạng thái điểm danh.', 'error');
         return;
       }

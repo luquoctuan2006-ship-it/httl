@@ -308,7 +308,7 @@ test('optimizeDayActivitiesByRoute resolves time overlaps even when TSP order st
         {
           id: 'wp-custom-1',
           code: '09',
-          name: 'Điểm Admin thêm riêng',
+          name: 'Điểm tùy chỉnh',
           status: 'pending',
           lat: 16.01,
           lng: 108.22,

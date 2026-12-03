@@ -42,18 +42,7 @@ export function initFirebaseAdmin(rootDir: string): FirebaseAdminContext {
   }
 
   if (!hasServiceAccountCredentials) {
-    let fallbackProjectId = process.env.VITE_FIREBASE_PROJECT_ID?.trim() || '';
-    const appletConfigPath = path.resolve(rootDir, 'firebase-applet-config.json');
-    if (!fallbackProjectId && existsSync(appletConfigPath)) {
-      try {
-        const appletConfig = JSON.parse(readFileSync(appletConfigPath, 'utf8')) as { projectId?: string };
-        if (typeof appletConfig.projectId === 'string') {
-          fallbackProjectId = appletConfig.projectId.trim();
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    const fallbackProjectId = process.env.VITE_FIREBASE_PROJECT_ID?.trim() || '';
 
     try {
       firebaseApp = getApps()[0] || initializeApp(fallbackProjectId ? { projectId: fallbackProjectId } : undefined);

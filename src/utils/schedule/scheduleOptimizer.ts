@@ -1,5 +1,5 @@
 /**
- * Điều phối tối ưu lịch trình: dựng prompt từ dữ liệu thật + quy tắc Admin,
+ * Điều phối tối ưu lịch trình: dựng prompt từ dữ liệu thật + quy tắc vận hành,
  * gọi AI, rồi LỌC mọi kết quả qua bộ kiểm tra khả thi.
  *
  * Phụ thuộc bên ngoài (gọi Gemini, bộ dự phòng) được truyền vào để test được
@@ -166,7 +166,7 @@ export async function runOptimization(payload: Record<string, unknown>, deps: Op
 
 /**
  * Bộ tối ưu hóa dự phòng theo quy tắc (Rule-based Fallback Optimizer).
- * Chạy trực tiếp trên DỮ LIỆU THỰC của chuyến đi và quy tắc Admin hiện hành:
+ * Chạy trực tiếp trên dữ liệu thực của chuyến đi và quy tắc vận hành hiện hành:
  *  - Phân tích ngày có cảnh báo hoặc hoạt động cần xử lý.
  *  - Dùng đúng activityId thực tế của hoạt động (không bịa ID, không ghép theo tên).
  *  - Tính toán thời gian hợp lệ tuân thủ: khung giờ ngày, khoảng đệm buffer, không chồng giờ.

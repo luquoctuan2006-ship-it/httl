@@ -1,7 +1,6 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import type { Firestore } from 'firebase-admin/firestore';
-import { isAdminUser } from '../../utils/trip/tripRepository';
 
 type AuthenticatedRequest = Request & { authUser?: DecodedIdToken };
 
@@ -31,7 +30,7 @@ export function createGeminiJobsRouter({ requireAuth, getFirestore }: GeminiJobs
         result?: unknown;
         error?: string;
       };
-      if (job.ownerUid !== req.authUser!.uid && !isAdminUser(req.authUser)) {
+      if (job.ownerUid !== req.authUser!.uid) {
         return res.status(404).json({ success: false, error: 'Không tìm thấy job AI' });
       }
 

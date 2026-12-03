@@ -35,8 +35,6 @@ export function useAuthSession() {
       }
 
       try {
-        // Quyền admin chỉ lấy từ custom claim `role` đã được Firebase ký.
-        const token = await user.getIdTokenResult();
         const pendingName = getPendingRegisteredDisplayName(user.uid);
         const resolvedName =
           user.displayName || pendingName || user.email?.split('@')[0] || 'Người dùng';
@@ -47,7 +45,6 @@ export function useAuthSession() {
           id: user.uid,
           name: resolvedName,
           email: user.email || '',
-          role: token.claims.role === 'admin' ? 'admin' : 'user',
         });
       } catch {
         setAuthUser(null);

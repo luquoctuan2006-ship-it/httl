@@ -55,7 +55,6 @@ interface MembersViewProps {
   onRemoveGuestCompanion?: (memberId: string) => Promise<void>;
   onOpenGuestModeWithCode?: (joinCode: string, guestName?: string) => Promise<void>;
   onLeaveTrip?: () => Promise<void>;
-  isAdmin?: boolean;
 }
 
 export const MembersView: React.FC<MembersViewProps> = ({
@@ -106,7 +105,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
 
-  // Modal Add Member state (Owner/Admin)
+  // Modal Add Member state (Owner)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<string>('Khách du lịch');
@@ -114,14 +113,14 @@ export const MembersView: React.FC<MembersViewProps> = ({
   const [newPreference, setNewPreference] = useState('');
   const [newAttendance, setNewAttendance] = useState<'Có mặt' | 'Vắng mặt' | 'Chưa điểm danh'>('Chưa điểm danh');
 
-  // Modal Edit Member state (Owner/Admin)
+  // Modal Edit Member state (Owner)
   const [editingMember, setEditingMember] = useState<TripMember | null>(null);
   const [editName, setEditName] = useState('');
   const [editRole, setEditRole] = useState<string>('Khách du lịch');
   const [editPhone, setEditPhone] = useState('');
   const [editPreference, setEditPreference] = useState('');
 
-  // Delete confirm state (Owner/Admin)
+  // Delete confirm state (Owner)
   const [deletingMemberId, setDeletingMemberId] = useState<string | null>(null);
   const [isSavingMember, setIsSavingMember] = useState(false);
   const [isDeletingMember, setIsDeletingMember] = useState(false);

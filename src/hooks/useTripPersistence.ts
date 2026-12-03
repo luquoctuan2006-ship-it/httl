@@ -12,7 +12,7 @@ import {
   saveOfflineTripsCacheDetailed,
 } from '../utils/client/offlineStorage';
 import { getTripComparableJson } from '../utils/trip/tripRepository';
-import { isUserTripOwnerOrAdmin } from '../utils/trip/tripJoinHelpers';
+import { isTripOwner } from '../utils/trip/tripJoinHelpers';
 import {
   AuthSessionError,
   offloadTripReceipts,
@@ -22,7 +22,6 @@ import {
 
 interface UseTripPersistenceOptions {
   authUserId: string | null;
-  authUserRole?: 'user' | 'admin';
   isOnline: boolean;
   onClearAuthUser: () => void;
   setCurrentDayIndex: (dayIndex: number) => void;
@@ -36,7 +35,6 @@ interface UseTripPersistenceOptions {
 
 export function useTripPersistence({
   authUserId,
-  authUserRole,
   isOnline,
   onClearAuthUser,
   setCurrentDayIndex,
@@ -502,7 +500,7 @@ export function useTripPersistence({
     try {
       for (const pendingId of cache.pendingSyncIds) {
         const queuedTrip = cache.trips.find((t) => t.id === pendingId);
-        if (!queuedTrip || !isUserTripOwnerOrAdmin(queuedTrip, authUserId, authUserRole)) {
+        if (!queuedTrip || !isTripOwner(queuedTrip, authUserId)) {
           clearTripPendingOfflineSync(authUserId, pendingId);
           continue;
         }
@@ -570,7 +568,7 @@ export function useTripPersistence({
     } finally {
       isSyncingOfflineRef.current = false;
     }
-  }, [applySavedTripState, authUserId, authUserRole, isOnline, conflictState, executeTripPut, performSignOutAndClearCache, showToast, warnIfQuotaExceeded]);
+  }, [applySavedTripState, authUserId, isOnline, conflictState, executeTripPut, performSignOutAndClearCache, showToast, warnIfQuotaExceeded]);
 
   useEffect(() => {
     if (
@@ -585,7 +583,7 @@ export function useTripPersistence({
     }
   }, [isOnline, authUserId, tripsLoaded, pendingSyncCount, conflictState, syncPendingOfflineTrips]);
 
-  // Autosave trip changes qua hàng đợi tuần tự (single-flight) — chỉ chạy cho chủ chuyến hoặc Admin
+  // Autosave trip changes qua hàng đợi tuần tự (single-flight) — chỉ chạy cho chủ chuyến
   useEffect(() => {
     if (
       !authUserId ||
@@ -593,7 +591,7 @@ export function useTripPersistence({
       trip.isSummary ||
       loadedTripUserId !== authUserId ||
       conflictState ||
-      !isUserTripOwnerOrAdmin(trip, authUserId, authUserRole)
+      !isTripOwner(trip, authUserId)
     ) {
       return;
     }
@@ -609,7 +607,7 @@ export function useTripPersistence({
           !liveTrip ||
           liveTrip.id !== tripIdSnapshot ||
           liveTrip.isSummary ||
-          !isUserTripOwnerOrAdmin(liveTrip, authUserId, authUserRole)
+          !isTripOwner(liveTrip, authUserId)
         ) {
           return;
         }
@@ -674,7 +672,7 @@ export function useTripPersistence({
     }, 300);
 
     return () => window.clearTimeout(timeout);
-  }, [trip, authUserId, authUserRole, loadedTripUserId, conflictState, executeTripPut, performSignOutAndClearCache, showToast, queueTripOffline, clearPendingOfflineState, applySavedTripState]);
+  }, [trip, authUserId, loadedTripUserId, conflictState, executeTripPut, performSignOutAndClearCache, showToast, queueTripOffline, clearPendingOfflineState, applySavedTripState]);
 
   const applyAuthoritativeTripUpdate = useCallback(
     (serverTrip: TripData, options?: { select?: boolean; prependIfNew?: boolean }) => {
@@ -731,7 +729,7 @@ export function useTripPersistence({
 
   const saveTripToFirestore = useCallback(async (updatedTrip: TripData, successMessage?: string): Promise<boolean> => {
     if (updatedTrip.isSummary) return false;
-    if (!isUserTripOwnerOrAdmin(updatedTrip, authUserId, authUserRole)) {
+    if (!isTripOwner(updatedTrip, authUserId)) {
       showToast('Hành khách không có quyền chỉnh sửa toàn bộ chuyến đi.', 'info');
       return false;
     }
@@ -808,7 +806,7 @@ export function useTripPersistence({
       showToast('Không thể kết nối máy chủ — thay đổi đã được lưu tạm ngoại tuyến.', 'error');
       return false;
     }
-  }, [applySavedTripState, authUserId, authUserRole, clearPendingOfflineState, executeTripPut, performSignOutAndClearCache, queueTripOffline, showToast]);
+  }, [applySavedTripState, authUserId, clearPendingOfflineState, executeTripPut, performSignOutAndClearCache, queueTripOffline, showToast]);
 
   const handleKeepLocalConflict = useCallback(async () => {
     if (!conflictState) return;

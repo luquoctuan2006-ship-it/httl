@@ -202,6 +202,77 @@ test('solveTtdpCandidateSelection tôn trọng ngân sách tối đa và tạo l
   assert.equal(solved.solverMethod, 'branch_and_bound_exact');
 });
 
+test('TTDP trừ chi phí hoạt động đã chọn khỏi ngân sách trước khi thêm điểm mới', () => {
+  const candidates: CandidatePlaceItem[] = [
+    {
+      id: 'cheap-sight',
+      name: 'Điểm tham quan rẻ',
+      category: 'sightseeing',
+      categoryGroup: 'sightseeing',
+      location: 'Đà Lạt',
+      estimatedCost: 1_500_000,
+      openHours: '07:00 - 17:00',
+      suggestedDay: 1,
+      description: '',
+      reason: '',
+      onRoute: true,
+      coordinates: { lat: 11.94, lng: 108.44 },
+    },
+    {
+      id: 'expensive-sight',
+      name: 'Điểm tham quan đắt',
+      category: 'sightseeing',
+      categoryGroup: 'sightseeing',
+      location: 'Đà Lạt',
+      estimatedCost: 3_000_000,
+      openHours: '07:00 - 17:00',
+      suggestedDay: 1,
+      description: '',
+      reason: '',
+      onRoute: true,
+      coordinates: { lat: 11.95, lng: 108.45 },
+    },
+  ];
+
+  const days: EditableAiDay[] = [
+    {
+      dayIndex: 1,
+      dateLabel: 'T6 01',
+      dayName: 'T6',
+      dateNum: 1,
+      fullDate: 'Thứ Sáu, 01/05',
+      confirmedCount: 1,
+      pendingCount: 0,
+      activities: [
+        {
+          id: 'existing-hotel',
+          timeStart: '14:00',
+          timeEnd: '15:00',
+          title: 'Khách sạn đã chọn',
+          location: 'Đà Lạt',
+          status: 'Đã xác nhận',
+          type: 'hotel',
+          details: '',
+          cost: 6_000_000,
+          selected: true,
+        },
+      ],
+    },
+  ];
+
+  const solved = solveTtdpCandidateSelection({
+    candidates,
+    days,
+    budgetTargetVnd: 8_000_000,
+    planningMethod: 'balanced',
+    rules: parseRules(null),
+  });
+
+  assert.ok(solved.estimatedTotalVnd <= 8_000_000);
+  assert.ok(solved.selectedCandidateIds.includes('cheap-sight'));
+  assert.ok(!solved.selectedCandidateIds.includes('expensive-sight'));
+});
+
 test('benchmarkDayRoutingAlgorithms trả về đầy đủ 5 thuật toán với metric hợp lệ', () => {
   const day: DaySchedule = {
     dayIndex: 1,

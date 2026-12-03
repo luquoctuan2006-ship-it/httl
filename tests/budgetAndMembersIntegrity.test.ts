@@ -403,7 +403,7 @@ test('Members #1-#7: orphan guest cascade cleanup, passengerCount excludes staff
       ...initialTrip,
       members: initialTrip.members.filter((m) => m.uid !== 'user-b'),
     },
-    { uid: 'owner-a', role: 'user' },
+    { uid: 'owner-a' },
     () => '2026-09-01T00:00:00Z',
   );
 

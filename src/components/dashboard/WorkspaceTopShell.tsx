@@ -24,7 +24,6 @@ export interface WorkspaceTabItem {
 interface WorkspaceTopShellProps {
   trip: TripData | null;
   authUser: AuthUser;
-  role: 'user' | 'admin';
   currentTab: string;
   tabs: WorkspaceTabItem[];
   secondaryTabs?: WorkspaceTabItem[];
@@ -48,7 +47,6 @@ interface WorkspaceTopShellProps {
 export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   trip,
   authUser,
-  role,
   currentTab,
   tabs,
   secondaryTabs = [],
@@ -68,7 +66,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
   isTripParticipant = false,
   currentUserUid,
 }) => {
-  const isAdminMode = role === 'admin';
   const inputRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const lastHandledQueryRef = useRef('');
@@ -191,20 +188,12 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
     onSelectMember,
   ]);
 
-  const isTripContextTab = !['trips', 'users', 'ai'].includes(currentTab);
+  const isTripContextTab = currentTab !== 'trips';
   const pageTitle = isTripContextTab
     ? trip
       ? trip.title
-      : isAdminMode
-        ? 'Không gian điều phối quản trị'
-        : 'Chưa chọn chuyến đi'
-    : currentTab === 'users'
-      ? 'Quản lý người dùng'
-      : currentTab === 'ai'
-        ? 'Quản lý gợi ý thông minh'
-        : isAdminMode
-          ? 'Danh sách chuyến đi hệ thống'
-          : 'Danh sách chuyến đi của bạn';
+      : 'Chưa chọn chuyến đi'
+    : 'Danh sách chuyến đi của bạn';
 
   return (
     <>
@@ -215,7 +204,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => onSelectTab(isAdminMode ? 'trips' : 'schedule')}
+              onClick={() => onSelectTab('schedule')}
               className="flex items-center gap-2 text-sm font-bold text-[#2F3437] hover:text-[#1F6E58] transition cursor-pointer shrink-0"
             >
               <span className="w-7 h-7 rounded-md bg-[#1F6E58] text-white flex items-center justify-center shrink-0">
@@ -224,11 +213,6 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
               <span className="tracking-tight">Voyager</span>
             </button>
 
-            {isAdminMode && (
-              <span className="text-[11px] font-semibold text-[#1F6E58] bg-[#EBF5F1] px-2 py-0.5 rounded shrink-0">
-                Quản trị
-              </span>
-            )}
           </div>
 
           {/* Center/Right: Global Search + Compact Actions */}
@@ -478,9 +462,7 @@ export const WorkspaceTopShell: React.FC<WorkspaceTopShellProps> = ({
 
                 {!isTripContextTab && (
                   <p className="text-xs text-zinc-500 mt-1">
-                    {isAdminMode
-                      ? 'Theo dõi toàn bộ chuyến đi, tài khoản người dùng và cấu hình điều phối.'
-                      : 'Quản lý lịch trình từng ngày, tuyến đường thực tế, thành viên và ngân sách.'}
+                    Quản lý lịch trình từng ngày, tuyến đường thực tế, thành viên và ngân sách.
                   </p>
                 )}
               </div>

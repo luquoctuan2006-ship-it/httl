@@ -31,7 +31,7 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
     runScheduleOptimization,
     requireFirestore,
   } = dependencies;
-  // API Route: Generate personalized itinerary using Gemini (User đã đăng nhập sử dụng; Admin giám sát qua log)
+  // API Route: Generate personalized itinerary using Gemini for the authenticated user.
   app.post('/api/gemini/generate-itinerary', requireAuth, aiRateLimiter, async (req: AuthenticatedRequest, res) => {
     if (!ai) {
       return res.status(503).json({
@@ -122,7 +122,7 @@ export function registerGeminiRoutes(app: Express, dependencies: GeminiRouteDepe
     }
   });
   
-  // API Route: Optimize active schedule based on real-time factors (User đã đăng nhập sử dụng; Admin giám sát qua log)
+  // API Route: Optimize the active schedule based on real-time factors.
   app.post('/api/gemini/optimize-schedule', requireAuth, aiRateLimiter, async (req: AuthenticatedRequest, res) => {
     const userActor = req.authUser?.email || 'Người dùng';
     let payload: Awaited<ReturnType<typeof buildOptimizePayload>>;

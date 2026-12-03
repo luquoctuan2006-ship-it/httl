@@ -4,7 +4,7 @@ import { initialTripData } from './fixtures/mockData';
 import { buildOptimizePrompt, pickTripForOptimization, runOptimization } from '../src/utils/schedule/scheduleOptimizer';
 import { parseRules } from '../src/utils/schedule/scheduleValidator';
 
-const adminRules = {
+const scheduleRules = {
   bufferMinutes: '20',
   startHour: '07:30',
   endHour: '21:30',
@@ -20,7 +20,7 @@ const payload = () => ({
   currentTrip: pickTripForOptimization(initialTripData),
   alertDetails: [{ id: 'a1', title: 'Mưa lớn đèo Hải Vân', category: 'weather' }],
   userGoal: 'an toàn',
-  rules: adminRules,
+  rules: scheduleRules,
 });
 
 const goodRec = {
@@ -67,8 +67,8 @@ test('pickTripForOptimization giữ đủ hoạt động (không cắt còn 5) c
   assert.deepEqual(pickTripForOptimization(null).days, []);
 });
 
-test('prompt chứa quy tắc Admin, ưu tiên đang bật và yêu cầu activityId có thật', () => {
-  const rules = parseRules({ ...adminRules, bufferMinutes: '25', optimizationPriorities: { ...adminRules.optimizationPriorities, elderlyPacing: true } });
+test('prompt chứa quy tắc vận hành, ưu tiên đang bật và yêu cầu activityId có thật', () => {
+  const rules = parseRules({ ...scheduleRules, bufferMinutes: '25', optimizationPriorities: { ...scheduleRules.optimizationPriorities, elderlyPacing: true } });
   const prompt = buildOptimizePrompt(payload(), rules);
   assert.match(prompt, /Khởi hành đi Lăng Cô/);
   assert.match(prompt, /act-11/);
@@ -154,13 +154,13 @@ test('AI lỗi → dùng bộ dự phòng nhưng vẫn bị kiểm tra: đề xu
   assert.equal(result.dispatcherNotice, undefined);
 });
 
-test('quy tắc trong payload quyết định kết quả (đổi cấu hình Admin → đổi kết luận)', async () => {
+test('quy tắc trong payload quyết định kết quả', async () => {
   const ask = async () => ({ recommendations: [overlapRec] });
   const strict = await runOptimization(payload(), { ask, fallback: () => ({}), warn: () => undefined });
   assert.equal(strict.recommendations.length, 0);
 
   const relaxed = await runOptimization(
-    { ...payload(), rules: { ...adminRules, conflictChecks: { ...adminRules.conflictChecks, overlapTime: false, impossibleTransit: false } } },
+    { ...payload(), rules: { ...scheduleRules, conflictChecks: { ...scheduleRules.conflictChecks, overlapTime: false, impossibleTransit: false } } },
     { ask, fallback: () => ({}) },
   );
   assert.equal(relaxed.recommendations.length, 1);
@@ -168,7 +168,7 @@ test('quy tắc trong payload quyết định kết quả (đổi cấu hình Ad
   // Không có rules trong payload → dùng defaultRules của server.
   const viaDefault = await runOptimization(
     { ...payload(), rules: undefined },
-    { ask, fallback: () => ({}), defaultRules: { ...adminRules, conflictChecks: { ...adminRules.conflictChecks, overlapTime: false, impossibleTransit: false } } },
+    { ask, fallback: () => ({}), defaultRules: { ...scheduleRules, conflictChecks: { ...scheduleRules.conflictChecks, overlapTime: false, impossibleTransit: false } } },
   );
   assert.equal(viaDefault.recommendations.length, 1);
 });

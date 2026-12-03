@@ -13,7 +13,7 @@ import {
   guestTripToReadOnlyTripData,
   isJoinCodeActive,
   isJoinCodeExpired,
-  isUserTripOwnerOrAdmin,
+  isTripOwner,
   isValidJoinCodeFormat,
   normalizeJoinCode,
   sanitizeTripForGuest,
@@ -26,7 +26,7 @@ import {
 } from '../src/utils/client/guestSession';
 import {
   canAccessTrip,
-  isTripOwnerOrAdmin,
+  isTripOwner as isServerTripOwner,
   upsertTripForUser,
   type FirestoreDbLike,
 } from '../src/utils/trip/tripRepository';
@@ -214,9 +214,10 @@ test('participant HK user can read trip but cannot overwrite full trip via upser
     ],
   };
 
-  assert.equal(canAccessTrip(tripDoc, { uid: 'user-b', role: 'user' }), true);
-  assert.equal(isTripOwnerOrAdmin(tripDoc, { uid: 'user-b', role: 'user' }), false);
-  assert.equal(isUserTripOwnerOrAdmin(tripDoc, 'user-b', 'user'), false);
+  assert.equal(canAccessTrip(tripDoc, { uid: 'user-b' }), true);
+  assert.equal(isServerTripOwner(tripDoc, { uid: 'user-b' }), false);
+  assert.equal(isTripOwner(tripDoc, 'user-b'), false);
+  assert.equal(isServerTripOwner(tripDoc, { uid: 'user-a' }), true);
 
   const db = createMockDb({ [tripDoc.id]: tripDoc });
 
@@ -224,7 +225,7 @@ test('participant HK user can read trip but cannot overwrite full trip via upser
   const forbiddenOutcome = await upsertTripForUser(
     db,
     { ...tripDoc, title: 'Hacked title' },
-    { uid: 'user-b', role: 'user' },
+    { uid: 'user-b' },
     () => new Date().toISOString(),
   );
   assert.equal(forbiddenOutcome.status, 'forbidden');
@@ -236,13 +237,13 @@ test('participant HK user can read trip but cannot overwrite full trip via upser
       ...tripDoc,
       members: tripDoc.members.filter((m) => m.uid !== 'user-b'),
     },
-    { uid: 'user-a', role: 'user' },
+    { uid: 'user-a' },
     () => new Date().toISOString(),
   );
   assert.equal(ownerUpdateOutcome.status, 'ok');
   if (ownerUpdateOutcome.status === 'ok') {
     assert.deepEqual(ownerUpdateOutcome.trip.participantUids || [], []);
-    assert.equal(canAccessTrip(ownerUpdateOutcome.trip, { uid: 'user-b', role: 'user' }), false);
+    assert.equal(canAccessTrip(ownerUpdateOutcome.trip, { uid: 'user-b' }), false);
   }
 });
 

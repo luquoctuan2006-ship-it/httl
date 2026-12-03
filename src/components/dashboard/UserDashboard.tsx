@@ -4,7 +4,7 @@ import { TimelineSchedule } from "./TimelineSchedule";
 import { OfflineIndicator } from "./OfflineIndicator";
 import { TripData, Activity, TripMember, Waypoint } from "../../types/travel";
 import { AuthUser } from "../../types/auth";
-import { isUserTripOwnerOrAdmin } from "../../utils/trip/tripJoinHelpers";
+import { isTripOwner } from "../../utils/trip/tripJoinHelpers";
 import { isBudgetAlert } from "../../utils/trip/budgetAlerts";
 import { countUnreadAlerts, getSeenAlertIds, markAlertsAsSeen } from "../../utils/schedule/seenAlerts";
 import {
@@ -169,8 +169,8 @@ export function UserDashboard({
   isMemberRealtimeConnected?: boolean;
 }) {
 
-  const isTripOwner = trip ? isUserTripOwnerOrAdmin(trip, authUser.id, authUser.role) : true;
-  const isParticipant = Boolean(trip && !isTripOwner);
+  const isOwner = trip ? isTripOwner(trip, authUser.id) : true;
+  const isParticipant = Boolean(trip && !isOwner);
   const visibleTripAlerts = trip
     ? isParticipant
       ? (trip.alerts || []).filter((a) => !isBudgetAlert(a))
@@ -250,7 +250,6 @@ export function UserDashboard({
       <WorkspaceTopShell
         trip={trip}
         authUser={authUser}
-        role="user"
         currentTab={currentTab}
         tabs={workspaceTabs}
         onSelectTab={(tab) => setCurrentTab(tab)}
@@ -268,7 +267,7 @@ export function UserDashboard({
         onSelectLocation={() => setCurrentTab("map")}
         onSelectMember={() => setCurrentTab("members")}
         onToggleAttendance={handleToggleMemberAttendance}
-        onRefreshCoverPhoto={trip && isTripOwner ? onRefreshCoverPhoto : undefined}
+        onRefreshCoverPhoto={trip && isOwner ? onRefreshCoverPhoto : undefined}
         onOpenCreateTrip={onOpenAIPlanner || (() => setIsAIPlannerOpen(true))}
         onOpenJoinTrip={onOpenJoinModal}
         onOpenAccount={onOpenAccount}
@@ -357,15 +356,15 @@ export function UserDashboard({
                       onSelectActivity={(act) => setSelectedActivity(act)}
                       filterMode={filterMode}
                       onToggleFilterMode={() => setFilterMode(filterMode === "timeline" ? "all" : "timeline")}
-                      canAddActivity={isTripOwner}
+                      canAddActivity={isOwner}
                       searchQuery={searchQuery}
                       onClearSearch={() => setSearchQuery("")}
-                      onUpdateStatus={isTripOwner ? handleUpdateActivityStatus : undefined}
-                      onAddDay={isTripOwner ? handleAddDay : undefined}
-                      onDeleteDay={isTripOwner ? handleDeleteDay : undefined}
-                      onUpdateDayNote={isTripOwner ? handleUpdateDayNote : undefined}
+                      onUpdateStatus={isOwner ? handleUpdateActivityStatus : undefined}
+                      onAddDay={isOwner ? handleAddDay : undefined}
+                      onDeleteDay={isOwner ? handleDeleteDay : undefined}
+                      onUpdateDayNote={isOwner ? handleUpdateDayNote : undefined}
                       onOpenOptimize={
-                        isTripOwner && onOpenScheduleOptimize
+                        isOwner && onOpenScheduleOptimize
                           ? () => onOpenScheduleOptimize("arrange")
                           : undefined
                       }
@@ -385,7 +384,7 @@ export function UserDashboard({
                         key={trip.id}
                         trip={trip}
                         onSelectWaypoint={onSelectWaypoint}
-                        onUpdateTrip={isTripOwner ? handleUpdateTrip : undefined}
+                        onUpdateTrip={isOwner ? handleUpdateTrip : undefined}
                         readOnly={isParticipant}
                         searchQuery={searchQuery}
                         onClearSearch={() => setSearchQuery("")}
@@ -402,16 +401,16 @@ export function UserDashboard({
                         tripId={trip.id}
                         members={trip.members}
                         onToggleStatus={handleToggleMemberAttendance}
-                        onUpdateMembers={isTripOwner ? handleUpdateMembers : undefined}
+                        onUpdateMembers={isOwner ? handleUpdateMembers : undefined}
                         searchQuery={searchQuery}
                         onClearSearch={() => setSearchQuery("")}
                         joinCode={trip.joinCode}
                         joinCodeEnabled={trip.joinCodeEnabled ?? true}
                         joinCodeExpiresAt={trip.joinCodeExpiresAt ?? null}
                         isRealtimeSyncActive={isMemberRealtimeConnected}
-                        isTripOwner={isTripOwner}
+                        isTripOwner={isOwner}
                         currentUserUid={authUser.id}
-                        onManageJoinCode={isTripOwner ? onManageJoinCode : undefined}
+                        onManageJoinCode={isOwner ? onManageJoinCode : undefined}
                         onAddGuestCompanion={onAddGuestCompanion}
                         onRemoveGuestCompanion={onRemoveGuestCompanion}
                         onOpenGuestModeWithCode={onOpenGuestModeWithCode}
@@ -426,7 +425,7 @@ export function UserDashboard({
                     <div className="rounded-xl bg-[#F7F6F3] border border-[#E6E4DF] p-8 text-center space-y-3">
                       <h3 className="text-base font-bold text-[#2F3437]">Thông tin ngân sách nội bộ</h3>
                       <p className="text-xs text-zinc-500 max-w-md mx-auto">
-                        Ngân sách và chứng từ chi phí chỉ hiển thị cho chủ chuyến đi hoặc quản trị viên.
+                        Ngân sách và chứng từ chi phí chỉ hiển thị cho chủ chuyến đi.
                       </p>
                       <button
                         type="button"
@@ -452,7 +451,7 @@ export function UserDashboard({
             )}
       </main>
 
-      {trip && isTripOwner && isAddActivityOpen && (
+      {trip && isOwner && isAddActivityOpen && (
         <Suspense fallback={null}>
           <AddActivityModal
             isOpen={isAddActivityOpen}
@@ -470,16 +469,16 @@ export function UserDashboard({
             isOpen={isAlertsModalOpen}
             onClose={() => setIsAlertsModalOpen(false)}
             alerts={visibleTripAlerts}
-            onDismissAlert={isTripOwner ? handleDismissAlert : undefined}
+            onDismissAlert={isOwner ? handleDismissAlert : undefined}
             onTriggerAI={
-              isTripOwner && onOpenScheduleOptimize
+              isOwner && onOpenScheduleOptimize
                 ? () => {
                     setIsAlertsModalOpen(false);
                     onOpenScheduleOptimize("ai");
                   }
                 : undefined
             }
-            onScanAlerts={isTripOwner ? onScanAlerts : undefined}
+            onScanAlerts={isOwner ? onScanAlerts : undefined}
             isScanningAlerts={isScanningAlerts}
           />
         </Suspense>
@@ -489,10 +488,10 @@ export function UserDashboard({
           <ActivityDetailModal
             activity={selectedActivity}
             onClose={() => setSelectedActivity(null)}
-            onUpdateStatus={isTripOwner ? handleUpdateActivityStatus : undefined}
-            onDeleteActivity={isTripOwner ? handleDeleteActivity : undefined}
-            onEditActivity={isTripOwner ? handleEditActivity : undefined}
-            canEdit={isTripOwner}
+            onUpdateStatus={isOwner ? handleUpdateActivityStatus : undefined}
+            onDeleteActivity={isOwner ? handleDeleteActivity : undefined}
+            onEditActivity={isOwner ? handleEditActivity : undefined}
+            canEdit={isOwner}
           />
         </Suspense>
       )}

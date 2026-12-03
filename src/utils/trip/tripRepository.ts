@@ -7,7 +7,6 @@ export const MAX_TRIP_DOC_BYTES = 900 * 1024; // 900 KiB — an toàn dưới gi
 
 export interface AuthTokenUser {
   uid: string;
-  role?: unknown;
 }
 
 export interface FirestoreDocSnapshotLike {
@@ -31,26 +30,21 @@ export interface FirestoreDbLike {
   runTransaction<T>(updateFunction: (transaction: FirestoreTransactionLike) => Promise<T>): Promise<T>;
 }
 
-export function isAdminUser(user?: AuthTokenUser) {
-  return user?.role === 'admin';
-}
-
-export function isTripOwnerOrAdmin(
+export function isTripOwner(
   trip: Partial<TripData> | null | undefined,
   user?: AuthTokenUser,
 ) {
   if (!trip || !user) return false;
-  return isAdminUser(user) || (!!trip.ownerId && trip.ownerId === user.uid);
+  return !!trip.ownerId && trip.ownerId === user.uid;
 }
 
-// Chủ chuyến, admin hoặc hành khách đã tham gia bằng mã mới được xem chuyến đi.
-// Chuyến cũ chưa có ownerId chỉ admin thấy (xem scripts/assign-trip-owner.ts để gán chủ).
+// Chủ chuyến hoặc hành khách đã tham gia bằng mã mới được xem chuyến đi.
 export function canAccessTrip(
   trip: Partial<TripData> | null | undefined,
   user?: AuthTokenUser,
 ) {
   if (!trip || !user) return false;
-  if (isTripOwnerOrAdmin(trip, user)) return true;
+  if (isTripOwner(trip, user)) return true;
   return Array.isArray(trip.participantUids) && trip.participantUids.includes(user.uid);
 }
 
@@ -150,7 +144,7 @@ export async function upsertTripForUser(
     const snap = await transaction.get(docRef);
     const existing = snap.exists ? normalizeTripData(snap.data()) : null;
 
-    if (existing && !isTripOwnerOrAdmin(existing, user)) {
+    if (existing && !isTripOwner(existing, user)) {
       return { status: 'forbidden' };
     }
 

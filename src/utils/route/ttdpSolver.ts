@@ -1523,10 +1523,37 @@ export function solveTtdpCandidateSelection(params: {
   } = params;
 
   const daysCount = Math.max(1, days.length);
+  const existingSelectedActivities = days.flatMap((day) =>
+    day.activities.filter((activity) => activity.selected && !activity.routeLeg),
+  );
+  const existingSelectedCostVnd = existingSelectedActivities.reduce(
+    (sum, activity) => sum + Math.max(0, Math.round(activity.cost || 0)),
+    0,
+  );
+  const existingSelectedCandidateIds = new Set(
+    existingSelectedActivities
+      .map((activity) => activity.sourceCandidateId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  const existingSelectedTitles = new Set(
+    existingSelectedActivities.map((activity) => normalizeVietnameseText(activity.title)).filter(Boolean),
+  );
   const availBudget =
-    budgetTargetVnd > 0 ? Math.max(0, Math.round(budgetTargetVnd - unitemizedBaseCostVnd)) : Infinity;
+    budgetTargetVnd > 0
+      ? Math.max(
+          0,
+          Math.round(
+            budgetTargetVnd - unitemizedBaseCostVnd - existingSelectedCostVnd,
+          ),
+        )
+      : Infinity;
 
-  const coordList = candidates
+  const additionalCandidates = candidates.filter((candidate) =>
+    !existingSelectedCandidateIds.has(candidate.id) &&
+    !existingSelectedTitles.has(normalizeVietnameseText(candidate.name)),
+  );
+
+  const coordList = additionalCandidates
     .map((c) => c.coordinates)
     .filter((c): c is { lat: number; lng: number } => Boolean(c));
   const centroid =
@@ -1554,7 +1581,7 @@ export function solveTtdpCandidateSelection(params: {
     if (pairs > 0) avgLegTransitMin = Math.min(90, Math.round(sumMin / pairs));
   }
 
-  const scored = candidates.map((cand) => ({
+  const scored = additionalCandidates.map((cand) => ({
     cand,
     utility: candidateUtilityScore(cand, planningMethod, selectedStopNames, budgetTargetVnd, centroid),
     durationMin: estimateCandidateDurationMinutes(cand, planningMethod),
@@ -1924,7 +1951,7 @@ export function solveTtdpCandidateSelection(params: {
       sum + d.activities.filter((a) => a.selected).reduce((s, a) => s + Math.max(0, Math.round(a.cost || 0)), 0),
     0,
   );
-  const estimatedTotalVnd = selectedCostVnd + (chosenSet.size > 0 ? unitemizedBaseCostVnd : 0);
+  const estimatedTotalVnd = selectedCostVnd + unitemizedBaseCostVnd;
   const utilityScore = chosenIndices.reduce((s, idx) => s + scored[idx].utility, 0);
 
   return {

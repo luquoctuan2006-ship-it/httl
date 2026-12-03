@@ -170,9 +170,8 @@ test('POST /api/trips and GET /api/trips/destination-photo resolve Pixabay cover
 
   registerTripManagementRoutes(app, {
     requireAuth: (req, _res, next) => {
-      (req as unknown as { authUser: { uid: string; role: string } }).authUser = {
+      (req as unknown as { authUser: { uid: string } }).authUser = {
         uid: 'owner-1',
-        role: 'user',
       };
       next();
     },

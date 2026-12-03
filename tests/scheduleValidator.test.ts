@@ -12,8 +12,8 @@ import {
   validateRecommendation,
 } from '../src/utils/schedule/scheduleValidator';
 
-// Quy tắc mặc định của Admin (đúng giá trị server đang dùng, kiểu chuỗi).
-const adminRules = {
+// Quy tắc mặc định của hệ thống (đúng giá trị server đang dùng, kiểu chuỗi).
+const scheduleRules = {
   bufferMinutes: '20',
   startHour: '07:30',
   endHour: '21:30',
@@ -23,7 +23,7 @@ const adminRules = {
   conflictChecks: { overlapTime: true, openingHoursMismatch: true, impossibleTransit: true, hotelCheckinConflict: true },
   optimizationPriorities: { costSaving: true, transitTimeMinimization: true, avoidHotNoonSun: true, elderlyPacing: false },
 };
-const rules = parseRules(adminRules);
+const rules = parseRules(scheduleRules);
 
 const rec = (changes: any[], extra: Record<string, unknown> = {}) => ({
   id: 'rec-test',
@@ -51,7 +51,7 @@ test('parseClock / parseTimeRange chấp nhận định dạng hợp lệ và t�
   assert.equal(parseTimeRange('08:30 — 10:30 — 12:00'), null);
 });
 
-test('parseRules đọc chuỗi của Admin và dùng mặc định khi cấu hình hỏng', () => {
+test('parseRules đọc chuỗi cấu hình và dùng mặc định khi cấu hình hỏng', () => {
   assert.equal(rules.bufferMinutes, 20);
   assert.equal(rules.dayStartMinutes, 7 * 60 + 30);
   assert.equal(rules.dayEndMinutes, 21 * 60 + 30);
@@ -66,7 +66,7 @@ test('parseRules đọc chuỗi của Admin và dùng mặc định khi cấu h�
 
 test('prompt chứa đúng giá trị quy tắc và ưu tiên đang bật', () => {
   const text = buildRulesPromptSection(parseRules({
-    ...adminRules,
+    ...scheduleRules,
     bufferMinutes: '25',
     optimizationPriorities: { costSaving: false, transitTimeMinimization: true, avoidHotNoonSun: false, elderlyPacing: true },
   }));
@@ -200,12 +200,12 @@ test('không đủ thời gian di chuyển giữa hai điểm có tọa độ b�
   assert.equal(enough.accepted, true, JSON.stringify(enough.errors));
 });
 
-test('tắt kiểm tra trong Admin thì kiểm tra tương ứng không chạy', () => {
-  const off = parseRules({ ...adminRules, conflictChecks: { ...adminRules.conflictChecks, impossibleTransit: false } });
+test('tắt kiểm tra trong cấu hình thì kiểm tra tương ứng không chạy', () => {
+  const off = parseRules({ ...scheduleRules, conflictChecks: { ...scheduleRules.conflictChecks, impossibleTransit: false } });
   const verdict = validateRecommendation(rec([{ activityId: 'b', newTime: '10:30 — 12:30' }], { targetDayIndex: 1 }), syntheticTrip, off);
   assert.equal(verdict.accepted, true);
 
-  const noOverlap = parseRules({ ...adminRules, conflictChecks: { ...adminRules.conflictChecks, overlapTime: false } });
+  const noOverlap = parseRules({ ...scheduleRules, conflictChecks: { ...scheduleRules.conflictChecks, overlapTime: false } });
   const overlapRec = rec([{ activityId: 'act-10', newTime: '12:00 — 15:00' }]);
   assert.equal(validateRecommendation(overlapRec, initialTripData, rules).accepted, false);
   assert.equal(validateRecommendation(overlapRec, initialTripData, noOverlap).accepted, true);
@@ -242,7 +242,7 @@ test('elderlyPacing nâng thời gian đệm tối thiểu lên 30 phút', () =>
   };
   const change = rec([{ activityId: 'b', newTime: '09:25 — 10:25' }], { targetDayIndex: 1 }); // đệm 25 phút
   assert.equal(validateRecommendation(change, trip, rules).accepted, true);
-  const elderly = parseRules({ ...adminRules, optimizationPriorities: { ...adminRules.optimizationPriorities, elderlyPacing: true } });
+  const elderly = parseRules({ ...scheduleRules, optimizationPriorities: { ...scheduleRules.optimizationPriorities, elderlyPacing: true } });
   const verdict = validateRecommendation(change, trip, elderly);
   assert.equal(verdict.accepted, false);
   assert.deepEqual(codes(verdict), ['BUFFER_TOO_SHORT']);
@@ -264,7 +264,7 @@ test('avoidHotNoonSun: đẩy điểm tham quan vào 11:30–13:30 chỉ là c�
   assert.deepEqual(verdict.warnings.map((w) => w.code), ['HOT_NOON']);
   assert.equal(verdict.recommendation.warnings[0].code, 'HOT_NOON');
 
-  const off = parseRules({ ...adminRules, optimizationPriorities: { ...adminRules.optimizationPriorities, avoidHotNoonSun: false } });
+  const off = parseRules({ ...scheduleRules, optimizationPriorities: { ...scheduleRules.optimizationPriorities, avoidHotNoonSun: false } });
   assert.deepEqual(validateRecommendation(change, trip, off).warnings, []);
 });
 

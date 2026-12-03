@@ -23,7 +23,7 @@ import {
 } from './utils/client/guestSession';
 import {
   isJoinCodeExpired,
-  isUserTripOwnerOrAdmin,
+  isTripOwner,
   isValidJoinCodeFormat,
   normalizeJoinCode,
 } from './utils/trip/tripJoinHelpers';
@@ -33,9 +33,6 @@ const AuthScreen = lazy(() =>
 );
 const GuestTripView = lazy(() =>
   import('./components/guest/GuestTripView').then((m) => ({ default: m.GuestTripView })),
-);
-const AdminDashboard = lazy(() =>
-  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard })),
 );
 const UserDashboard = lazy(() =>
   import('./components/dashboard/UserDashboard').then((m) => ({ default: m.UserDashboard })),
@@ -99,13 +96,11 @@ export default function App() {
     onAction?: () => void;
   } | null>(null);
 
-  const isAdminMode = authUser?.role === 'admin';
-
   useEffect(() => {
-    const sessionKey = authUser ? `${authUser.id}:${authUser.role}` : '';
+    const sessionKey = authUser?.id || '';
     if (sessionKey && prevAuthSessionRef.current !== sessionKey) {
       prevAuthSessionRef.current = sessionKey;
-      setCurrentTab(authUser?.role === 'admin' ? 'trips' : 'schedule');
+      setCurrentTab('schedule');
     } else if (!sessionKey) {
       prevAuthSessionRef.current = '';
     }
@@ -130,7 +125,6 @@ export default function App() {
 
   const persistence = useTripPersistence({
     authUserId,
-    authUserRole: authUser?.role,
     isOnline,
     onClearAuthUser: handleClearAuthAndGuest,
     setCurrentDayIndex,
@@ -140,7 +134,7 @@ export default function App() {
   const canScanActiveTrip = Boolean(
     authUser &&
       persistence.trip &&
-      isUserTripOwnerOrAdmin(persistence.trip, authUserId, authUser.role),
+      isTripOwner(persistence.trip, authUserId),
   );
 
   const {
@@ -168,7 +162,6 @@ export default function App() {
   const memberSync = useMemberRealtimeSync({
     trip: persistence.trip,
     authUserId,
-    authUserRole: authUser?.role,
     isOnline,
     hasConflict: Boolean(persistence.conflictState),
     latestTripRef: persistence.latestTripRef,
@@ -184,7 +177,6 @@ export default function App() {
     trip: persistence.trip,
     trips: persistence.trips,
     authUserId,
-    authUserRole: authUser?.role,
     currentDayIndex,
     setTrip: persistence.setTrip,
     setTrips: persistence.setTrips,
@@ -369,20 +361,15 @@ export default function App() {
   }, [authLoading, authUser, guestSession, urlGuestCode, handleOpenGuestModeWithCode]);
 
   useEffect(() => {
-    const adminExclusiveTabs = ['ai'];
-    if (!isAdminMode && adminExclusiveTabs.includes(currentTab)) {
-      setCurrentTab('schedule');
-      return;
-    }
     if (
       authUser &&
       persistence.trip &&
-      !isUserTripOwnerOrAdmin(persistence.trip, authUserId, authUser.role) &&
+      !isTripOwner(persistence.trip, authUserId) &&
       currentTab === 'budget'
     ) {
       setCurrentTab('schedule');
     }
-  }, [isAdminMode, currentTab, authUser, authUserId, persistence.trip]);
+  }, [currentTab, authUser, authUserId, persistence.trip]);
 
   useEffect(() => {
     const trip = persistence.trip;
@@ -396,15 +383,6 @@ export default function App() {
       }
     }
   }, [persistence.trip, currentDayIndex]);
-
-  const handleSelectTab = (tab: string) => {
-    const adminExclusiveTabs = ['ai'];
-    if (!isAdminMode && adminExclusiveTabs.includes(tab)) {
-      setCurrentTab('schedule');
-      return;
-    }
-    setCurrentTab(tab);
-  };
 
   if (guestSession) {
     return (
@@ -526,22 +504,14 @@ export default function App() {
   return (
     <>
       <Suspense fallback={<FullPageLoadingFallback message="Đang tải không gian làm việc..." />}>
-        {authUser.role === 'admin' ? (
-          <AdminDashboard
-            {...sharedDashboardProps}
-            handleSelectTab={handleSelectTab}
-            onEnsureFullTrip={persistence.ensureFullTrip}
-          />
-        ) : (
-          <UserDashboard
-            {...sharedDashboardProps}
-            notificationsEnabled={notificationsEnabled}
-            onToggleNotifications={() => void handleToggleNotifications()}
-            onOpenTraditionalPlanner={actions.handleOpenTraditionalPlanner}
-            onOpenJoinModal={() => setIsJoinTripModalOpen(true)}
-            onLeaveTrip={actions.handleLeaveTrip}
-          />
-        )}
+        <UserDashboard
+          {...sharedDashboardProps}
+          notificationsEnabled={notificationsEnabled}
+          onToggleNotifications={() => void handleToggleNotifications()}
+          onOpenTraditionalPlanner={actions.handleOpenTraditionalPlanner}
+          onOpenJoinModal={() => setIsJoinTripModalOpen(true)}
+          onLeaveTrip={actions.handleLeaveTrip}
+        />
       </Suspense>
 
       {persistence.hydratingTripId && (

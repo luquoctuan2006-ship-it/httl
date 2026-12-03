@@ -26,13 +26,6 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid != null;
     }
 
-    function isAdmin() {
-      return isSignedIn() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        (request.auth.token.email == 'luquoctuan2006@gmail.com' && request.auth.token.email_verified == true)
-      );
-    }
-
     function isValidMemberSyncItem(item) {
       return item is map &&
         item.keys().hasAll(['id', 'name', 'avatar', 'role', 'status']) &&
@@ -126,7 +119,7 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Backend-Only Admin-SDK Collections (Client SDK Access Blocked)
+    // Backend-only collections (Client SDK access blocked)
     // -------------------------------------------------------------------------
     match /trips/{tripId} {
       allow read, write: if false;
@@ -172,17 +165,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /admins/{adminUid} {
-      allow read: if isSignedIn() && request.auth.uid == adminUid;
-      allow write: if false;
-    }
-
     // -------------------------------------------------------------------------
     // Real-Time Member Sync Channel (/trip_member_sync)
     // -------------------------------------------------------------------------
     match /trip_member_sync/{tripId} {
       allow get: if isSignedIn() && isValidId(tripId) && (
-        isAdmin() ||
         resource == null ||
         existing().ownerId == request.auth.uid ||
         request.auth.uid in existing().participantUids
@@ -194,7 +181,7 @@ service cloud.firestore {
         isValidId(tripId) &&
         isValidTripMemberSync(incoming(), tripId) &&
         incoming().updatedByUid == request.auth.uid &&
-        (incoming().ownerId == request.auth.uid || isAdmin());
+        incoming().ownerId == request.auth.uid;
 
       allow update: if isSignedIn() &&
         isValidId(tripId) &&
@@ -202,8 +189,8 @@ service cloud.firestore {
         incoming().tripId == existing().tripId &&
         incoming().ownerId == existing().ownerId &&
         incoming().updatedByUid == request.auth.uid && (
-          // Action: Owner or Admin full member/join-code sync update
-          ((existing().ownerId == request.auth.uid || isAdmin()) &&
+          // Owner can update full member and join-code state.
+          (existing().ownerId == request.auth.uid &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'participantUids',
               'members',
@@ -231,14 +218,12 @@ service cloud.firestore {
         );
 
       allow delete: if isSignedIn() && isValidId(tripId) && (
-        isAdmin() ||
         (resource != null && existing().ownerId == request.auth.uid)
       );
 
       // Subcollection: Participant Join / Leave Signals
       match /join_signals/{signalUid} {
         allow get: if isSignedIn() && isValidId(tripId) && isValidId(signalUid) && (
-          isAdmin() ||
           signalUid == request.auth.uid ||
           (exists(/databases/$(database)/documents/trip_member_sync/$(tripId)) &&
             get(/databases/$(database)/documents/trip_member_sync/$(tripId)).data.ownerId == request.auth.uid)
@@ -246,7 +231,6 @@ service cloud.firestore {
 
         // Enforce query constraint on resource.data.ownerId without get()
         allow list: if isSignedIn() && (
-          isAdmin() ||
           resource.data.ownerId == request.auth.uid
         );
 
@@ -269,7 +253,6 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['action', 'updatedAt']);
 
         allow delete: if isSignedIn() && isValidId(tripId) && isValidId(signalUid) && (
-          isAdmin() ||
           signalUid == request.auth.uid ||
           (exists(/databases/$(database)/documents/trip_member_sync/$(tripId)) &&
             get(/databases/$(database)/documents/trip_member_sync/$(tripId)).data.ownerId == request.auth.uid)

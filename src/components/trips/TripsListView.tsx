@@ -20,7 +20,7 @@ import {
   getDestinationCoverImageSrc,
 } from '../../services/destinationPhotoClient';
 import { TripData } from '../../types/travel';
-import { isUserTripOwnerOrAdmin } from '../../utils/trip/tripJoinHelpers';
+import { isTripOwner } from '../../utils/trip/tripJoinHelpers';
 
 interface TripsListViewProps {
   trips: TripData[];
@@ -32,7 +32,6 @@ interface TripsListViewProps {
   onDeleteTrip?: (tripId: string) => void;
   onCloneTrip?: (trip: TripData) => void;
   readOnly?: boolean;
-  isAdmin?: boolean;
   currentUserUid?: string;
   searchQuery?: string;
   onClearSearch?: () => void;
@@ -135,7 +134,6 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
   onDeleteTrip,
   onCloneTrip,
   readOnly = false,
-  isAdmin = false,
   currentUserUid,
   searchQuery = '',
   onClearSearch,
@@ -175,9 +173,9 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
   const hasAnyOwnedTrip = useMemo(
     () =>
       trips.some((t) =>
-        isUserTripOwnerOrAdmin(t, currentUserUid, isAdmin ? 'admin' : 'user'),
+        isTripOwner(t, currentUserUid),
       ),
-    [trips, currentUserUid, isAdmin],
+    [trips, currentUserUid],
   );
 
   const effectiveSortMode: SortMode =
@@ -244,7 +242,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
               className="h-8 flex items-center gap-1.5 px-3.5 bg-[#1F6E58] hover:bg-[#185745] text-white text-xs font-semibold rounded-md transition cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>{isAdmin ? 'Tạo tour mới' : 'Tạo chuyến đi'}</span>
+              <span>Tạo chuyến đi</span>
             </button>
           </div>
         )}
@@ -312,10 +310,10 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
       <div ref={menuContainerRef} className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {filteredTrips.map((trip) => {
           const isCurrent = currentTrip?.id === trip.id;
-          const isOwnerOrAdmin = isUserTripOwnerOrAdmin(trip, currentUserUid, isAdmin ? 'admin' : 'user');
+          const isOwner = isTripOwner(trip, currentUserUid);
           const route = `${trip.originFull} → ${trip.destinationFull}`;
           const budget = `${((trip.budgetTotal || 0) / 1_000_000).toLocaleString('vi-VN')} triệu`;
-          const hasOverflowActions = !readOnly && isOwnerOrAdmin && Boolean(onCloneTrip || onEditTrip || onDeleteTrip);
+          const hasOverflowActions = !readOnly && isOwner && Boolean(onCloneTrip || onEditTrip || onDeleteTrip);
           const menuOpen = openMenuTripId === trip.id;
 
           return (
@@ -345,7 +343,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                     >
                       {trip.status}
                     </span>
-                    {!isOwnerOrAdmin && (
+                    {!isOwner && (
                       <>
                         <span aria-hidden="true" className="text-zinc-300">·</span>
                         <span className="text-zinc-500">Hành khách</span>
@@ -432,7 +430,7 @@ export const TripsListView: React.FC<TripsListViewProps> = ({
                   <span>{trip.dates || `${trip.totalDays} ngày`}</span>
                 </span>
                 <span className="font-semibold text-[#2F3437]">
-                  {isOwnerOrAdmin ? `${budget} · ` : ''}{trip.membersTotal} khách
+                  {isOwner ? `${budget} · ` : ''}{trip.membersTotal} khách
                 </span>
               </div>
             </div>

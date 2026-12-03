@@ -72,7 +72,7 @@ function createInMemoryFirestore(initial?: Record<string, Record<string, unknown
 
 test('Optimistic concurrency (real upsertTripForUser): consecutive saves increment version smoothly (v1 -> v2 -> v3)', async () => {
   const { db, collections } = createInMemoryFirestore();
-  const user = { uid: 'user-test-123', role: 'user' as const };
+  const user = { uid: 'user-test-123' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   // Lần lưu 1: Khởi tạo chuyến ban đầu (chưa có version) -> server cấp v1
@@ -113,7 +113,7 @@ test('Optimistic concurrency (real upsertTripForUser): consecutive saves increme
 
 test('Optimistic concurrency (real upsertTripForUser): stale client version is rejected with 409 conflict', async () => {
   const { db } = createInMemoryFirestore();
-  const user = { uid: 'user-test-123', role: 'user' as const };
+  const user = { uid: 'user-test-123' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   // Khởi tạo chuyến lên v1
@@ -137,10 +137,10 @@ test('Optimistic concurrency (real upsertTripForUser): stale client version is r
   }
 });
 
-test('Authorization (real upsertTripForUser): another non-admin user is forbidden and ownerId cannot be spoofed', async () => {
+test('Authorization (real upsertTripForUser): another user is forbidden and ownerId cannot be spoofed', async () => {
   const { db, collections } = createInMemoryFirestore();
-  const owner = { uid: 'owner-1', role: 'user' as const };
-  const attacker = { uid: 'attacker-2', role: 'user' as const };
+  const owner = { uid: 'owner-1' };
+  const attacker = { uid: 'attacker-2' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   const trip = normalizeTripData({ id: 'trip-owned', title: 'Chuyến riêng tư', ownerId: 'spoofed-owner' });
@@ -153,23 +153,7 @@ test('Authorization (real upsertTripForUser): another non-admin user is forbidde
   assert.equal(attackRes.status, 'forbidden');
 });
 
-function validateCost(c: unknown): boolean {
-  if (!c || typeof c !== 'object') return false;
-  const item = c as Record<string, unknown>;
-  const id = typeof item.id === 'string' && item.id.trim();
-  const name = typeof item.item === 'string' && item.item.trim();
-  const price = typeof item.price === 'string' && item.price.trim();
-  return Boolean(id && name && price);
-}
-
-test('Admin config: validates referenceCosts schema', () => {
-  assert.equal(validateCost({ id: 'cost-1', item: 'Vé Bà Nà', price: '1.250.000 đ' }), true);
-  assert.equal(validateCost({ id: 'cost-1', item: '', price: '1.250.000 đ' }), false);
-  assert.equal(validateCost({ id: 'cost-1', item: 'Vé Bà Nà', price: '' }), false);
-  assert.equal(validateCost(null), false);
-});
-
-test('Admin config: whitelist filters conflictChecks keys matching UI and scheduleValidator', () => {
+test('System config: whitelist filters conflictChecks keys matching UI and scheduleValidator', () => {
   const allowedConflictKeysSet = new Set<string>(ALLOWED_CONFLICT_CHECK_KEYS);
 
   const candidateKeys = ['overlapTime', 'openingHoursMismatch', 'arbitraryHackerKey', 'prototypePollution'];
@@ -177,7 +161,7 @@ test('Admin config: whitelist filters conflictChecks keys matching UI and schedu
   assert.deepEqual(filtered, ['overlapTime', 'openingHoursMismatch']);
 });
 
-test('Admin config: dispatch rules payload passes key validation using canonical keys', () => {
+test('System config: dispatch rules payload passes key validation using canonical keys', () => {
   const allowedConflictKeysSet = new Set<string>(ALLOWED_CONFLICT_CHECK_KEYS);
   const allowedPriorityKeysSet = new Set<string>(ALLOWED_PRIORITY_KEYS);
 
@@ -276,7 +260,7 @@ test('getTripComparableJson excludes version from comparison to avoid autosave l
 
 test('Trip switching (A -> edit A -> save -> switch to B -> switch back to A) preserves latest edits and prevents stale overwrite', async () => {
   const { db } = createInMemoryFirestore();
-  const user = { uid: 'user-switch-1', role: 'user' as const };
+  const user = { uid: 'user-switch-1' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   const tripA = normalizeTripData({ id: 'trip-A', title: 'Chuyến A gốc', version: 1, days: [] });
@@ -331,7 +315,7 @@ test('Trip switching (A -> edit A -> save -> switch to B -> switch back to A) pr
 
 test('Optimistic concurrency (real upsertTripForUser): omitting version or sending invalid version on existing trip returns 409 conflict', async () => {
   const { db } = createInMemoryFirestore();
-  const user = { uid: 'user-strict-version', role: 'user' as const };
+  const user = { uid: 'user-strict-version' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   const initialTrip = normalizeTripData({ id: 'trip-strict-ver', title: 'Chuyến có phiên bản', days: [] });
@@ -359,7 +343,7 @@ test('Optimistic concurrency (real upsertTripForUser): omitting version or sendi
 
 test('computeAuthoritativeTripDerivedFields recomputes budget and member totals ignoring forged client totals', async () => {
   const { db } = createInMemoryFirestore();
-  const user = { uid: 'user-authoritative-1', role: 'user' as const };
+  const user = { uid: 'user-authoritative-1' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   const forgedTrip = normalizeTripData({
@@ -442,7 +426,7 @@ test('computeAuthoritativeTripDerivedFields recomputes budget and member totals 
 
 test('upsertTripForUser rejects oversized trip document exceeding MAX_TRIP_DOC_BYTES', async () => {
   const { db } = createInMemoryFirestore();
-  const user = { uid: 'user-size-guard', role: 'user' as const };
+  const user = { uid: 'user-size-guard' };
   const stamp = () => 'SERVER_TIMESTAMP';
 
   const bigReceipt = 'data:image/png;base64,' + 'A'.repeat(240_000);

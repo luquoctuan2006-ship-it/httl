@@ -10,7 +10,7 @@ import {
   canAccessTrip,
   computeAuthoritativeTripDerivedFields,
   estimateTripByteSize,
-  isTripOwnerOrAdmin,
+  isTripOwner,
   MAX_TRIP_DOC_BYTES,
 } from '../../utils/trip/tripRepository';
 import { TRIP_ID_PATTERN } from '../services/tripStore';
@@ -190,7 +190,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
   }
 
   function serializeTripForViewer(trip: TripData, user?: DecodedIdToken): TripData {
-    return isTripOwnerOrAdmin(trip, user)
+    return isTripOwner(trip, user)
       ? trip
       : sanitizeTripForParticipant(trip, user?.uid);
   }
@@ -575,7 +575,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
   });
   
-  // Xóa chuyến đi: Chỉ chủ sở hữu (ownerId) hoặc Admin mới được xóa
+  // Xóa chuyến đi: Chỉ chủ sở hữu (ownerId) mới được xóa
   app.delete('/api/trips/:tripId', requireAuth, async (req: AuthenticatedRequest, res) => {
     const tripId = req.params.tripId;
     if (!isValidTripIdParam(tripId)) {
@@ -588,7 +588,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       }
   
-      if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+      if (!isTripOwner(existing, req.authUser)) {
         return res.status(403).json({ success: false, error: 'Chỉ chủ chuyến đi mới có quyền xóa chuyến đi này' });
       }
   
@@ -635,7 +635,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       if (!existing) {
         return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       }
-      if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+      if (!isTripOwner(existing, req.authUser)) {
         return res.status(403).json({ success: false, error: 'Bạn không có quyền tải ảnh lên chuyến đi này' });
       }
   
@@ -667,7 +667,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       if (!existing) {
         return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       }
-      if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+      if (!isTripOwner(existing, req.authUser)) {
         return res.status(403).json({ success: false, error: 'Không có quyền xem chứng từ chuyến đi này' });
       }
   
@@ -722,7 +722,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
       if (!existing) {
         return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       }
-      if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+      if (!isTripOwner(existing, req.authUser)) {
         return res.status(403).json({ success: false, error: 'Bạn không có quyền xóa chứng từ chuyến đi này' });
       }
   
@@ -775,7 +775,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         if (!snap.exists) return { kind: 'not_found' as const };
   
         const existing = normalizeTripData(snap.data());
-        if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+        if (!isTripOwner(existing, req.authUser)) {
           return { kind: 'forbidden' as const };
         }
   
@@ -923,7 +923,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         return res.status(404).json({ success: false, error: 'Không tìm thấy chuyến đi' });
       }
 
-      if (!isTripOwnerOrAdmin(existing, req.authUser)) {
+      if (!isTripOwner(existing, req.authUser)) {
         return res.status(403).json({ success: false, error: 'Chỉ chủ chuyến đi mới có quyền quét và lưu cảnh báo' });
       }
 
@@ -1037,10 +1037,10 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         if (mIdx < 0) return { kind: 'member_not_found' as const };
 
         const targetMember = members[mIdx];
-        const isOwnerOrAdmin = isTripOwnerOrAdmin(latest, user);
+        const isOwner = isTripOwner(latest, user);
         const canSelfOrInvitedToggle =
           targetMember.uid === user.uid || targetMember.invitedByUid === user.uid;
-        if (!isOwnerOrAdmin && !canSelfOrInvitedToggle) {
+        if (!isOwner && !canSelfOrInvitedToggle) {
           return { kind: 'forbidden' as const };
         }
   
@@ -1093,7 +1093,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
   });
 
-  // Quản lý mã mời chuyến đi (Chỉ chủ chuyến / Admin): tạo, đổi mã mới, bật/tắt hoặc đặt thời hạn tự khóa
+  // Quản lý mã mời chuyến đi (chỉ chủ chuyến): tạo, đổi mã mới, bật/tắt hoặc đặt thời hạn tự khóa
   app.post('/api/trips/:tripId/join-code', requireAuth, async (req: AuthenticatedRequest, res) => {
     const tripId = req.params.tripId;
     if (!isValidTripIdParam(tripId)) {
@@ -1123,7 +1123,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         const snap = await transaction.get(tripRef);
         if (!snap.exists) return { kind: 'not_found' as const };
         const latest = normalizeTripData(snap.data());
-        if (!isTripOwnerOrAdmin(latest, req.authUser)) {
+        if (!isTripOwner(latest, req.authUser)) {
           return { kind: 'forbidden' as const };
         }
 
@@ -1251,7 +1251,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         const myGuestCount = members.filter(
           (m) => m.memberType === 'guest' && m.invitedByUid === user.uid,
         ).length;
-        if (!isTripOwnerOrAdmin(latest, user) && myGuestCount >= MAX_GUEST_COMPANIONS_PER_PASSENGER) {
+        if (!isTripOwner(latest, user) && myGuestCount >= MAX_GUEST_COMPANIONS_PER_PASSENGER) {
           return { kind: 'guest_quota_exceeded' as const };
         }
 
@@ -1325,7 +1325,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
     }
   });
 
-  // Xóa người thân không tài khoản do chính user đăng ký (hoặc chủ chuyến / Admin)
+  // Xóa người thân không tài khoản do chính user đăng ký (hoặc chủ chuyến)
   app.delete('/api/trips/:tripId/guest-companions/:memberId', requireAuth, async (req: AuthenticatedRequest, res) => {
     const { tripId, memberId } = req.params;
     if (!isValidTripIdParam(tripId) || !memberId) {
@@ -1347,7 +1347,7 @@ export function registerTripManagementRoutes(app: Express, dependencies: TripMan
         const target = members.find((m) => m.id === memberId);
         if (!target) return { kind: 'member_not_found' as const };
 
-        const canDelete = isTripOwnerOrAdmin(latest, user) || target.invitedByUid === user.uid;
+        const canDelete = isTripOwner(latest, user) || target.invitedByUid === user.uid;
         if (!canDelete) return { kind: 'forbidden' as const };
 
         const nextMembers = members.filter((m) => m.id !== memberId);

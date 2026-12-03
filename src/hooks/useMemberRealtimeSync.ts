@@ -24,7 +24,6 @@ import { getTripComparableJson } from '../utils/trip/tripRepository';
 interface UseMemberRealtimeSyncOptions {
   trip: TripData | null;
   authUserId: string | null;
-  authUserRole?: 'user' | 'admin';
   isOnline: boolean;
   hasConflict: boolean;
   latestTripRef: MutableRefObject<TripData | null>;
@@ -42,7 +41,6 @@ interface UseMemberRealtimeSyncOptions {
 export function useMemberRealtimeSync({
   trip,
   authUserId,
-  authUserRole,
   isOnline,
   hasConflict,
   latestTripRef,
@@ -62,7 +60,6 @@ export function useMemberRealtimeSync({
   const activeTripOwnerId = trip?.ownerId || '';
   const isSummary = Boolean(trip?.isSummary);
   const isOwner = Boolean(authUserId && activeTripOwnerId && authUserId === activeTripOwnerId);
-  const isOwnerOrAdmin = Boolean(isOwner || authUserRole === 'admin');
 
   const computeTripFingerprint = useCallback(
     (source: {
@@ -297,7 +294,7 @@ export function useMemberRealtimeSync({
         (error) => {
           logFirestoreSyncWarning(error, OperationType.GET, syncPath);
           setSyncStatus('idle');
-          if (!isOwnerOrAdmin && isPermissionDeniedError(error)) {
+          if (!isOwner && isPermissionDeniedError(error)) {
             canParticipantWriteSyncRef.current = false;
             setCanParticipantWriteSync(false);
             unsubMain?.();
@@ -347,9 +344,6 @@ export function useMemberRealtimeSync({
           logFirestoreSyncWarning(error, OperationType.LIST, signalsListPath);
         },
       );
-    } else if (authUserRole === 'admin') {
-      setSyncStatus('syncing');
-      attachMainSnapshotListener();
     } else {
       // Participant flow: if awaiting owner sync after join, wait on own join_signal doc first
       // to avoid premature permission-denied before owner adds our UID to participantUids.
@@ -374,13 +368,11 @@ export function useMemberRealtimeSync({
     activeTripOwnerId,
     applyAuthoritativeTripUpdate,
     authUserId,
-    authUserRole,
     computeSyncFingerprint,
     fetchServerTripSnapshot,
     hasConflict,
     isOnline,
     isOwner,
-    isOwnerOrAdmin,
     isSummary,
     lastSavedContentByTripIdRef,
     latestServerVersionByTripIdRef,

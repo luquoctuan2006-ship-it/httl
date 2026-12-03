@@ -211,7 +211,7 @@ export const CoverShowcaseBanner: React.FC<CoverShowcaseBannerProps> = ({
   };
 
   const imageSrc = isTripContextTab && trip
-    ? (coverLoadError ? null : trip.coverImageUrl || resolvedCoverImageUrl)
+    ? (coverLoadError ? null : resolvedCoverImageUrl || trip.coverImageUrl)
     : coastalRouteImg;
 
   return (

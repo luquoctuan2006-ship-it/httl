@@ -1,19 +1,8 @@
-export interface ReferenceCostRecord {
-  id: string;
-  category: string;
-  item: string;
-  price: string;
-  note: string;
-}
-
 export interface SystemConfig {
   aiModel: string;
   temperature: number;
   maxTokens: number;
   systemPrompt: string;
-  maintenanceMode: boolean;
-  sessionTimeout: string;
-  backupAutoSchedule: string;
   rules: {
     bufferMinutes: string;
     startHour: string;
@@ -27,5 +16,4 @@ export interface SystemConfig {
     conflictChecks: Record<string, boolean>;
     optimizationPriorities: Record<string, boolean>;
   };
-  referenceCosts: ReferenceCostRecord[];
 }

@@ -9,7 +9,6 @@ import {
   isValidJoinCodeFormat,
   normalizeJoinCode,
 } from '../../utils/trip/tripJoinHelpers';
-import { isAdminUser } from '../../utils/trip/tripRepository';
 
 export const TRIP_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -162,43 +161,26 @@ export function createTripStore(requireFirestore: () => Firestore) {
     };
 
     let docs: QueryDocumentSnapshot[];
-    if (isAdminUser(user)) {
-      let query: Query = col.orderBy('updatedAt', 'desc');
-      if (options.startAfterId) {
-        const cursorSnap = await col.doc(options.startAfterId).get();
-        if (cursorSnap.exists) {
-          query = query.startAfter(cursorSnap);
-        }
-      }
-      try {
-        const snapshot = await applySelect(query).limit(safeLimit + 1).get();
-        docs = snapshot.docs;
-      } catch {
-        const fallbackSnap = await applySelect(col.limit(safeLimit + 1)).get();
-        docs = [...fallbackSnap.docs].sort((a, b) => b.updateTime.toMillis() - a.updateTime.toMillis());
-      }
-    } else {
-      const [ownedSnap, joinedSnap] = await Promise.all([
-        applySelect(col.where('ownerId', '==', user.uid)).limit(safeLimit + 1).get(),
-        applySelect(col.where('participantUids', 'array-contains', user.uid))
-          .limit(safeLimit + 1)
-          .get()
-          .catch(() => ({ docs: [] as QueryDocumentSnapshot[] })),
-      ]);
+    const [ownedSnap, joinedSnap] = await Promise.all([
+      applySelect(col.where('ownerId', '==', user.uid)).limit(safeLimit + 1).get(),
+      applySelect(col.where('participantUids', 'array-contains', user.uid))
+        .limit(safeLimit + 1)
+        .get()
+        .catch(() => ({ docs: [] as QueryDocumentSnapshot[] })),
+    ]);
 
-      const mergedById = new Map<string, QueryDocumentSnapshot>();
-      for (const docSnap of ownedSnap.docs) {
+    const mergedById = new Map<string, QueryDocumentSnapshot>();
+    for (const docSnap of ownedSnap.docs) {
+      mergedById.set(docSnap.id, docSnap);
+    }
+    for (const docSnap of joinedSnap.docs) {
+      if (!mergedById.has(docSnap.id)) {
         mergedById.set(docSnap.id, docSnap);
       }
-      for (const docSnap of joinedSnap.docs) {
-        if (!mergedById.has(docSnap.id)) {
-          mergedById.set(docSnap.id, docSnap);
-        }
-      }
-      docs = Array.from(mergedById.values()).sort(
-        (a, b) => b.updateTime.toMillis() - a.updateTime.toMillis(),
-      );
     }
+    docs = Array.from(mergedById.values()).sort(
+      (a, b) => b.updateTime.toMillis() - a.updateTime.toMillis(),
+    );
 
     const hasMore = docs.length > safeLimit;
     const pageDocs = docs.slice(0, safeLimit);

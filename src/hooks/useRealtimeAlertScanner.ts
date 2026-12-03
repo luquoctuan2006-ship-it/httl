@@ -5,6 +5,7 @@ import type { TripData } from '../types/travel';
 import { detectScheduleAndWeatherAlerts } from '../utils/schedule/alertDetector';
 import { getTripComparableJson } from '../utils/trip/tripRepository';
 import { mergeAlertScanIntoTrip, type SingleFlightQueue } from '../utils/trip/tripSyncHelpers';
+import faviconUrl from '../assets/images/favicon.png';
 
 const ALERT_NOTIFY_PREF_KEY = 'voyager_alerts_notify';
 const PERIODIC_ALERT_SCAN_MS = 3 * 60 * 1000;
@@ -147,7 +148,7 @@ export function useRealtimeAlertScanner({
             newlyDetected.length === 1
               ? `${firstAlert.title} — ${firstAlert.description}`
               : `Phát hiện ${newlyDetected.length} cảnh báo vận hành/thời tiết mới (${firstAlert.title}...).`,
-          icon: '/favicon.png',
+          icon: faviconUrl,
         });
       }
 

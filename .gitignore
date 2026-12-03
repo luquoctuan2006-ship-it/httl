@@ -3,10 +3,9 @@ node_modules/
 
 # Build and generated output
 dist/
-dist-ssr/
-build/
 coverage/
-server.js
+/dev-dist/
+/server.js
 *.tsbuildinfo
 .vite/
 

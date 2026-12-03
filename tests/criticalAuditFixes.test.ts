@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { initialTripData } from './fixtures/mockData';
 import { createInMemoryFirestore } from '../src/server/services/inMemoryFirestore';
 import { createTripStore } from '../src/server/services/tripStore';
-import { cleanupUserFirestoreData } from '../src/server/routes/adminUsers';
+import { cleanupUserFirestoreData } from '../src/server/services/userDataCleanup';
 import {
   isPermissionDeniedError,
   resolveServerSnapshotForLocalTrip,
@@ -54,7 +54,7 @@ test('deleteTripDoc removes trip_receipts, trip_member_sync, and nested join_sig
   );
 });
 
-test('cleanupUserFirestoreData cleans owned sync docs, gemini_job_slots, admins, and joined sync docs', async () => {
+test('cleanupUserFirestoreData cleans owned sync docs, user data, and joined sync docs', async () => {
   const db = createInMemoryFirestore();
   const userId = 'deleted-user-1';
   const ownedTripId = 'owned-trip-1';
@@ -114,10 +114,10 @@ test('cleanupUserFirestoreData cleans owned sync docs, gemini_job_slots, admins,
     .doc(userId)
     .set({ tripId: joinedTripId, ownerId: 'owner-2', actorUid: userId, action: 'joined' });
 
-  // User metadata, admin doc, gemini jobs & slots
+  // User metadata, legacy role metadata, Gemini jobs & slots
   await db.collection('users').doc(userId).set({ uid: userId });
   await db.collection('user_metadata').doc(userId).set({ uid: userId });
-  await db.collection('admins').doc(userId).set({ uid: userId, role: 'admin' });
+  await db.collection('admins').doc(userId).set({ uid: userId });
   await db.collection('gemini_jobs').doc('job-1').set({ id: 'job-1', ownerUid: userId });
   await db.collection('gemini_job_slots').doc(`${userId}_0`).set({ ownerUid: userId });
   await db.collection('gemini_job_slots').doc(`${userId}_1`).set({ ownerUid: userId });

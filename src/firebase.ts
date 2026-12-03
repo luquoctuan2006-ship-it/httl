@@ -1,16 +1,15 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, Auth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore, type Firestore } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
 
 const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env || {};
 
 const environmentConfig = {
-  apiKey: viteEnv.VITE_FIREBASE_API_KEY || firebaseConfig.apiKey,
-  authDomain: viteEnv.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain,
-  projectId: viteEnv.VITE_FIREBASE_PROJECT_ID || firebaseConfig.projectId,
-  appId: viteEnv.VITE_FIREBASE_APP_ID || firebaseConfig.appId,
-  firestoreDatabaseId: viteEnv.VITE_FIREBASE_DATABASE_ID || firebaseConfig.firestoreDatabaseId,
+  apiKey: viteEnv.VITE_FIREBASE_API_KEY || '',
+  authDomain: viteEnv.VITE_FIREBASE_AUTH_DOMAIN || '',
+  projectId: viteEnv.VITE_FIREBASE_PROJECT_ID || '',
+  appId: viteEnv.VITE_FIREBASE_APP_ID || '',
+  firestoreDatabaseId: viteEnv.VITE_FIREBASE_DATABASE_ID || '(default)',
 };
 
 const requiredFirebaseValues = [

@@ -22,7 +22,6 @@ export type OptimizerTab = 'forecast' | 'allocation' | 'cut';
 interface BudgetOptimizationPanelProps {
   trip: TripData;
   onApplyTripUpdate?: (updatedTrip: TripData) => void | boolean | Promise<void | boolean>;
-  isAdmin?: boolean;
   requestedTab?: OptimizerTab | null;
   onRequestedTabHandled?: () => void;
   forecastResult?: TripSpendingForecastResult;

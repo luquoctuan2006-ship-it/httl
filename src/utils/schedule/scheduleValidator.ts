@@ -2,7 +2,7 @@
  * Bộ kiểm tra tính khả thi cho đề xuất tối ưu lịch trình.
  *
  * Module thuần (không I/O) để chạy được cả ở server lẫn trong test. Nó:
- *  - đọc `rules` của Admin (chuỗi như '20', '07:30', '40 km/h') thành số;
+ *  - đọc cấu hình quy tắc (chuỗi như '20', '07:30', '40 km/h') thành số;
  *  - mô phỏng đúng thay đổi mà client sẽ áp dụng lên ngày mục tiêu;
  *  - loại đề xuất vi phạm quy tắc cứng (lỗi) và gắn cảnh báo cho vi phạm mềm;
  *  - chuẩn hóa `scheduleChanges` để client chỉ cần áp dụng, không phải đoán.
@@ -197,7 +197,7 @@ function toBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
-/** Đọc cấu hình Admin (chuỗi) thành số, thiếu/sai thì dùng mặc định. */
+/** Đọc cấu hình quy tắc (chuỗi) thành số, thiếu/sai thì dùng mặc định. */
 export function parseRules(raw: any): ScheduleRules {
   const source = raw && typeof raw === 'object' ? raw : {};
   const checks = source.conflictChecks && typeof source.conflictChecks === 'object' ? source.conflictChecks : {};
@@ -264,7 +264,7 @@ export function buildRulesPromptSection(rules: ScheduleRules): string {
   if (rules.priorities.transitTimeMinimization) goals.push('giảm tối đa thời gian di chuyển');
   if (rules.priorities.avoidHotNoonSun) goals.push('tránh hoạt động ngoài trời lúc nắng gắt 11:30–13:30');
   if (rules.priorities.elderlyPacing) goals.push(`nhịp độ chậm cho người lớn tuổi (nghỉ ≥ ${ELDERLY_MIN_BUFFER} phút giữa hoạt động, mỗi điểm tham quan ≤ ${ELDERLY_MAX_SIGHTSEEING_MIN / 60} giờ)`);
-  const goalLine = goals.length > 0 ? `Ưu tiên tối ưu (theo cấu hình Admin): ${goals.join('; ')}.` : 'Không có ưu tiên tối ưu bổ sung.';
+  const goalLine = goals.length > 0 ? `Ưu tiên tối ưu (theo cấu hình hệ thống): ${goals.join('; ')}.` : 'Không có ưu tiên tối ưu bổ sung.';
 
   return `Quy tắc vận hành BẮT BUỘC (đề xuất vi phạm sẽ bị hệ thống loại):\n${lines.join('\n')}\n${goalLine}`;
 }
@@ -746,7 +746,7 @@ export interface DayValidationReport {
 }
 
 /**
- * Kiểm tra khả thi toàn bộ lịch trình của một ngày theo cùng một nguồn ràng buộc Admin (`ScheduleRules`).
+ * Kiểm tra khả thi toàn bộ lịch trình của một ngày theo cùng một bộ quy tắc (`ScheduleRules`).
  * Dùng chung cho cả AI sinh lịch, Auto-arrange, TSP / Exact Solver và Benchmark thực nghiệm.
  */
 export function validateDayScheduleLayout(

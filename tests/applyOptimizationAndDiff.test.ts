@@ -14,7 +14,7 @@ import {
 import { parseRules, validateOptimizationResult } from '../src/utils/schedule/scheduleValidator';
 import { Activity, OperationalAlert, TripData } from '../src/types/travel';
 
-const sampleAdminRules = {
+const sampleScheduleRules = {
   bufferMinutes: '20',
   startHour: '07:30',
   endHour: '21:30',
@@ -31,7 +31,7 @@ test('3. Thay fallback cứng bằng bộ tối ưu theo quy tắc: chạy trên
     currentTrip: pickTripForOptimization(initialTripData),
     alertDetails: initialTripData.alerts,
     userGoal: 'An toàn, đúng lịch trình',
-    rules: sampleAdminRules,
+    rules: sampleScheduleRules,
   };
 
   const rawFallback = buildRuleBasedScheduleOptimization(payload);
@@ -44,7 +44,7 @@ test('3. Thay fallback cứng bằng bộ tối ưu theo quy tắc: chạy trên
   assert.equal(rec.scheduleChanges[0].activityId, 'act-10', 'Phải dùng activityId có thật trong ngày 3');
 
   // Đề xuất phải vượt qua bộ kiểm tra khả thi phía server với 0 lỗi
-  const rules = parseRules(sampleAdminRules);
+  const rules = parseRules(sampleScheduleRules);
   const outcome = validateOptimizationResult(rawFallback, payload.currentTrip, rules);
   assert.equal(outcome.rejected.length, 0, 'Không đề xuất nào được bị loại');
   assert.ok(outcome.accepted.length > 0, 'Đề xuất phải được chấp nhận');

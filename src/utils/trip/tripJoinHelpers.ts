@@ -141,15 +141,12 @@ export function getMemberInitials(name: string): string {
   return (name.trim().slice(0, 2) || 'HK').toUpperCase();
 }
 
-export function isUserTripOwnerOrAdmin(
+export function isTripOwner(
   trip: Partial<TripData> | null | undefined,
   userId?: string | null,
-  role?: 'user' | 'admin' | unknown,
 ): boolean {
   if (!trip) return false;
-  if (role === 'admin') return true;
   if (!userId) return false;
-  // Chuyến cũ chưa có ownerId không cho user thường tự ý sở hữu ngoài chủ chuyến thật
   return Boolean(trip.ownerId && trip.ownerId === userId);
 }
 

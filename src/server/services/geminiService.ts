@@ -10,7 +10,7 @@ import { TRIP_ID_PATTERN } from './tripStore';
 import type { OperationalAlert, TripData } from '../../types/travel';
 import { parseGeminiJson } from '../../utils/client/geminiJson';
 import { buildRuleBasedScheduleOptimization, pickTripForOptimization, runOptimization } from '../../utils/schedule/scheduleOptimizer';
-import { isTripOwnerOrAdmin } from '../../utils/trip/tripRepository';
+import { isTripOwner } from '../../utils/trip/tripRepository';
 
 type GeminiCacheEntry = {
   expiresAt: number;
@@ -94,7 +94,13 @@ export function createGeminiService({
         apiKey: geminiApiKey,
         httpOptions: {
           timeout: geminiRequestTimeoutMs,
-          retryOptions: { attempts: 1 },
+          retryOptions: {
+            attempts: 3,
+            initialDelay: 1,
+            maxDelay: 4,
+            expBase: 2,
+            jitter: 1,
+          },
           headers: {
             'User-Agent': 'aistudio-build',
           },
@@ -309,7 +315,6 @@ export function createGeminiService({
           throw error;
         }
 
-        await new Promise((resolve) => setTimeout(resolve, 2000));
       }
     }
 
@@ -342,7 +347,7 @@ export function createGeminiService({
         console.warn('[Optimize] Không đọc được chuyến đi từ server, dùng dữ liệu client:', error);
       }
       if (found) {
-        if (!isTripOwnerOrAdmin(found, user)) {
+        if (!isTripOwner(found, user)) {
           const err = new Error('Chỉ chủ chuyến đi mới có quyền tối ưu lịch trình chuyến đi này.');
           (err as Error & { statusCode?: number }).statusCode = 403;
           throw err;

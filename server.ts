@@ -7,22 +7,15 @@ import rateLimit from 'express-rate-limit';
 import { FirestoreRateLimitStore } from './src/server/middleware/firestoreRateLimitStore';
 import { createAuthMiddleware, type AuthenticatedRequest } from './src/server/middleware/auth';
 import { registerTripManagementRoutes } from './src/server/routes/tripManagement';
-import { registerAdminUserRoutes } from './src/server/routes/adminUsers';
+import { registerAccountRoutes } from './src/server/routes/account';
 import { registerGeminiRoutes } from './src/server/routes/gemini';
-import { registerFleetRoutes } from './src/server/routes/fleet';
-import { registerAdminMonitoringRoutes } from './src/server/routes/adminMonitoring';
-import { registerAdminConfigRoutes } from './src/server/routes/adminConfig';
 import { registerRoutingRoutes } from './src/server/routes/routing';
 import { registerGuestRoutes } from './src/server/routes/guest';
 import { initFirebaseAdmin } from './src/server/services/firebaseAdmin';
-import { createSystemConfigStore, ALLOWED_AI_MODELS } from './src/server/services/systemConfigStore';
+import { createSystemConfigStore } from './src/server/services/systemConfigStore';
 import { createTripStore } from './src/server/services/tripStore';
 import { createGeminiService } from './src/server/services/geminiService';
 import { recordAuditLog as persistAuditLog } from './src/server/services/systemLogs';
-import type { ReferenceCostRecord, SystemConfig } from './src/server/types/systemConfig';
-
-export { ALLOWED_AI_MODELS };
-export type { ReferenceCostRecord, SystemConfig };
 
 dotenv.config();
 
@@ -100,7 +93,7 @@ app.use(express.json({ limit: '2mb' }));
 
 const { firestore, firebaseAuth, hasServiceAccountCredentials, requireFirestore } = initFirebaseAdmin(__dirname);
 
-const configStore = createSystemConfigStore(() => firestore, requireFirestore);
+const configStore = createSystemConfigStore(() => firestore);
 
 async function recordAuditLog(user: string, action: string, status: 'Thành công' | 'Cảnh báo' | 'Thất bại' = 'Thành công') {
   if (!firestore) {
@@ -114,12 +107,10 @@ async function recordAuditLog(user: string, action: string, status: 'Thành côn
   }
 }
 
-const { requireAuth, requireAdmin } = createAuthMiddleware({
+const { requireAuth } = createAuthMiddleware({
   firebaseAuth,
-  firestore,
   hasServiceAccountCredentials,
   syncSystemConfigIfStale: configStore.syncSystemConfigIfStale,
-  isMaintenanceMode: () => configStore.getSystemConfig().maintenanceMode,
 });
 
 const aiRateLimiter = rateLimit({
@@ -207,6 +198,13 @@ registerTripManagementRoutes(app, {
   recordAuditLog,
 });
 
+registerAccountRoutes(app, {
+  requireAuth,
+  firebaseAuth: hasServiceAccountCredentials ? firebaseAuth : null,
+  firestore,
+  recordAuditLog,
+});
+
 registerGeminiRoutes(app, {
   requireAuth,
   aiRateLimiter,
@@ -217,45 +215,6 @@ registerGeminiRoutes(app, {
   buildOptimizePayload: geminiService.buildOptimizePayload,
   runScheduleOptimization: geminiService.runScheduleOptimization,
   requireFirestore,
-});
-
-registerAdminConfigRoutes(app, {
-  requireAuth,
-  requireAdmin,
-  allowedModels: ALLOWED_AI_MODELS,
-  getConfigState: configStore.getConfigState,
-  setConfigState: configStore.setConfigState,
-  syncSystemConfigIfStale: configStore.syncSystemConfigIfStale,
-  saveSystemConfig: configStore.saveSystemConfig,
-  recordAuditLog,
-});
-
-registerAdminMonitoringRoutes(app, {
-  requireAuth,
-  requireAdmin,
-  requireFirestore,
-  getGeminiSettings: configStore.getGeminiSettings,
-  generateWithGemini: geminiService.generateWithGemini,
-  recordAuditLog,
-});
-
-registerFleetRoutes(app, {
-  requireAuth,
-  requireAdmin,
-  getSystemConfig: configStore.getSystemConfig,
-  getReferenceCosts: configStore.getReferenceCosts,
-  setSystemConfig: configStore.setFleetSystemConfig,
-  syncSystemConfigIfStale: configStore.syncSystemConfigIfStale,
-  saveSystemConfig: configStore.saveSystemConfig,
-  recordAuditLog,
-});
-
-registerAdminUserRoutes(app, {
-  requireAuth,
-  requireAdmin,
-  firebaseAuth: hasServiceAccountCredentials ? firebaseAuth : null,
-  firestore,
-  recordAuditLog,
 });
 
 registerRoutingRoutes(app, { requireAuth, geocodeRateLimiter });
