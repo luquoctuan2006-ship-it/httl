@@ -1752,7 +1752,6 @@ export function solveTtdpCandidateSelection(params: {
     chosenIndices = [...pickedSet];
   }
 
-  const chosenSet = new Set(chosenIndices);
   const chosenCandidates = chosenIndices.map((idx) => scored[idx].cand);
   const selectedIds = chosenCandidates.map((c) => c.id);
 

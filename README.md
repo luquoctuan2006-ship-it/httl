@@ -1,37 +1,163 @@
 # Voyager - Bảng điều phối du lịch thông minh
 
-Voyager là ứng dụng web lập kế hoạch và điều phối chuyến du lịch. Dự án kết hợp React, Express, Firebase và các dịch vụ Gemini, OSRM, bản đồ và thời tiết để hỗ trợ tạo chuyến đi, sắp xếp lịch, theo dõi tuyến đường, quản lý thành viên và ngân sách.
+Voyager là ứng dụng web giúp lập kế hoạch, điều phối và theo dõi chuyến du lịch theo thời gian thực. Hệ thống hỗ trợ tạo lịch thủ công hoặc bằng Gemini AI, tối ưu thứ tự điểm dừng, kiểm tra ràng buộc lịch trình, theo dõi bản đồ, thành viên, cảnh báo và ngân sách.
 
-## Tính năng chính
+## Chức năng chính
 
-- Tạo và quản lý chuyến đi bằng lịch trình thủ công hoặc Gemini AI.
-- Chọn địa điểm, tạo lịch theo ngày, kiểm tra xung đột và tối ưu thứ tự điểm dừng.
-- Tối ưu tuyến đường bằng TSP/TTDP kết hợp khoảng cách OSRM và ràng buộc thời gian.
-- Theo dõi bản đồ, thời tiết, cảnh báo vận hành và tiến độ chuyến đi.
-- Quản lý thành viên, khách tham gia và mã tham gia chuyến đi.
-- Quản lý ngân sách, chi phí, hóa đơn và đề xuất tối ưu chi tiêu.
-- Đồng bộ dữ liệu realtime, hoạt động ngoại tuyến và xử lý xung đột dữ liệu.
+### Tài khoản và chuyến đi
+
+- Đăng ký, đăng nhập và đăng xuất bằng Firebase Authentication.
+- Tạo chuyến đi theo tuyến thủ công hoặc bằng AI.
+- Quản lý nhiều chuyến đi và chọn chuyến đang thao tác.
+- Mời thành viên bằng mã tham gia chuyến đi.
+- Mở chuyến ở chế độ hành khách bằng liên kết hoặc mã tham gia.
+- Phân quyền thao tác theo chủ sở hữu và người tham gia.
+- Bảo vệ dữ liệu chuyến đi bằng server API và Firestore Security Rules.
+
+### Lịch trình và hoạt động
+
+- Thêm, sửa, xóa và di chuyển hoạt động giữa các ngày.
+- Chọn ngày, giờ bắt đầu, giờ kết thúc, địa điểm, loại hoạt động và chi phí.
+- Tự động phát hiện chồng giờ, giờ kết thúc không hợp lệ và thiếu thời gian đệm.
+- Tự động xếp lại giờ trong ngày theo:
+  - Khung giờ hoạt động.
+  - Giờ mở cửa.
+  - Thời gian di chuyển.
+  - Khoảng đệm.
+- Gắn hoạt động quan trọng như nhận phòng, gửi hành lý, di chuyển và check-in.
+- Hỗ trợ hoàn tác sau khi tự động tối ưu.
+
+### Chọn điểm và tối ưu tuyến đường
+
+- Tự động tạo danh sách điểm gợi ý theo điểm xuất phát, điểm đến và khu vực chuyến đi.
+- Cho phép người dùng tick/bỏ tick điểm tham quan, khách sạn và ăn uống.
+- Đổi địa điểm sang ngày khác trong lịch xem trước.
+- Tính toán quãng đường, thời gian di chuyển và thứ tự điểm dừng.
+- Kết hợp bản đồ Leaflet, OSRM, OpenStreetMap/CARTO và dữ liệu tọa độ Việt Nam.
+
+### Ngân sách
+
+- Thiết lập tổng ngân sách và hạn mức từng hạng mục.
+- Theo dõi chi phí hoạt động, hóa đơn, chi phí thực tế và chi phí dự kiến.
+- Phân loại chi tiêu cho vận chuyển, lưu trú, ăn uống, tham quan và dự phòng.
+- Cảnh báo sắp chạm hoặc vượt hạn mức.
+- Dự báo xu hướng chi tiêu theo tiến độ chuyến đi.
+- Tìm phương án cắt chi phí với tổn thất trải nghiệm nhỏ nhất.
+- Cập nhật nhanh khi người dùng thay đổi điểm đã chọn.
+
+### Bản đồ, thành viên và cảnh báo
+
+- Hiển thị tuyến đường, waypoint và tiến độ theo từng ngày.
+- Theo dõi thời tiết và xác suất mưa.
+- Tạo cảnh báo thời tiết, giao thông, giờ giấc, tuyến đường và ngân sách.
+- Quản lý vai trò thành viên trong đoàn: trưởng đoàn, hướng dẫn viên, tài xế, khách du lịch và khách VIP.
+- Theo dõi trạng thái online, điểm danh và thành viên tham gia.
+- Đồng bộ thay đổi thành viên theo thời gian thực.
+- Hỗ trợ hoạt động ngoại tuyến và đồng bộ lại dữ liệu khi trở lại mạng.
+
+## Cách các engine xử lý dữ liệu
+
+### Gemini AI
+
+Gemini được dùng để:
+
+- Tạo đề xuất lịch trình ban đầu.
+- Đề xuất hoạt động, địa điểm, khung giờ và chi phí.
+- Tạo phương án điều phối lịch khi có cảnh báo vận hành.
+
+Các route AI nằm trong:
+
+- `POST /api/gemini/generate-itinerary`
+- `POST /api/gemini/optimize-schedule`
+- `GET hoặc POST /api/gemini/jobs/*`
+
+Gemini không giữ quyền tự ghi dữ liệu chuyến đi. Các kết quả sinh ra được phân tích ở client/server rồi kiểm tra trước khi lưu.
+
+Khi không có API key hoặc Gemini lỗi:
+
+- Tạo lịch có thể dùng dữ liệu dự phòng tùy luồng xử lý.
+- Tối ưu lịch có bộ dự phòng theo quy tắc.
+- Mọi đề xuất vẫn đi qua validator lịch trình.
+
+### TTDP và Knapsack
+
+Nút **Tự chọn điểm & xếp lịch** chạy local ở client, chủ yếu trong `src/utils/route/ttdpSolver.ts`.
+
+Chuỗi xử lý:
+
+1. Loại ứng viên trùng với điểm đã chọn.
+2. Trừ chi phí các hoạt động đã chọn khỏi ngân sách còn lại.
+3. Chấm utility cho từng ứng viên.
+4. Chọn tổ hợp điểm trong giới hạn ngân sách và quỹ thời gian.
+5. Giới hạn số khách sạn và tránh trùng cụm địa điểm.
+6. Phân điểm vào từng ngày.
+7. Chạy TSPTW Exact DP để tìm thứ tự phù hợp giờ mở cửa.
+8. Gửi kết quả qua `scheduleValidator`.
+
+Với tối đa 14 ứng viên:
+
+- Dùng Branch-and-Bound 0-1 Knapsack/TTDP exact để tối đa utility.
+- Dùng Exact DP cho thứ tự điểm dừng.
+
+Với danh sách lớn:
+
+- Dùng xếp hạng utility/chi phí.
+- Dùng heuristic insertion/swap hoặc cải tiến lân cận.
+
+TTDP và Knapsack không thay dữ liệu bằng Gemini. Đây là các thuật toán xác định chạy trong ứng dụng.
+
+### TSP và lịch trình
+
+Các module trong `src/utils/route/` và `src/utils/schedule/` thực hiện:
+
+- Tìm thứ tự điểm dừng ngắn hoặc nhanh hơn.
+- Ước lượng quãng đường bằng ma trận OSRM hoặc khoảng cách dự phòng.
+- Cân chỉnh giờ bắt đầu/kết thúc.
+- Kiểm tra chồng giờ.
+- Kiểm tra thiếu thời gian đệm.
+- Kiểm tra hoạt động nằm ngoài khung giờ ngày.
+- Kiểm tra giờ mở cửa.
+- Duy trì hoạt động đã hoàn tất khi cần neo lịch.
+
+Các thuật toán chính gồm TSPTW, Held-Karp Exact DP, Nearest Neighbor, 2-opt và Or-opt.
+
+### Tối ưu ngân sách
+
+`src/utils/trip/budgetOptimizer.ts` xử lý trường hợp tổng chi vượt ngân sách.
+
+Solver thực hiện:
+
+- Tính tổng chi thực tế và chi phí dự kiến.
+- Loại các hoạt động không thể cắt, gồm hoạt động đã hoàn tất, chờ duyệt hoặc đã liên kết hóa đơn.
+- Gán điểm utility theo loại hoạt động, trạng thái và điểm nổi bật.
+- Tìm tổ hợp bỏ điểm tiết kiệm đủ số tiền vượt hạn mức.
+- Ưu tiên tổ hợp mất ít utility nhất.
+
+Với tối đa 24 mục, dùng Branch-and-Bound 0-1 Knapsack chính xác. Với danh sách lớn, dùng heuristic tỷ lệ utility/chi phí và loại bỏ mục thừa.
+
+Ngân sách không được Gemini quyết định độc lập. Giới hạn ngân sách được đưa vào TTDP để chọn điểm, sau đó bộ tối ưu riêng đưa ra phương án cắt giảm nếu tổng chi vẫn vượt.
 
 ## Công nghệ
 
 | Nhóm | Công nghệ |
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
-| Backend | Node.js, Express 4, Helmet, express-rate-limit |
-| Xác thực và dữ liệu | Firebase Authentication, Firebase Admin SDK, Cloud Firestore |
+| Backend | Node.js, Express, Helmet, express-rate-limit |
+| Xác thực | Firebase Authentication |
+| Dữ liệu | Firebase Admin SDK, Cloud Firestore |
+| AI | Google Gemini qua `@google/genai` |
 | Bản đồ | Leaflet, OpenStreetMap/CARTO, Nominatim, OSRM |
-| AI | Google Gen AI SDK cho Gemini |
 | Dữ liệu ngoài | Open-Meteo, Pixabay |
 | Kiểm thử | Node.js Test Runner, `tsx --test`, Firebase Emulator |
 
-## Yêu cầu
+## Yêu cầu môi trường
 
 - Node.js 20 trở lên.
-- npm hoặc Bun.
-- Firebase project có Authentication và Cloud Firestore.
-- Service account Firebase để chạy đầy đủ API backend.
-- Gemini API key để dùng chức năng AI.
-- Pixabay API key để tìm ảnh bìa tự động.
+- Bun hoặc npm.
+- Firebase project với Authentication và Cloud Firestore.
+- Firebase service account cho API server đầy đủ.
+- Gemini API key để bật tạo lịch và tối ưu lịch bằng AI.
+- Pixabay API key để tìm ảnh bìa khi tính năng được sử dụng.
 
 ## Cài đặt
 
@@ -40,48 +166,53 @@ bun install
 Copy-Item .env.example .env
 ```
 
-Điền các biến môi trường trong `.env`:
+Điền các biến môi trường:
 
 ```text
 # Firebase client
-VITE_FIREBASE_API_KEY
-VITE_FIREBASE_AUTH_DOMAIN
-VITE_FIREBASE_PROJECT_ID
-VITE_FIREBASE_APP_ID
-VITE_FIREBASE_DATABASE_ID
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_APP_ID=
+VITE_FIREBASE_DATABASE_ID=(default)
 
 # Firebase server
-FIREBASE_SERVICE_ACCOUNT_PATH
-VITE_FIREBASE_PROJECT_ID
+FIREBASE_SERVICE_ACCOUNT_PATH=secrets/firebase-service-account.json
 
-# API server
-GEMINI_API_KEY
-GEMINI_MODEL
-GEMINI_FALLBACK_MODEL
-PIXABAY_API_KEY
+# Gemini
+GEMINI_API_KEY=
+GEMINI_MODEL=
+GEMINI_FALLBACK_MODEL=
+GEMINI_CACHE_TTL_MS=300000
+GEMINI_TIMEOUT_MS=60000
+
+# Ảnh bìa
+PIXABAY_API_KEY=
 
 # Bản đồ
-VITE_CARTO_API_KEY
+VITE_CARTO_API_KEY=
 ```
 
-Các biến `VITE_*` được nhúng vào mã client. Không đặt Gemini API key, Firebase service account hoặc khóa bí mật khác trong các biến `VITE_*`.
+Không đặt khóa server hoặc Firebase service account vào biến bắt đầu bằng `VITE_`.
 
 ## Chạy dự án
+
+Môi trường phát triển:
 
 ```powershell
 bun run dev
 ```
 
-Ứng dụng mở tại `http://localhost:3000`. Mặc định server dùng cổng `3000`; có thể đổi bằng `PORT`.
+Ứng dụng mở tại `http://localhost:3000` theo mặc định.
 
-Chạy production:
+Build và chạy production:
 
 ```powershell
 bun run build
 bun run start
 ```
 
-`bun run build` tạo thư mục `dist/`. Server production chạy Express và phục vụ cả thư mục build lẫn các API `/api/*`.
+Port có thể thay bằng biến `PORT`.
 
 ## Cấu trúc thư mục
 
@@ -89,7 +220,7 @@ bun run start
 .
 ├── src/
 │   ├── assets/
-│   │   └── images/                 # Favicon và hình ảnh được import từ TypeScript
+│   │   └── images/
 │   ├── components/
 │   │   ├── auth/
 │   │   ├── common/
@@ -98,12 +229,12 @@ bun run start
 │   │   ├── modals/
 │   │   └── trips/
 │   ├── hooks/
+│   ├── services/
 │   ├── server/
 │   │   ├── middleware/
 │   │   ├── routes/
 │   │   ├── services/
 │   │   └── types/
-│   ├── services/
 │   ├── types/
 │   ├── utils/
 │   │   ├── client/
@@ -113,43 +244,43 @@ bun run start
 │   ├── App.tsx
 │   ├── api.ts
 │   ├── firebase.ts
+│   ├── index.css
 │   └── main.tsx
 ├── scripts/
 ├── tests/
-├── data/                            # Dữ liệu runtime; không commit
-├── secrets/                         # Firebase service account; không commit
-├── .env.example
-├── server.ts
+├── data/
+├── secrets/
 ├── firebase.json
 ├── firestore.rules
-├── package.json
+├── server.ts
 ├── vite.config.ts
+├── package.json
 └── README.md
 ```
 
-Các tài nguyên tĩnh của ứng dụng được lưu trong `src/assets/`. Không có thư mục `public/`; hình ảnh được Vite import trực tiếp hoặc xử lý qua entry HTML.
+## Luồng dữ liệu tổng quát
 
-## Luồng hoạt động
-
-1. `src/main.tsx` khởi tạo ứng dụng React.
-2. `src/App.tsx` điều phối phiên đăng nhập, dữ liệu chuyến, trạng thái offline và realtime.
-3. Component gọi API qua `src/api.ts`, Firebase hoặc các hook trong `src/hooks/`.
-4. `server.ts` khởi tạo Express, xác thực Firebase, middleware bảo mật và đăng ký route API.
-5. Các route trong `src/server/routes/` truy cập chuyến đi, Gemini, routing và dữ liệu guest.
-6. Các solver trong `src/utils/route/` và `src/utils/schedule/` tối ưu lịch trình và kiểm tra ràng buộc.
+1. `src/main.tsx` khởi tạo React.
+2. `src/App.tsx` điều phối phiên đăng nhập, guest mode, chuyến và tab giao diện.
+3. Các hook trong `src/hooks/` tải, lưu và đồng bộ dữ liệu.
+4. Client gọi API server bằng `src/api.ts` hoặc Firestore realtime channel.
+5. `server.ts` xác thực Firebase, giới hạn request và đăng ký các route API.
+6. Route Gemini tạo job bất đồng bộ cho tác vụ AI.
+7. Solver nội bộ thực hiện chọn điểm, xếp lịch và tối ưu ngân sách.
+8. Kết quả được validate và lưu lại qua trip store/API.
 
 ## Script
 
 | Lệnh | Mục đích |
 | --- | --- |
-| `bun run dev` | Chạy Express kết hợp Vite middleware |
+| `bun run dev` | Chạy Express và Vite development |
 | `bun run build` | Build frontend vào `dist/` |
-| `bun run preview` | Chạy preview build Vite |
+| `bun run preview` | Chạy preview bản build |
 | `bun run start` | Chạy server production |
 | `bun run lint` | Kiểm tra TypeScript bằng `tsc --noEmit` |
-| `bun test` | Chạy toàn bộ test trong `tests/**/*.test.ts` |
-| `bun run test:emulator` | Chạy test emulator server |
-| `bun run remove:admin-roles` | Gỡ claim vai trò cũ và xóa collection `admins` sau khi bỏ chức năng quản trị |
+| `bun test` | Chạy toàn bộ test |
+| `bun run test:emulator` | Chạy test với emulator |
+| `bun run remove:admin-roles` | Gỡ claim quản trị cũ còn sót trong Firebase |
 | `bun run migrate:owner -- <uid> --dry-run` | Kiểm tra migration chủ sở hữu |
 
 Chạy test:
@@ -158,7 +289,7 @@ Chạy test:
 bun test
 ```
 
-Chạy test với Firestore Emulator:
+Chạy test bằng Firestore Emulator:
 
 ```powershell
 firebase emulators:exec --project demo-httl-server-tests --only firestore "bun run test:emulator"
@@ -166,38 +297,43 @@ firebase emulators:exec --project demo-httl-server-tests --only firestore "bun r
 
 ## Hướng dẫn đọc mã nguồn
 
-- Bắt đầu tại [src/main.tsx](src/main.tsx), [src/App.tsx](src/App.tsx) và [src/types/travel.ts](src/types/travel.ts).
-- Luồng tạo chuyến đi: `src/components/modals/trip-planner/` và `src/utils/route/ttdpSolver.ts`.
-- Luồng tối ưu lịch: `src/components/modals/schedule-optimize/` và `src/utils/schedule/scheduleValidator.ts`.
-- Luồng tuyến đường: `src/components/dashboard/live-route-map/` và `src/utils/route/`.
-- Luồng AI: `src/server/routes/gemini.ts`, `src/server/services/geminiService.ts` và `src/utils/schedule/scheduleOptimizer.ts`.
-- Luồng ngân sách: `src/components/trips/budget/` và `src/utils/trip/budgetOptimizer.ts`.
-
-Đọc theo thứ tự: giao diện → hook/component gọi hàm → utility hoặc server route → test tương ứng.
+- Giao diện chính: `src/App.tsx`, `src/components/dashboard/`.
+- Xác thực: `src/components/auth/`, `src/hooks/useAuthSession.ts`.
+- Chuyến đi và guest: `src/hooks/useTripPersistence.ts`, `src/components/guest/`.
+- Lập lịch AI/thủ công: `src/components/modals/trip-planner/`.
+- Chọn điểm và TTDP: `src/utils/route/ttdpSolver.ts`.
+- TSP và tuyến đường: `src/utils/route/routeTspOptimizer.ts`.
+- Validator lịch: `src/utils/schedule/scheduleValidator.ts`.
+- Tối ưu lịch bằng Gemini/dự phòng: `src/utils/schedule/scheduleOptimizer.ts`.
+- Ngân sách: `src/utils/trip/budgetOptimizer.ts`, `src/components/trips/budget/`.
+- API AI: `src/server/routes/gemini.ts`, `src/server/services/geminiService.ts`.
 
 ## Deploy
 
-Dự án cần server Node.js; static hosting chỉ mới chạy được giao diện React.
+Dự án cần server Node.js/Express để phục vụ frontend build và API.
 
-### Render/Railway/VPS
+Khi deploy lên Render, Railway hoặc VPS:
 
-Cách ổn định nhất: deploy toàn bộ dự án, build bằng `bun run build`, sau đó chạy `bun run start`. Server sẽ phục vụ `dist/` và toàn bộ `/api/*`.
+1. Cài dependencies.
+2. Chạy `bun run build`.
+3. Chạy `bun run start`.
+4. Cấu hình Firebase và Gemini bằng biến môi trường server.
+5. Cung cấp Firebase service account qua đường dẫn hoặc secret mount được server đọc.
 
-### Netlify
+Nếu tách frontend và backend:
 
-Netlify có thể host frontend, nhưng không tự chạy Express trong [server.ts](server.ts). Cần chọn một trong hai:
-
-- Deploy backend Express riêng trên Render/Railway và cấu hình frontend gọi domain backend.
-- Chuyển các API Express thành Netlify Functions.
-
-Nếu tách frontend/backend, cập nhật các gọi `/api/*` trong frontend hoặc đặt proxy redirect phù hợp.
-
-Các biến server-only như `GEMINI_API_KEY`, `PIXABAY_API_KEY` và Firebase Admin credential phải đặt ở backend, không nhúng trong React.
+- Deploy frontend trên static hosting.
+- Deploy backend Express trên server riêng.
+- Cấu hình frontend gọi đúng domain backend cho tất cả đường dẫn `/api/*`.
+- Không đặt server-only secret trong mã React hoặc biến `VITE_*`.
 
 ## Bảo mật
 
-- Không commit `.env`, service account, dữ liệu trong `data/` hoặc thư mục `secrets/`.
-- Gemini API key và Pixabay API key chỉ được dùng ở server.
-- Firebase Admin SDK và `firestore.rules` là hai lớp kiểm soát truy cập.
-- API AI yêu cầu xác thực; các route nhạy cảm có giới hạn request.
-- Trước production cần gỡ các claim quản trị cũ, kiểm tra quyền truy cập theo UID chủ chuyến/thành viên, CSP/CORS, biến môi trường và backup Firestore.
+- Không commit `.env`, Firebase service account hoặc thư mục `secrets/`.
+- Không nhúng Gemini API key hoặc Pixabay API key vào frontend.
+- Tất cả API nhạy cảm yêu cầu Firebase ID token.
+- API AI có giới hạn request theo tài khoản.
+- Firestore tách dữ liệu backend và realtime sync theo các quy tắc riêng.
+- Chuyến đi phải kiểm tra chủ sở hữu hoặc thành viên trước thao tác nhạy cảm.
+- Các rule trong `firestore.rules` là lớp chặn truy cập client trực tiếp vào dữ liệu backend.
+- Nên lưu backup Firestore và kiểm tra biến môi trường trước production.
