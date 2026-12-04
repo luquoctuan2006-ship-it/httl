@@ -253,12 +253,6 @@ async function startServer() {
     });
   }
 
-// Tạm thêm để kiểm tra IP outbound của Render
-fetch('https://ipinfo.io/json')
-  .then(res => res.json())
-  .then(data => console.log('>>> RENDER IP INFO:', data))
-  .catch(err => console.error('>>> Lỗi lấy IP:', err));
-  
   app.listen(Number(port), '0.0.0.0', () => {
     console.log(`Voyager Travel Ops server running on http://0.0.0.0:${port}`);
   });
