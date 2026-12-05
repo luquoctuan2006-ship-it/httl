@@ -144,7 +144,7 @@ Ngân sách không được Gemini quyết định độc lập. Giới hạn ng
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Backend | Node.js, Express, Helmet, express-rate-limit |
 | Xác thực | Firebase Authentication |
-| Dữ liệu | Firebase Admin SDK, Cloud Firestore |
+| Dữ liệu | Firebase Admin SDK, Cloud Firestore (in-memory fallback nếu thiếu service account) |
 | AI | Google Gemini qua `@google/genai` |
 | Bản đồ | Leaflet, OpenStreetMap/CARTO, Nominatim, OSRM |
 | Dữ liệu ngoài | Open-Meteo, Pixabay |
@@ -152,10 +152,9 @@ Ngân sách không được Gemini quyết định độc lập. Giới hạn ng
 
 ## Yêu cầu môi trường
 
-- Node.js 20 trở lên.
-- Bun hoặc npm.
+- Node.js `^20.19.0` hoặc `>=22.12.0` (theo yêu cầu của Vite 8), hoặc Bun.
 - Firebase project với Authentication và Cloud Firestore.
-- Firebase service account cho API server đầy đủ.
+- Firebase service account cho API server và dữ liệu Firestore production.
 - Gemini API key để bật tạo lịch và tối ưu lịch bằng AI.
 - Pixabay API key để tìm ảnh bìa khi tính năng được sử dụng.
 
@@ -166,7 +165,7 @@ bun install
 Copy-Item .env.example .env
 ```
 
-Điền các biến môi trường:
+Điền các biến môi trường trong `.env` khi chạy local. Trên Render, khai báo chúng trong **Environment** của service; các biến `VITE_*` được dùng lúc build frontend.
 
 ```text
 # Firebase client
@@ -286,7 +285,7 @@ Port có thể thay bằng biến `PORT`.
 Chạy test:
 
 ```powershell
-bun test
+bun run test
 ```
 
 Chạy test bằng Firestore Emulator:
@@ -308,24 +307,29 @@ firebase emulators:exec --project demo-httl-server-tests --only firestore "bun r
 - Ngân sách: `src/utils/trip/budgetOptimizer.ts`, `src/components/trips/budget/`.
 - API AI: `src/server/routes/gemini.ts`, `src/server/services/geminiService.ts`.
 
-## Deploy
+## Deploy trên Render
 
-Dự án cần server Node.js/Express để phục vụ frontend build và API.
+Deploy ứng dụng dưới dạng **Web Service**, không phải Static Site: cùng một Express server phục vụ frontend đã build và các API `/api/*`.
 
-Khi deploy lên Render, Railway hoặc VPS:
+Cấu hình service:
 
-1. Cài dependencies.
-2. Chạy `bun run build`.
-3. Chạy `bun run start`.
-4. Cấu hình Firebase và Gemini bằng biến môi trường server.
-5. Cung cấp Firebase service account qua đường dẫn hoặc secret mount được server đọc.
+| Thiết lập | Giá trị |
+| --- | --- |
+| Build Command | `bun install --frozen-lockfile && bun run build` |
+| Start Command | `bun run start` |
 
-Nếu tách frontend và backend:
+Server đọc `PORT` do Render cấp và lắng nghe trên `0.0.0.0`. Không cần đặt port cố định. Khai báo các biến Firebase client (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, và tùy chọn `VITE_FIREBASE_DATABASE_ID`) trong Environment của Render để chúng có mặt khi build. Nếu dùng CARTO, thêm `VITE_CARTO_API_KEY`.
 
-- Deploy frontend trên static hosting.
-- Deploy backend Express trên server riêng.
-- Cấu hình frontend gọi đúng domain backend cho tất cả đường dẫn `/api/*`.
-- Không đặt server-only secret trong mã React hoặc biến `VITE_*`.
+Để server truy cập Firebase Admin trên Render:
+
+1. Thêm service account JSON vào **Secret Files**, ví dụ đặt tên `firebase-service-account.json`.
+2. Đặt `FIREBASE_SERVICE_ACCOUNT_PATH=/etc/secrets/firebase-service-account.json` trong Environment.
+3. Thêm `GEMINI_API_KEY` và `PIXABAY_API_KEY` nếu cần các tính năng tương ứng. Các biến `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_CACHE_TTL_MS` và `GEMINI_TIMEOUT_MS` là tùy chọn.
+4. Thêm hostname Render của ứng dụng vào danh sách **Authorized domains** trong Firebase Authentication.
+
+Service account là cần thiết để backend dùng Cloud Firestore. Nếu không tìm thấy file này, server chuyển sang Firestore in-memory: dữ liệu không bền vững qua lần khởi động lại và không được dùng cho production. Không đưa service account hoặc các khóa server vào biến `VITE_*`; các biến có tiền tố này được đóng gói vào frontend.
+
+Nếu chủ động tách frontend và backend sang hai service, frontend phải được cấu hình gọi đúng backend cho mọi đường dẫn `/api/*`; cách deploy một Web Service ở trên không cần cấu hình riêng này.
 
 ## Bảo mật
 
